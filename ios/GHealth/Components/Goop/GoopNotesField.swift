@@ -14,7 +14,7 @@ struct GoopNotesField: View {
                     if text.isEmpty { Text("Add a note").goop(.bodyMid).foregroundStyle(Goop.Color.text3).allowsHitTesting(false).accessibilityHidden(true) }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 15).frame(minHeight: 50)
-                .background(Goop.Color.controlFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusPicker))
+                .background { GoopCardGround(kind: .row, radius: Goop.Metric.radiusPicker) }
             if let limit, text.unicodeScalars.count == limit || inputWasCut {
                 Text("Notes can hold up to \(limit) characters.").goop(.bodySmall).foregroundStyle(Goop.Color.text2)
                     .accessibilityIdentifier("edit-notes-limit")

@@ -51,17 +51,18 @@ func TestJournalCommands(t *testing.T) {
 		Date  string `json:"date"`
 		Entry *entry `json:"entry"`
 	}
-	if err = json.Unmarshal([]byte(invoke(0, "set", "alcohol=yes", "late_meal=no")), &set); err != nil || set.Kind != "journal_entry" || set.Date != "2026-03-09" || set.Entry == nil || !set.Entry.Answers["alcohol"] || set.Entry.Answers["late_meal"] {
-		t.Fatalf("set without --date must answer for the day before today's Recovery: %+v %v", set, err)
+	if err = json.Unmarshal([]byte(invoke(0, "set", "--date", "2026-03-09", "alcohol=yes", "late_meal=no")), &set); err != nil || set.Kind != "journal_entry" || set.Date != "2026-03-09" || set.Entry == nil || !set.Entry.Answers["alcohol"] || set.Entry.Answers["late_meal"] {
+		t.Fatalf("set must answer for the requested date: %+v %v", set, err)
 	}
-	invoke(0, "set", "--date", "2026-03-09", "late_meal=clear", "stress=yes")
+	invoke(0, "set", "late_meal=clear", "stress=yes")
 	var show struct {
 		Kind       string `json:"kind"`
 		From, To   string
+		StartedOn  string `json:"started_on"`
 		Behaviours []struct{ Key string }
 		Entries    []entry
 	}
-	if err = json.Unmarshal([]byte(invoke(0, "show")), &show); err != nil || show.Kind != "journal" || show.From != "2026-02-09" || show.To != "2026-03-10" || len(show.Behaviours) != 5 {
+	if err = json.Unmarshal([]byte(invoke(0, "show")), &show); err != nil || show.Kind != "journal" || show.From != "2026-02-09" || show.To != "2026-03-10" || show.StartedOn != "2026-03-09" || len(show.Behaviours) != 3 {
 		t.Fatalf("show: %+v %v", show, err)
 	}
 	if len(show.Entries) != 1 || len(show.Entries[0].Answers) != 2 || !show.Entries[0].Answers["alcohol"] || !show.Entries[0].Answers["stress"] {
@@ -83,8 +84,8 @@ func TestJournalCommands(t *testing.T) {
 			t.Fatalf("%v accepted", args)
 		}
 	}
-	if !strings.Contains(invoke(0, "show", "--days", "90"), `"from":"2025-12-11"`) {
-		t.Fatal("days 90 range")
+	if out := invoke(0, "show", "--days", "90"); !strings.Contains(out, `"from":"2025-12-11"`) || !strings.Contains(out, `"started_on":"2026-03-09"`) {
+		t.Fatal("days 90 must include the earlier write without moving started_on")
 	}
 	invoke(2, "show", "--days", "0")
 	invoke(2, "show", "--days", "91")
@@ -111,8 +112,14 @@ func TestJournalCommands(t *testing.T) {
 		t.Fatal("unknown behaviour accepted")
 	}
 	invoke(2, "behaviours", "nonsense")
-	if !strings.Contains(invoke(0, "behaviours", "reset"), `{"key":"stress","name":"Stress","question":"Did you feel stressed?","enabled":true,"default":true}`) {
-		t.Fatal("reset must restore the defaults")
+	if err = json.Unmarshal([]byte(invoke(0, "behaviours", "reset")), &catalogue); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range catalogue.Behaviours {
+		want := row.Key == "alcohol" || row.Key == "late_caffeine" || row.Key == "late_meal"
+		if row.Enabled != want || row.Default != want {
+			t.Fatalf("reset %s: enabled=%v default=%v", row.Key, row.Enabled, row.Default)
+		}
 	}
 	invoke(2)
 	invoke(2, "impact")

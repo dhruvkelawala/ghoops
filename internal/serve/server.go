@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -137,7 +138,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w = response
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Ghealth-Schema", "2")
+	w.Header().Set("X-Ghealth-Schema", strconv.Itoa(v2report.SchemaVersion))
 	fail := func(e *v2report.Error) {
 		status = *e.HTTP
 		if status == 429 {

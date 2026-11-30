@@ -28,7 +28,6 @@ type Engine struct {
 	loc        *time.Location
 	points     map[string]map[string][]observation
 	minutes    []store2.Minute
-	peaks      []workoutPeak
 	workouts   []recordedWorkout
 	main       map[string]*health.Sleep
 	device     Device
@@ -203,36 +202,72 @@ func (e *Engine) metric(date, id string) (*float64, string) {
 	if found != nil {
 		return found, "available"
 	}
-	return nil, e.MissingStatus(date, id, "list")
+	return nil, e.MissingStatus(date, metricRecordType(id), "list")
+}
+
+const nonREMHRMetric = "non-rem-hr"
+
+func metricRecordType(id string) string {
+	if id == nonREMHRMetric {
+		return "daily-heart-rate-variability"
+	}
+	return id
+}
+
+func (e *Engine) NonREMHR(date string) *int {
+	value, _ := e.metricValue(date, nonREMHRMetric)
+	if value == nil {
+		return nil
+	}
+	return ptr(int(*value))
+}
+
+func (e *Engine) RestingHR(date string) *float64 {
+	value, _ := e.metricValue(date, "daily-resting-heart-rate")
+	return value
 }
 
 // metricValue is the day's value, or conflict when stored values differ. It skips the coverage scan
 // that only callers reporting a missing status need.
 func (e *Engine) metricValue(date, id string) (*float64, bool) {
-	var found *float64
-	for _, p := range e.points[id][date] {
+	return dailyValue(e.points[metricRecordType(id)][date], func(p health.Point) *float64 {
 		var v *float64
 		switch id {
 		case "daily-heart-rate-variability":
-			if p.point.DailyHRV != nil {
-				v = number(p.point.DailyHRV.RMSSD)
+			if p.DailyHRV != nil {
+				v = number(p.DailyHRV.RMSSD)
 				if v != nil && *v <= 0 {
 					v = nil
 				}
 			}
+		case nonREMHRMetric:
+			if hrv := p.DailyHRV; hrv != nil && hrv.NonREMHR != nil {
+				bpm := *hrv.NonREMHR
+				if bpm >= NonREMHRMin && bpm <= NonREMHRMax {
+					v = ptr(float64(bpm))
+				}
+			}
 		case "daily-resting-heart-rate":
-			if p.point.RHR != nil && p.point.RHR.BPM != nil {
-				v = ptr(float64(*p.point.RHR.BPM))
+			if p.RHR != nil && p.RHR.BPM != nil {
+				v = ptr(float64(*p.RHR.BPM))
 			}
 		case "daily-respiratory-rate":
-			if p.point.DailyRR != nil {
-				v = number(p.point.DailyRR.BPM)
+			if p.DailyRR != nil {
+				v = number(p.DailyRR.BPM)
 			}
 		case "daily-oxygen-saturation":
-			if p.point.Oxygen != nil {
-				v = number(p.point.Oxygen.Average)
+			if p.Oxygen != nil {
+				v = number(p.Oxygen.Average)
 			}
 		}
+		return v
+	})
+}
+
+func dailyValue(points []observation, value func(health.Point) *float64) (*float64, bool) {
+	var found *float64
+	for _, p := range points {
+		v := value(p.point)
 		if v != nil {
 			if found != nil && *found != *v {
 				return nil, true
@@ -276,14 +311,12 @@ func (e *Engine) temperature(date string) *TemperatureInput {
 }
 func (e *Engine) Recovery(date string) Recovery {
 	hrv, hs := e.metric(date, "daily-heart-rate-variability")
-	rhr, rs := e.metric(date, "daily-resting-heart-rate")
+	nonREMHR, nonREMStatus := e.metric(date, nonREMHRMetric)
 	rr, _ := e.metric(date, "daily-respiratory-rate")
-	summary := e.Sleep(date)
+	main := e.sleep(date)
+	summary := e.sleepSummary(date, main, sleepWindow(main))
 	sleep := summary.Performance.Value
-	if summary.PerformanceComposite != nil {
-		sleep = summary.PerformanceComposite.Value
-	}
-	in := RecoveryInput{HRV: hrv, HRVBaseline: e.baseline(date, "daily-heart-rate-variability"), RHR: rhr, RHRBaseline: e.baseline(date, "daily-resting-heart-rate"), RR: rr, RRBaseline: e.baseline(date, "daily-respiratory-rate"), Temperature: e.temperature(date), Sleep: sleep, HRVConflict: hs == "conflict", RHRConflict: rs == "conflict", Today: date == e.Today()}
+	in := RecoveryInput{HRV: hrv, HRVBaseline: e.baseline(date, "daily-heart-rate-variability"), NonREMHR: nonREMHR, NonREMHRBaseline: e.baseline(date, nonREMHRMetric), RR: rr, RRBaseline: e.baseline(date, "daily-respiratory-rate"), Temperature: e.temperature(date), Sleep: sleep, HRVConflict: hs == "conflict", NonREMHRConflict: nonREMStatus == "conflict", Today: date == e.Today()}
 	if main := e.main[date]; main != nil && main.Metadata.Processed != nil {
 		in.SleepProcessing = !*main.Metadata.Processed
 	}

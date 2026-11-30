@@ -7,11 +7,31 @@ public struct Journal: Codable, Sendable, Equatable {
     public var defaultDate: String
     public var from: String
     public var to: String
+    public var startedOn: String?
     public var behaviours: [JournalBehaviour]
     public var entries: [JournalEntry]
+    public var impact: JournalImpact?
 
     public func entry(on date: String) -> JournalEntry? { entries.first { $0.date == date } }
     public func covers(_ date: String) -> Bool { from <= date && date <= to }
+}
+
+public struct JournalImpact: Codable, Sendable, Equatable {
+    public var from: String
+    public var to: String
+    public var behaviours: [JournalImpactBehaviour]
+}
+
+public struct JournalImpactBehaviour: Codable, Sendable, Equatable {
+    public var key: String
+    public var status: String
+    public var yesMornings: Int
+    public var noMornings: Int
+    public var yesMean: Double?
+    public var noMean: Double?
+    public var difference: Double?
+    public var se: Double?
+    public var direction: String?
 }
 
 public struct JournalBehaviour: Codable, Sendable, Equatable, Identifiable {
@@ -29,16 +49,10 @@ public struct JournalEntry: Codable, Sendable, Equatable {
     public init(date: String, answers: [String: Bool], updatedAt: Date) { self.date = date; self.answers = answers; self.updatedAt = updatedAt }
 }
 
-/// `PUT /v2/journal/<date>`. `ifUpdatedAt` is always sent: null means the phone expects no entry.
+/// Answers sent to `PUT /v2/journal/<date>`.
 public struct JournalBody: Codable, Sendable, Equatable {
     public var answers: [String: Bool]
-    public var ifUpdatedAt: Date?
-    public init(answers: [String: Bool], ifUpdatedAt: Date?) { self.answers = answers; self.ifUpdatedAt = ifUpdatedAt }
-    private enum CodingKeys: String, CodingKey { case answers, ifUpdatedAt }
-    public func encode(to encoder: any Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(answers, forKey: .answers); try c.encode(ifUpdatedAt, forKey: .ifUpdatedAt)
-    }
+    public init(answers: [String: Bool]) { self.answers = answers }
 }
 
 public struct JournalEntryResponse: Codable, Sendable {

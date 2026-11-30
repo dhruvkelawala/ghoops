@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/dhruvkelawala/ghoops/internal/config"
+	"github.com/dhruvkelawala/ghoops/internal/health"
 	"github.com/dhruvkelawala/ghoops/internal/store2"
 	"github.com/dhruvkelawala/ghoops/internal/v2report"
 )
@@ -44,8 +45,13 @@ func TestComparisonContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := day.Comparison
-	if c.Window != 30 || c.From != "2026-02-08" || c.To != "2026-03-09" || len(c.Metrics) != 15 {
+	if c.Window != 30 || c.From != "2026-02-08" || c.To != "2026-03-09" {
 		t.Fatal("comparison window or metrics missing")
+	}
+	for _, key := range []string{"sleep_sufficiency", "sleep_performance"} {
+		if _, ok := c.Metrics[key]; !ok {
+			t.Fatalf("comparison missing %s", key)
+		}
 	}
 	for key, metric := range c.Metrics {
 		if metric.Mean != nil || metric.Count != 0 {
@@ -61,16 +67,16 @@ func TestComparisonMinimumAndStrength(t *testing.T) {
 			date := time.Date(2026, 3, 10-k, 0, 0, 0, 0, time.UTC)
 			value := 50
 			if k == 0 {
-				value = 999
+				value = 100
 			}
-			state.Records = append(state.Records, testutil.Record(t, "daily-resting-heart-rate", "raw", date.Format("2006-01-02"), fmt.Sprintf(`{"dailyRestingHeartRate":{"date":{"year":2026,"month":3,"day":%d},"beatsPerMinute":%d}}`, 10-k, value)))
+			state.Records = append(state.Records, testutil.Record(t, "daily-heart-rate-variability", "raw", date.Format("2006-01-02"), fmt.Sprintf(`{"dailyHeartRateVariability":{"date":{"year":2026,"month":3,"day":%d},"nonRemHeartRateBeatsPerMinute":"%d"}}`, 10-k, value)))
 		}
 		b, err := v2report.New(state, time.Date(2026, 3, 10, 14, 30, 0, 0, time.UTC), config.Defaults(), v2report.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		day := b.Day("2026-03-10")
-		metric := day.Comparison.Metrics.RHR
+		metric := day.Comparison.Metrics.NonREMHR
 		if metric.Days != count || (metric.Mean != nil) != (count == 7) {
 			t.Fatal("comparison minimum or count mismatch")
 		}
@@ -106,6 +112,56 @@ func TestComparisonMinimumAndStrength(t *testing.T) {
 		if !reflect.DeepEqual(row.Strength, day.Strength) {
 			t.Fatal("row strength differs from day")
 		}
+	}
+}
+
+func TestDaysNonREMHeartRateHasIndependentConflicts(t *testing.T) {
+	const date = "2026-03-10"
+	for _, tc := range []struct {
+		name       string
+		rmssd, bpm int
+		wantBPM    *int
+		wantHRV    bool
+	}{
+		{"out of range does not conflict", 56, 201, intPtr(54), true},
+		{"different valid heart rates conflict", 56, 57, nil, true},
+		{"conflicting RMSSD keeps heart rate", 57, 54, intPtr(54), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			record := func(rmssd, bpm int) health.Record {
+				raw := fmt.Sprintf(`{"dailyHeartRateVariability":{"date":{"year":2026,"month":3,"day":10},"averageHeartRateVariabilityMilliseconds":%d,"nonRemHeartRateBeatsPerMinute":"%d"}}`, rmssd, bpm)
+				return health.Record{Type: "daily-heart-rate-variability", Stream: "raw", Date: date, Raw: json.RawMessage(raw)}
+			}
+			state := store2.Empty()
+			state.Records = []health.Record{record(56, 54), record(tc.rmssd, tc.bpm)}
+			b, err := v2report.New(state, time.Date(2026, 3, 10, 14, 30, 0, 0, time.UTC), config.Defaults(), v2report.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := b.Days(date, date).Days[0]
+			if !reflect.DeepEqual(row.NonREMHR, tc.wantBPM) {
+				t.Fatal("wrong non-REM heart rate")
+			}
+			if (row.HRV != nil) != tc.wantHRV {
+				t.Fatal("wrong HRV availability")
+			}
+		})
+	}
+}
+
+func TestDayRowsReportCalibrationAndStrainConfidence(t *testing.T) {
+	for _, tc := range []struct {
+		name, fixture, date, want string
+	}{
+		{"calibrating", "calibrating", "2026-03-10", `{"recovery_calibrating":true,"strain_confidence":"high"}`},
+		{"low_confidence", "full", "2026-03-08", `{"recovery_calibrating":false,"strain_confidence":"low"}`},
+		{"no_heart_rate", "full", "2026-03-04", `{"recovery_calibrating":false,"strain_confidence":null}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := sleepBuilder(t, tc.fixture, "")
+			row := b.Days(tc.date, tc.date).Days[0]
+			testutil.CompareJSON(t, row, []byte(tc.want), true)
+		})
 	}
 }
 

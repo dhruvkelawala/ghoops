@@ -3,6 +3,8 @@ import GHealthCore
 
 struct GoopMoreScreen: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(GoopHomeStyle.preference) private var background = GoopHomeStyle.defaultStyle
+    @AppStorage(GoopHomeMotion.preference) private var motion = GoopHomeMotion.still
     @State private var connection: String?
     @State private var testing = false
     @State private var confirmUnpair = false
@@ -54,8 +56,40 @@ struct GoopMoreScreen: View {
                             GoopRow("MAX HR OVERRIDE", value: status.scoreConfig?.maxHrOverrideBpm.map { "\($0) bpm" } ?? "Default")
                             GoopRow("SLEEP BASE NEED", value: GoopFormat.duration(status.scoreConfig?.sleepBaseNeedMinutes))
                             GoopRow("TRIMP PROFILE", value: status.scoreConfig?.trimpProfile ?? "—")
-                            caption("Change these with ghoops config set on your Mac")
+                            GoopRow("STRAIN INTENT", value: strainIntent(status.scoreConfig?.strainIntent))
+                            GoopRow("WAKE TARGET", value: status.scoreConfig?.wakeTarget ?? "Usual time")
+                            GoopRow("SLEEP SCORE", value: "Composite")
+                            caption("Change score settings with ghoops config set on your Mac")
                         }
+                    }
+                    section("APPEARANCE") {
+                        Menu {
+                            Picker("Background", selection: $background) {
+                                ForEach(GoopHomeStyle.allCases) { style in Text(style.title).tag(style) }
+                            }
+                        } label: {
+                            GoopRow("BACKGROUND") {
+                                GoopRowValue(text: background.title)
+                                GoopSymbol(name: "chevron.down", size: 11, color: Goop.Color.textSoft, weight: .semibold)
+                            }
+                        }
+                        .accessibilityLabel("Background")
+                        .accessibilityValue(background.title)
+                        .accessibilityIdentifier("background-style")
+                        caption("Night ridge draws last night's sleep. Classic is the slate gradient.")
+                        Menu {
+                            Picker("Motion", selection: $motion) {
+                                ForEach(GoopHomeMotion.allCases) { choice in Text(choice.title).tag(choice) }
+                            }
+                        } label: {
+                            GoopRow("MOTION") {
+                                GoopRowValue(text: motion.title)
+                                GoopSymbol(name: "chevron.down", size: 11, color: Goop.Color.textSoft, weight: .semibold)
+                            }
+                        }
+                        .accessibilityLabel("Motion")
+                        .accessibilityValue(motion.title)
+                        .accessibilityIdentifier("background-motion")
                     }
                     section("ABOUT") {
                         GoopRow("VERSION", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
@@ -74,7 +108,7 @@ struct GoopMoreScreen: View {
                 }.padding(.horizontal, 16).padding(.bottom, 30)
             }
         }.contentMargins(.bottom, 84, for: .scrollContent)
-            .background(Goop.Gradient.homeBackground.ignoresSafeArea()).foregroundStyle(.white).buttonStyle(.plain)
+            .goopInnerScene { Goop.Gradient.homeBackground.ignoresSafeArea() }.foregroundStyle(.white).buttonStyle(.plain)
             .accessibilityElement(children: .contain).accessibilityIdentifier("more-screen")
             .alert(PairingCopy.unpairTitle, isPresented: $confirmUnpair) {
                 if model.activity.waitingForCurrentMac > 0 {
@@ -94,8 +128,15 @@ struct GoopMoreScreen: View {
             VStack(spacing: 8, content: content)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
-    private func warning(_ text: String) -> some View { Text(text).goop(.bodyMid).foregroundStyle(Goop.Color.caution).frame(maxWidth: .infinity, alignment: .leading).padding(14).background(Goop.Color.controlFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusPicker)) }
+    private func warning(_ text: String) -> some View { Text(text).goop(.bodyMid).foregroundStyle(Goop.Color.caution).frame(maxWidth: .infinity, alignment: .leading).padding(14).background { GoopCardRaisedGround(radius: Goop.Metric.radiusPicker, classic: Goop.Color.controlFill) } }
     private func caption(_ text: String) -> some View { Text(text).goop(.bodySmall).foregroundStyle(Goop.Color.text2).frame(maxWidth: .infinity, alignment: .leading) }
+    private func strainIntent(_ intent: String?) -> String {
+        switch intent {
+        case "restore": "Restore"
+        case "overreach": "Overreach"
+        default: "Normal"
+        }
+    }
     private func scope(_ name: String) -> String {
         switch name { case "profile": "Profile"; case "settings": "Settings"; case "irn": "Irregular rhythm"; case "location": "Location"; default: name }
     }

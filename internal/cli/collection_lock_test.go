@@ -35,7 +35,7 @@ func TestConcurrentV2CollectExitsWithCollectInProgress(t *testing.T) {
 			Code string `json:"code"`
 		} `json:"error"`
 	}
-	if code != 1 || out != "" || json.Unmarshal([]byte(stderr), &body) != nil || body.Version != 2 || body.Error.Code != "collect_in_progress" {
+	if code != 1 || out != "" || json.Unmarshal([]byte(stderr), &body) != nil || body.Version != 3 || body.Error.Code != "collect_in_progress" {
 		t.Fatal("concurrent collect did not return the v2 error", code, out, stderr)
 	}
 }

@@ -62,7 +62,11 @@ public actor ChangeQueue {
         guard mac.matches(change.mac), !changes.contains(where: { $0.id == change.id }) else { return }
         var change = change
         change.bind(to: mac)
-        let submitted = changes + [change]
+        var submitted = changes
+        if let date = change.journalPatch?.date {
+            submitted.removeAll { $0.journalPatch?.date == date && $0.attempts == 0 && $0.state != .accepted }
+        }
+        submitted.append(change)
         try write(submitted)
         changes = submitted
     }

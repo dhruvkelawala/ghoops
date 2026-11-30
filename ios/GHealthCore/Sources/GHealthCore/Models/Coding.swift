@@ -1,6 +1,8 @@
 import Foundation
 
 public enum JSONCoding {
+    public static let schemaVersion = 3
+
     private static let plainTime = Date.ISO8601FormatStyle()
     private static let fractionalTime = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 

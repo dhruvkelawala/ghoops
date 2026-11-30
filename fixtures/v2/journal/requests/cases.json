@@ -6,6 +6,14 @@
   "note": "Each case is one PUT /v2/journal/<date> on a store without a journal file. status is the HTTP status; field is the name in 'Invalid journal field: <field>.'.",
   "cases": [
     {
+      "name": "first_write_old_date",
+      "date": "2026-03-01",
+      "body": "{\"answers\":{\"alcohol\":true}}",
+      "status": 200,
+      "field": null,
+      "started_on": "2026-03-09"
+    },
+    {
       "name": "future_date",
       "date": "2026-03-11",
       "body": "{\"answers\":{\"alcohol\":true}}",
@@ -31,7 +39,8 @@
       "date": "2026-03-10",
       "body": "{\"answers\":{\"stress\":false}}",
       "status": 200,
-      "field": null
+      "field": null,
+      "started_on": "2026-03-10"
     },
     {
       "name": "malformed_date",
@@ -115,7 +124,8 @@
       "date": "2026-03-09",
       "body": "{\"answers\":{}}",
       "status": 200,
-      "field": null
+      "field": null,
+      "started_on": null
     }
   ]
 }

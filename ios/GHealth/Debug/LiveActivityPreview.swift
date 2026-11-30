@@ -14,6 +14,7 @@ struct LiveActivityPreview: View {
     }
     var body: some View {
         let readout = state.readout(isStale: isStale)
+        let symbol = ActivitySport.sport(attributes.exerciseType).symbol
         ScrollView {
             GeometryReader { geometry in
                 VStack(spacing: 0) {
@@ -29,11 +30,11 @@ struct LiveActivityPreview: View {
             VStack(spacing: 16) {
                 Text("DYNAMIC ISLAND").goop(.labelCard)
                 HStack {
-                    GoopIslandLeading(readout: readout)
+                    GoopIslandLeading(readout: readout, symbol: symbol)
                     Spacer()
                     GoopActivityTimer(attributes: attributes, state: state).goop(.valueLock).frame(width: 58)
                 }.padding(16).background(.black, in: Capsule())
-                GoopIslandMinimal(readout: readout).padding(14).background(.black, in: Circle())
+                GoopIslandMinimal(readout: readout, symbol: symbol).padding(14).background(.black, in: Circle())
                 GoopLiveActivityView(attributes: attributes, state: state, showZone: false, isStale: isStale, identifier: "live-island-expanded").background(.black, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusLiveActivity))
             }.padding(16).padding(.top, 32).accessibilityElement(children: .contain).accessibilityIdentifier("live-island-preview")
         }.background(LinearGradient(colors: [Color(goopHex: 0x3B4A58), Color(goopHex: 0x1F2830), Color(goopHex: 0x2B2333)], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()) // goop-lint: allow hex: simulated Lock Screen wallpaper

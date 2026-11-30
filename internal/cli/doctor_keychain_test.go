@@ -219,7 +219,7 @@ func checkKeychainServe(t *testing.T, dir, credential string, opts cli.Options) 
 			if err == nil {
 				_, _ = io.Copy(io.Discard, response.Body)
 				response.Body.Close()
-				if response.StatusCode != http.StatusOK || response.Header.Get("X-Ghealth-Schema") != "2" {
+				if response.StatusCode != http.StatusOK || response.Header.Get("X-Ghealth-Schema") != "3" {
 					t.Fatal("paired request failed", route, response.StatusCode)
 				}
 				break

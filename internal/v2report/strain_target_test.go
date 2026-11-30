@@ -4,11 +4,32 @@ import (
 	"encoding/json"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/dhruvkelawala/ghoops/internal/config"
+	"github.com/dhruvkelawala/ghoops/internal/score"
 	"github.com/dhruvkelawala/ghoops/internal/store2"
 	"github.com/dhruvkelawala/ghoops/internal/v2report"
 )
+
+func withRestedStrainHistory(state store2.State2, today time.Time) store2.State2 {
+	history := make([]store2.MinuteDay, 0, 28+len(state.HRMinutes))
+	for daysAgo := 28; daysAgo > 0; daysAgo-- {
+		start := today.AddDate(0, 0, -daysAgo)
+		day := store2.MinuteDay{Date: start.Format(time.DateOnly)}
+		for i := range 24 * 60 {
+			day.Windows = append(day.Windows, store2.Minute{Start: start.Unix() + int64(i)*60, Min: 65, Avg: 65, Max: 65})
+		}
+		history = append(history, day)
+	}
+	for _, day := range state.HRMinutes {
+		if day.Date >= today.Format(time.DateOnly) {
+			history = append(history, day)
+		}
+	}
+	state.HRMinutes = history
+	return state
+}
 
 func TestStrainTargetConfigVersionAndClosedDay(t *testing.T) {
 	raw, err := os.ReadFile("../../fixtures/v2/inputs/store_full.json")
@@ -24,8 +45,8 @@ func TestStrainTargetConfigVersionAndClosedDay(t *testing.T) {
 		low, high float64
 		position  string
 	}{
-		{"maintain", 13.3, 16.3, "below"},
-		{"restore", 10.3, 13.3, "within"},
+		{"maintain", 13.7, 16.7, "below"},
+		{"restore", 10.7, 13.7, "within"},
 	} {
 		cfg := config.Defaults()
 		cfg.StrainIntent = tc.intent
@@ -44,7 +65,7 @@ func TestStrainTargetConfigVersionAndClosedDay(t *testing.T) {
 		}
 		snapshot := b.Snapshot()
 		for _, envelope := range []v2report.Envelope{d.Envelope, snapshot.Envelope, snapshot.Day.Envelope, snapshot.Days.Envelope, snapshot.Sleep.Envelope, snapshot.Status.Envelope, snapshot.Workouts.Envelope, b.Brief(d.Date, false, "morning").Envelope} {
-			if envelope.ScoreVersion != "2.4.1" {
+			if envelope.ScoreVersion != score.Version {
 				t.Fatalf("%s version %q", envelope.Kind, envelope.ScoreVersion)
 			}
 			if envelope.Kind != "brief" && (envelope.Config == nil || envelope.Config.StrainIntent != tc.intent) {

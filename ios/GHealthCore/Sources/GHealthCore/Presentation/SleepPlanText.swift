@@ -54,17 +54,17 @@ public struct BreakdownLine: Sendable, Equatable {
 
 /// The Recovery info sheet's breakdown: each input's points, adding up to the score.
 public enum RecoveryExplain {
-    /// HRV, resting heart rate and sleep, each as weighted points.
+    /// HRV, non-REM heart rate and sleep, each as weighted points.
     public static func base(_ recovery: Recovery) -> [BreakdownLine] {
         let c = recovery.components, inputs = recovery.inputs, baseline = recovery.baseline
         let weights = c?.weights
         var rows = [
             line("recovery-hrv", "HRV", value: inputs.hrvRmssdMs, metric: .hrv, usual: baseline.hrv.meanMs, weight: weights?.hrv, score: c?.hrvScore),
-            line("recovery-resting-hr", "Resting heart rate", value: inputs.restingHrBpm.map(Double.init), metric: .restingHR, usual: baseline.restingHr.mean, weight: weights?.restingHr, score: c?.restingHrScore),
+            line("recovery-non-rem-hr", "Non-REM heart rate", value: inputs.nonRemHrBpm.map(Double.init), metric: .nonREMHR, usual: baseline.nonRemHr.mean, weight: weights?.nonRemHr, score: c?.nonRemHrScore),
             line("recovery-sleep", "Sleep performance", value: inputs.sleepPerformance.map(Double.init), metric: .sleepPerformance, usual: nil, weight: weights?.sleep, score: c.map { Double($0.sleepScore) })
         ]
         if let c, weights == nil {
-            rows.append(BreakdownLine(id: "recovery-inputs", label: "HRV, resting HR and sleep", note: "Update ghoops on your Mac to see each part", value: "+" + GoopFormat.number(c.weightedBase, decimals: 1)))
+            rows.append(BreakdownLine(id: "recovery-inputs", label: "HRV, non-REM heart rate and sleep", note: "Update ghoops on your Mac to see each part", value: "+" + GoopFormat.number(c.weightedBase, decimals: 1)))
         }
         return rows
     }

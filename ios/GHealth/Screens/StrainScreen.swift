@@ -10,16 +10,20 @@ struct StrainScreen: View {
             let strain = day?.strain
             GoopDetailDial(score: .strain, value: model.sleepScores(on: model.selectedDate).contains("strain") ? nil : strain?.value, strainBand: strain?.band, secondary: model.sleepScores(on: model.selectedDate, delayed: true).contains("strain") ? "UPDATING" : strain?.status == .inProgress ? "SO FAR" : nil, fixture: model.isFixture, dimmed: model.valuesOpacity < 1).padding(.top, 16)
             GoopNotchedCard {
-                if bundle != nil {
+                if let day {
                     contributor(.zones13, value: strain?.zonesMinutes.map { Double($0.z1 + $0.z2 + $0.z3) }, day: day)
                     GoopDivider()
                     contributor(.zones45, value: strain?.zonesMinutes.map { Double($0.z4 + $0.z5) }, day: day)
                     GoopDivider()
-                    contributor(.strength, value: day?.strengthMinutes.map(Double.init), day: day)
-                    GoopFootnote(text: "Workouts recorded or started as strength.").padding(.horizontal, 14).padding(.bottom, 12)
-                    GoopDivider()
-                    contributor(.steps, value: day.flatMap { $0.activity.steps.status == .available ? $0.activity.steps.value : nil }, day: day)
-                    GoopLegend(windowDays: bundle?.day.comparison?.windowDays)
+                    let updatingStrength = model.strengthUpdating(on: day.date)
+                    if updatingStrength || (day.strengthMinutes ?? 0) > 0 || (day.comparison?.metrics[TrendMetricKey.strength.comparisonKey]?.mean ?? 0) > 0 {
+                        contributor(.strength, value: day.strengthMinutes.map(Double.init), day: day, status: updatingStrength ? "UPDATING" : nil)
+                        GoopFootnote(text: "Workouts recorded or started as strength.").padding(.horizontal, 14).padding(.bottom, 12)
+                        GoopDivider()
+                    }
+                    contributor(.steps, value: day.activity.steps.status == .available ? day.activity.steps.value : nil,
+                                day: day, note: "Since midnight", hint: ReasonText.metric(day.activity.steps.status))
+                    GoopLegend(windowDays: day.comparison?.windowDays)
                 } else { GoopDayPlaceholder().frame(minHeight: 279) }
             }.padding(.horizontal, 16).padding(.top, 26)
             if let day {
@@ -37,8 +41,10 @@ struct StrainScreen: View {
             else { GoopSheet(title: "DAY STRAIN") { GoopPlaceholder(text: "Needs a connection to your Mac") } }
         }
     }
-    private func contributor(_ metric: TrendMetricKey, value: Double?, day: Day?) -> some View {
-        GoopMetricRow(metric: metric, value: value, mean: day?.comparison?.metrics[metric.comparisonKey]?.mean, windowDays: day?.comparison?.windowDays, hint: metric == .steps ? day.map { ReasonText.metric($0.activity.steps.status) } ?? "" : "", status: metric == .strength && model.strengthUpdating(on: model.selectedDate) ? "UPDATING" : nil, dimmed: model.valuesOpacity < 1) { model.push(.trend(metric: metric, end: model.selectedDate)) }
+    private func contributor(_ metric: TrendMetricKey, value: Double?, day: Day, note: String? = nil, hint: String = "", status: String? = nil) -> some View {
+        GoopMetricRow(metric: metric, value: value, reference: model.comparison(for: metric.comparisonKey, day: day),
+                      windowDays: day.comparison?.windowDays, note: note, hint: hint, status: status,
+                      dimmed: model.valuesOpacity < 1) { model.push(.trend(metric: metric, end: model.selectedDate)) }
     }
 }
 
@@ -83,7 +89,7 @@ private struct StrainInfo: View {
                         GoopFootnote(text: "Strain uses Banister's published heart-rate formula, on a scale ghoops set from public examples. It isn't WHOOP's Strain.")
                         GoopLevelHeader(scale: .strain(day.scoreConstants))
                         GoopLevelScale(scale: .strain(day.scoreConstants), current: pending ? nil : LevelScale.index(strain.band), identifier: "scale-strain").padding(.top, -8)
-                        GoopFootnote(text: EngineText.comparisonNote(day.comparison))
+                        GoopFootnote(text: EngineText.comparisonNote(day.comparison) + " Steps count the calendar day from midnight. Strain and zones count from when you woke.")
                         GoopFootnote.recalculation
                         GoopFinePrint(text: "Score version \(day.scoreVersion ?? "—")")
                     }

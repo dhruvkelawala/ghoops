@@ -38,7 +38,7 @@ func TestEditCommandsKeepUnspecifiedFieldsMergeHideRestoreAndListOrphans(t *test
 		if code != 0 {
 			var body v2report.ErrorBody
 			if json.Unmarshal([]byte(stderr), &body) != nil || body.Error == nil {
-				t.Fatal("schema-2 error absent")
+				t.Fatal("schema-3 error absent")
 			}
 			return stderr
 		}

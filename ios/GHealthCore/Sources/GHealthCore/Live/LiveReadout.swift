@@ -2,15 +2,21 @@ import Foundation
 
 /// What a live surface shows for heart rate and zone (live-hr-spec §3).
 public struct LiveReadout: Equatable, Sendable {
-    public enum Heart: Equatable, Sendable { case live, lost, none }
-    public enum Status: Equatable, Sendable { case zone(Int), zoneUnknown, reconnecting, noHeartRate }
+    public enum Heart: Equatable, Sendable { case live, lost, none, ended }
+    public enum Status: Equatable, Sendable { case zone(Int), zoneUnknown, reconnecting, noHeartRate, ended }
     public let heart: Heart
-    /// The reading shown; nil exactly when `heart == .none`.
+    /// The reading shown while live or reconnecting.
     public let bpm: Int?
-    /// The zone the meter lights; nil when unknown or when `heart == .none`.
+    /// The zone the meter lights when a reading and zone are available.
     public let zone: Int?
 
-    public init(bpm: Int?, zone: Int?, hr: ActivityHRState, isStale: Bool = false) {
+    public init(bpm: Int?, zone: Int?, hr: ActivityHRState, isStale: Bool = false, ended: Bool = false) {
+        if ended {
+            heart = .ended
+            self.bpm = nil
+            self.zone = nil
+            return
+        }
         heart = hr == .none || bpm == nil ? .none : hr == .reconnecting || isStale ? .lost : .live
         self.bpm = heart == .none ? nil : bpm
         self.zone = heart == .none ? nil : zone
@@ -28,6 +34,7 @@ public struct LiveReadout: Equatable, Sendable {
         case .none: .noHeartRate
         case .lost: .reconnecting
         case .live: zone.map(Status.zone) ?? .zoneUnknown
+        case .ended: .ended
         }
     }
     public var statusText: String {
@@ -35,6 +42,7 @@ public struct LiveReadout: Equatable, Sendable {
         case .zone, .zoneUnknown: zoneText
         case .reconnecting: "RECONNECTING"
         case .noHeartRate: "NO HR"
+        case .ended: "ENDED"
         }
     }
     public var statusSpoken: String {
@@ -42,6 +50,7 @@ public struct LiveReadout: Equatable, Sendable {
         case .zone, .zoneUnknown: zoneSpoken
         case .reconnecting: "Reconnecting"
         case .noHeartRate: "No heart rate"
+        case .ended: "Ended"
         }
     }
     public var zoneText: String { zone.map { "ZONE \($0)" } ?? "ZONE —" }
@@ -49,7 +58,7 @@ public struct LiveReadout: Equatable, Sendable {
     public var chipText: String { heart == .live ? "LIVE" : statusText }
     public var chipSpoken: String { heart == .live ? "Live" : statusSpoken }
     public var spoken: String {
-        guard let bpm else { return "No heart rate" }
+        guard let bpm else { return statusSpoken }
         return "\(bpm) bpm" + (dimmed ? ", reconnecting" : "")
     }
 }

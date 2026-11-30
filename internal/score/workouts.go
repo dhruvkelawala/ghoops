@@ -9,6 +9,7 @@ import (
 
 	"github.com/dhruvkelawala/ghoops/internal/activities"
 	"github.com/dhruvkelawala/ghoops/internal/health"
+	"github.com/dhruvkelawala/ghoops/internal/store2"
 )
 
 type recordedWorkout struct {
@@ -25,78 +26,94 @@ func (e *Engine) Workouts(date string, series bool) []Workout {
 			out = append(out, e.workoutScore(w, series))
 		}
 	}
-	rest, _, maximum, _ := e.rates(date)
-	cycle := e.Cycle(date)
-	if rest != nil && maximum != nil && *maximum > *rest && cycle.Status != "not_started" {
-		end := e.Now
-		if cycle.End != nil {
-			end = *cycle.End
-		}
-		minutes, _ := e.window(cycle.Start, end)
-		hot := []time.Time{}
-		finish := func() {
-			if len(hot) < EffortMinMinutes {
-				hot = nil
-				return
-			}
-			start, end := hot[0], hot[len(hot)-1].Add(time.Minute)
-			overlap := 0.0
-			for _, w := range entries {
-				a, b := w.Start, w.End
-				if a.Before(start) {
-					a = start
-				}
-				if b.After(end) {
-					b = end
-				}
-				if b.After(a) {
-					overlap += b.Sub(a).Seconds()
-				}
-			}
-			if overlap < EffortOverlap*end.Sub(start).Seconds() {
-				w := Workout{Kind: "detected", ID: "effort-" + start.Format(time.RFC3339), Name: ptr("Detected effort"), Category: "detected", CycleDate: date, Start: start, End: end, Elapsed: round(end.Sub(start).Minutes(), 1), Merged: []WorkoutOriginal{}, Pauses: []activities.Pause{}}
-				w.Suggested = e.suggest(w, entries)
-				out = append(out, e.workoutScore(w, series))
-			}
-			hot = nil
-		}
-		for _, m := range minutes {
-			if (m.Avg-*rest)/(*maximum-*rest) < EffortHRR {
-				continue
-			}
-			at := time.Unix(m.Start, 0).UTC()
-			if len(hot) > 0 && at.Sub(hot[len(hot)-1]) > time.Duration(EffortMaxGap+1)*time.Minute {
-				finish()
-			}
-			hot = append(hot, at)
-		}
-		finish()
+	for _, w := range e.detectedWorkoutWindows(date, entries) {
+		w.Suggested = e.suggest(w, entries)
+		out = append(out, e.workoutScore(w, series))
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
 	return out
 }
 
-func (e *Engine) workoutScore(w Workout, series bool) Workout {
-	minutes, expected := e.window(w.Start.Truncate(time.Minute), w.End)
-	if len(w.Pauses) > 0 {
-		paused := map[int64]bool{}
-		for at := w.Start.Truncate(time.Minute); at.Before(w.End); at = at.Add(time.Minute) {
-			for _, p := range w.Pauses {
-				if at.Before(p.End) && at.Add(time.Minute).After(p.Start) {
-					paused[at.Unix()] = true
-				}
-			}
+// WorkoutHistory scores visible recorded and ghoops workouts or detected efforts with starts in [from, to).
+func (e *Engine) WorkoutHistory(from, to time.Time, detected bool) []Workout {
+	entries := e.effectiveWorkouts()
+	out := []Workout{}
+	add := func(w Workout) {
+		if !w.Start.Before(from) && w.Start.Before(to) {
+			out = append(out, e.workoutScore(w, false))
 		}
-		w.Paused = len(paused)
-		expected -= w.Paused
-		kept := minutes[:0]
-		for _, m := range minutes {
-			if !paused[m.Start] {
-				kept = append(kept, m)
-			}
-		}
-		minutes = kept
 	}
+	if !detected {
+		for _, w := range entries {
+			if !w.hidden {
+				add(w)
+			}
+		}
+		return out
+	}
+	last := e.workoutDate(to)
+	for date := e.workoutDate(from); date <= last; date = e.add(date, 1) {
+		for _, w := range e.detectedWorkoutWindows(date, entries) {
+			add(w)
+		}
+	}
+	return out
+}
+
+func (e *Engine) detectedWorkoutWindows(date string, entries []Workout) []Workout {
+	cycle := e.Cycle(date)
+	if cycle.Status == "not_started" {
+		return nil
+	}
+	end := e.Now
+	if cycle.End != nil {
+		end = *cycle.End
+	}
+	minutes, _ := e.window(cycle.Start, end)
+	if len(minutes) < EffortMinMinutes {
+		return nil
+	}
+	rest, _, maximum, _ := e.rates(date)
+	if rest == nil || maximum == nil || *maximum <= *rest {
+		return nil
+	}
+	out := []Workout{}
+	hot := []time.Time{}
+	finish := func() {
+		if len(hot) < EffortMinMinutes {
+			hot = nil
+			return
+		}
+		start, end := hot[0], hot[len(hot)-1].Add(time.Minute)
+		overlap := 0.0
+		for _, w := range entries {
+			a, b := later(w.Start, start), earlier(w.End, end)
+			if b.After(a) {
+				overlap += b.Sub(a).Seconds()
+			}
+		}
+		if overlap < EffortOverlap*end.Sub(start).Seconds() {
+			out = append(out, Workout{Kind: "detected", ID: "effort-" + start.Format(time.RFC3339), Name: ptr("Detected effort"), Category: "detected", CycleDate: date, Start: start, End: end, Elapsed: round(end.Sub(start).Minutes(), 1), Merged: []WorkoutOriginal{}, Pauses: []activities.Pause{}})
+		}
+		hot = nil
+	}
+	for _, m := range minutes {
+		if (m.Avg-*rest)/(*maximum-*rest) < EffortHRR {
+			continue
+		}
+		at := time.Unix(m.Start, 0).UTC()
+		if len(hot) > 0 && at.Sub(hot[len(hot)-1]) > time.Duration(EffortMaxGap+1)*time.Minute {
+			finish()
+		}
+		hot = append(hot, at)
+	}
+	finish()
+	return out
+}
+
+func (e *Engine) workoutScore(w Workout, series bool) Workout {
+	minutes, expected, paused := e.workoutMinutes(w)
+	w.Paused = paused
 	if series {
 		points := []HRPoint{}
 		for _, m := range minutes {
@@ -118,6 +135,29 @@ func (e *Engine) workoutScore(w Workout, series bool) Workout {
 		w.Confidence = confidence(float64(len(minutes)) / float64(expected))
 	}
 	return w
+}
+
+func (e *Engine) workoutMinutes(w Workout) ([]store2.Minute, int, int) {
+	start := w.Start.Truncate(time.Minute)
+	minutes, expected := e.window(start, w.End)
+	if len(w.Pauses) == 0 {
+		return minutes, expected, 0
+	}
+	paused := map[int64]bool{}
+	for at := start; at.Before(w.End); at = at.Add(time.Minute) {
+		for _, p := range w.Pauses {
+			if at.Before(p.End) && at.Add(time.Minute).After(p.Start) {
+				paused[at.Unix()] = true
+			}
+		}
+	}
+	covered := minutes[:0]
+	for _, m := range minutes {
+		if !paused[m.Start] {
+			covered = append(covered, m)
+		}
+	}
+	return covered, expected - len(paused), len(paused)
 }
 
 // recorded decodes and merges the stored workouts once per engine. Only the cycle

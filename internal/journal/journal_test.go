@@ -89,6 +89,9 @@ func TestStoreEncryptsAnswersAndDropsOldEntries(t *testing.T) {
 	if got := book.Enabled(); len(got) != 2 || got[0].Key != "alcohol" || got[1].Key != "sauna" {
 		t.Fatalf("enabled set is not in catalogue order: %+v", got)
 	}
+	if want := map[string]string{"sauna": "2026-03-09"}; !reflect.DeepEqual(book.EnabledSince, want) {
+		t.Fatalf("set should date only the new behaviour: %v", book.EnabledSince)
+	}
 	put("2025-02-03", map[string]bool{"alcohol": false})
 	put("2025-02-02", map[string]bool{"alcohol": false})
 	book, _ = store.Load()
@@ -101,8 +104,12 @@ func TestStoreEncryptsAnswersAndDropsOldEntries(t *testing.T) {
 	if book, _ = store.Load(); book.Entry("2026-03-09") != nil {
 		t.Fatal("removed entry still stored")
 	}
-	if book, _ = store.SetBehaviours(t.Context(), nil, now); len(book.Enabled()) != 5 {
-		t.Fatal("reset must restore the five defaults")
+	if _, err = store.SetBehaviours(t.Context(), nil, now.AddDate(0, 0, 1)); err != nil {
+		t.Fatal(err)
+	}
+	book, err = store.Load()
+	if want := map[string]string{"sauna": "2026-03-09", "late_caffeine": "2026-03-10", "late_meal": "2026-03-10"}; err != nil || !reflect.DeepEqual(book.EnabledSince, want) {
+		t.Fatalf("reset should date only the defaults it reenabled: %v, %v", book.EnabledSince, err)
 	}
 }
 

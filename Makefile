@@ -75,9 +75,10 @@ clean:
 IOS_DESTINATION ?= platform=iOS Simulator,name=iPhone 17 Pro,OS=27.0
 IOS_UI_TESTS ?= -only-testing:GHealthUITests
 IOS_BUILD_NUMBER = $(shell date -u +%Y%m%d%H%M)
-IOS_XCODE = xcodebuild -project ios/GHealth.xcodeproj -scheme GHealth -derivedDataPath ios/build/DerivedData
+IOS_SCHEME ?= GHealth
+IOS_XCODE = xcodebuild -project ios/GHealth.xcodeproj -scheme $(IOS_SCHEME) -derivedDataPath ios/build/DerivedData
 
-.PHONY: ios-project ios-simulator-project ios-core-test ios-build ios-test ios-screenshots
+.PHONY: ios-project ios-simulator-project ios-core-test ios-build ios-test ios-release-test ios-screenshots
 
 ios-project:
 	$(PYTHON) -I ios/scripts/generate_device_project.py
@@ -93,6 +94,11 @@ ios-build: ios-simulator-project
 
 ios-test: ios-simulator-project ios-core-test
 	$(IOS_XCODE) -destination '$(IOS_DESTINATION)' test
+
+ios-release-test: IOS_SCHEME = GHealthRelease
+ios-release-test: ios-simulator-project
+	$(IOS_XCODE) -configuration Release -destination '$(IOS_DESTINATION)' -parallel-testing-enabled NO test -only-testing:GHealthReleaseFixtureTests
+	$(IOS_XCODE) -configuration Release -destination '$(IOS_DESTINATION)' -parallel-testing-enabled NO test-without-building -only-testing:GHealthReleaseUITests
 
 ios-screenshots: ios-simulator-project
 	mkdir -p ios/build

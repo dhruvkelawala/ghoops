@@ -43,6 +43,13 @@ import Testing
         shortened.moveEnd(to: at("2026-03-10T05:40:00Z"))
         #expect(shortened.values.stages.light.segments == 8)
     }
+    @Test func stagedNightKeepsUnknownLatencyInTheEditPreview() throws {
+        let night = try draft()
+        #expect(night.sleep.session?.type == "STAGES")
+        #expect(night.google.minutesToFallAsleep == nil)
+        #expect(night.values.minutesToFallAsleep == nil)
+        #expect(night.values.efficiencyPct == night.sleep.efficiencyPct)
+    }
     @Test func boundsStopAtTheMacsRange() throws {
         var d = try draft()
         d.moveStart(to: .distantPast)

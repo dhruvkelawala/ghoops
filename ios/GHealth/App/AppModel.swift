@@ -9,6 +9,8 @@ final class AppModel {
     var serverCached: CachedSnapshot?
     var serverBundles: [String: DayBundleState] = [:]
     var pending: [PendingChange] = []
+    var stagedJournalChanges: [PendingChange] = []
+    var journalDayChoice: JournalText.HomeDay?
     var changeMarkers: [UUID: ChangeMarker] = [:]
     var markerTask: Task<Void, Never>?
     var rollbacks: [RollbackNotice] = []
@@ -123,7 +125,7 @@ final class AppModel {
             if fixtureSet == .edit { await configureEditFixture() }
             if fixtureSet == .parity { await configureParityFixture() }
             await configureSleepEditAPI()
-            await configureJournalAPI()
+            configureJournalAPI()
             await configureChanges()
             started = true
             if fixtureSet == .edit { await configureInstantFixture() }
@@ -273,7 +275,7 @@ final class AppModel {
         await bindActivity()
     }
     func askRating(for id: String) {
-        if GoopFeature.effortRating && EffortScale.supported(editLimits) { ratingPrompt = id }
+        if EffortScale.supported(editLimits) { ratingPrompt = id }
     }
     func showActivity() {
         showToday()
@@ -476,12 +478,28 @@ final class AppModel {
         case .more: morePath
         }
     }
+    /// Reads the Mac's `week` body for Week in Review; Debug fixtures serve the previews.
+    var weekClient: (any WeekFetching)? {
+        #if DEBUG
+        if isFixture { return FixtureWeekClient() }
+        #endif
+        return credentials.map { client(for: $0) }
+    }
     var isFixture: Bool {
         #if DEBUG
         fixtureSet != nil
         #else
         false
         #endif
+    }
+
+    func healthState(_ day: Day) -> HealthState {
+        HealthState(day.vitals, constants: day.scoreConstants)
+    }
+
+    func comparison(for key: String, day: Day?) -> GoopComparisonReference {
+        let band = day?.comparison?.metrics[key]
+        return GoopComparisonReference(mean: band?.mean, band: band, constants: day?.scoreConstants?.comparison, openCycle: day?.cycle.status == "open")
     }
 
     func showToday() {
@@ -502,7 +520,7 @@ final class AppModel {
     func loadDay(_ date: String) async {
         guard !enrolmentRequestsPaused, serverBundles[date] == nil else { return }
         #if DEBUG
-        if fixtureSet == .edit || fixtureSet == .parity || fixtureSet == .sleepEdit || sleepEditFixture != nil, let snapshot = serverCached?.snapshot {
+        if fixtureSet == .edit || fixtureSet == .parity || fixtureSet == .sleepEdit || fixtureSet == .honest || sleepEditFixture != nil, let snapshot = serverCached?.snapshot {
             var day = snapshot.day
             day.date = date
             let workouts = snapshot.workouts.workouts.filter { $0.cycleDate == date }

@@ -30,7 +30,7 @@ public struct HRVTrend: Codable, Sendable {
 
 public struct VitalMetrics: Codable, Sendable {
     public var hrvRmssd: VitalMetric
-    public var restingHr: VitalMetric
+    public var nonRemHr: VitalMetric
     public var respiratoryRate: VitalMetric
     public var spo2: VitalMetric
     public var skinTempDeviation: VitalMetric
@@ -44,4 +44,6 @@ public struct VitalMetric: Codable, Sendable {
     public var rangeHigh: Double?
     public var baselineValues: Int?
     public var position: String?
+    public var nightLow: Double?
+    public var nightHigh: Double?
 }

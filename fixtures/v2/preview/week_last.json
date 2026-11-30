@@ -1,8 +1,8 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "kind": "week",
   "source": "google_health_v4",
-  "score_version": "2.0.0",
+  "score_version": "3.0.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "synthetic_fixture": true,
@@ -47,11 +47,11 @@
       "usual": 8
     },
     "sleep_performance": {
-      "value": 92.3,
+      "value": 91.5,
       "available_days": 6,
-      "last_week": 92.8,
+      "last_week": 92,
       "change": -0.5,
-      "usual": 92.5
+      "usual": 92
     },
     "asleep_minutes": {
       "value": 431.8,
@@ -74,12 +74,12 @@
       "change": -0.4,
       "usual": 52.2
     },
-    "resting_hr_bpm": {
-      "value": 56,
-      "available_days": 7,
-      "last_week": 56,
-      "change": 0,
-      "usual": 56
+    "non_rem_hr_bpm": {
+      "value": 54,
+      "available_days": 4,
+      "last_week": null,
+      "change": null,
+      "usual": null
     },
     "zones_1_3_minutes": {
       "value": 120,

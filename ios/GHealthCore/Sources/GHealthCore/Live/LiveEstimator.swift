@@ -13,6 +13,7 @@ public struct LiveEstimate: Sendable {
     public var wholeZones: Zones { Zones(below: Int(zones[0]), z1: Int(zones[1]), z2: Int(zones[2]), z3: Int(zones[3]), z4: Int(zones[4]), z5: Int(zones[5])) }
 }
 public struct LiveEstimator: Sendable {
+    private static let peakSmoothingSamples = 5
     public let restingHR: Double?
     public let maximumHR: Double?
     public let model: StrainModel?
@@ -36,7 +37,10 @@ public struct LiveEstimator: Sendable {
         let active = session.samples.filter { $0.t <= until && session.isActive(at: $0.t) }
         let buckets = Dictionary(grouping: active) { Int(floor($0.t.timeIntervalSince1970 / 60)) }
         let means = buckets.mapValues { $0.reduce(0) { $0 + $1.bpm } / Double($0.count) }
-        var out = LiveEstimate(strain: nil, trimp: nil, average: means.isEmpty ? nil : Int((means.values.reduce(0, +) / Double(means.count)).rounded()), maximum: active.map { Int($0.bpm.rounded()) }.max(), zone: session.samples.last.flatMap { zone(bpm: $0.bpm) }, zones: Array(repeating: 0, count: 6))
+        var out = LiveEstimate(strain: nil, trimp: nil,
+                               average: means.isEmpty ? nil : Int((means.values.reduce(0, +) / Double(means.count)).rounded()),
+                               maximum: Self.smoothedMaximum(active), zone: session.samples.last.flatMap { zone(bpm: $0.bpm) },
+                               zones: Array(repeating: 0, count: 6))
         guard let rest = restingHR, let max = maximumHR, max > rest, let model else { return out }
         out.scale = model.scale
         var trimp = 0.0
@@ -50,6 +54,18 @@ public struct LiveEstimator: Sendable {
         if !means.isEmpty { out.strain = StrainMath.strain(trimp: trimp, scale: model.scale); out.trimp = (trimp * 10).rounded() / 10 }
         return out
     }
+
+    private static func smoothedMaximum(_ samples: [HeartRateSample]) -> Int? {
+        let count = peakSmoothingSamples
+        guard samples.count >= count else { return nil }
+        var peak = 0.0
+        for start in 0...(samples.count - count) {
+            let window = samples[start..<(start + count)].map(\.bpm).sorted()
+            peak = max(peak, window[count / 2])
+        }
+        return Int(peak.rounded())
+    }
+
     public func localActivity(_ session: ActivitySession, now: Date) -> LocalActivity {
         let estimate = estimate(session, now: now)
         let grouped = Dictionary(grouping: session.samples.filter { session.isActive(at: $0.t) }) { Int($0.t.timeIntervalSince1970 / 5) }

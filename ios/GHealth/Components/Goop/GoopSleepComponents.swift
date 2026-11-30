@@ -89,7 +89,7 @@ struct GoopStageRow: View {
                         if selected { GoopSymbol(name: "checkmark", size: 12, color: Goop.Color.widgetFill, weight: .semibold) }
                     }.frame(width: 26, height: 26)
                     Text(stage.title).goop(.labelStage)
-                    Text(GoopFormat.percent(percent)).goop(.valueTiny).foregroundStyle(stage == .awake || stage == .unstaged ? Goop.Color.textSoft : stage.color).opacity(dimmed ? Goop.Opacity.stale : 1)
+                    Text(GoopFormat.percent(percent)).goop(.valueTiny).foregroundStyle(stage == .awake || stage == .unstaged ? Goop.Color.textSoft : stage == .rem ? Goop.Color.stageREMText : stage.color).opacity(dimmed ? Goop.Opacity.stale : 1)
                     Spacer(minLength: 0)
                     Text(GoopFormat.duration(minutes)).goop(.valueStage).opacity(dimmed ? Goop.Opacity.stale : 1)
                 }
@@ -103,7 +103,7 @@ struct GoopStageRow: View {
 
 struct GoopRestorativeRow: View {
     var minutes: Int?
-    var mean: Double?
+    var reference: GoopComparisonReference
     var dimmed = false
     var body: some View {
         VStack(spacing: 0) {
@@ -111,7 +111,7 @@ struct GoopRestorativeRow: View {
             HStack(spacing: 12) {
                 RestorativeSwatch()
                 Text("RESTORATIVE SLEEP").goop(.labelStage).frame(maxWidth: .infinity, alignment: .leading)
-                GoopValue(metric: .restorative, value: minutes.map(Double.init), mean: mean, style: .valueStage, gap: 7, dimmed: dimmed)
+                GoopValue(metric: .restorative, value: minutes.map(Double.init), reference: reference, style: .valueStage, gap: 7, dimmed: dimmed)
             }.padding(.top, 16).padding(.bottom, 10)
         }
     }
@@ -121,7 +121,7 @@ struct GoopNeedCard: View {
     var pending = false
     var updating = false
     var sleep: Sleep
-    var comparison: Comparison?
+    var reference: GoopComparisonReference
     var dimmed = false
     var info: () -> Void
     private var need: SleepNeed { sleep.need }
@@ -139,7 +139,7 @@ struct GoopNeedCard: View {
                 }
             } else {
                 if sleep.asleepMinutes != nil {
-                    GoopValue(metric: .sleepPerformance, value: sleep.performance.value.map(Double.init), mean: comparison?.metrics["sleep_performance"]?.mean, style: .valueHours, dimmed: dimmed).padding(.top, 6)
+                    GoopValue(metric: .sleepPerformance, value: sleep.sufficiency.value.map(Double.init), reference: reference, style: .valueHours, dimmed: dimmed).padding(.top, 6)
                     needLabel("HOURS OF SLEEP", value: sleep.asleepMinutes).padding(.top, 16).padding(.bottom, 8)
                     GeometryReader { geometry in
                         RoundedRectangle(cornerRadius: Goop.Metric.radiusBar).fill(Goop.Gradient.hoursBar).frame(width: geometry.size.width * Double(sleep.asleepMinutes ?? 0) / scale)
@@ -185,7 +185,7 @@ struct GoopZoneRows: View {
                         Spacer(minLength: 0); Text(GoopFormat.duration(values[zone])).goop(.valueZone).opacity(dimmed ? Goop.Opacity.stale : 1)
                     }
                     if values[zone] > 0 { GoopHatchedBar(fraction: Double(values[zone]) / Double(total) * scale, color: Goop.zones[zone], height: 18).opacity(dimmed ? Goop.Opacity.stale : 1) }
-                }.padding(.vertical, values[zone] == 0 ? 12 : 13).padding(.horizontal, 14).background(Goop.Color.zoneRowFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusZoneRow)).opacity(values[zone] == 0 ? 0.5 : 1).padding(.top, 8)
+                }.padding(.vertical, values[zone] == 0 ? 12 : 13).padding(.horizontal, 14).background { GoopCardGround(kind: .zoneRow, radius: Goop.Metric.radiusZoneRow) }.opacity(values[zone] == 0 ? 0.5 : 1).padding(.top, 8)
             }
         }
     }

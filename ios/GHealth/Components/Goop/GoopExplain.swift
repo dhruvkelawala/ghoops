@@ -47,7 +47,7 @@ struct GoopBreakdown<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) { content() }
             .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Goop.Color.controlFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusLegend))
+            .background { GoopCardRaisedGround(radius: Goop.Metric.radiusLegend, classic: Goop.Color.controlFill) }
     }
 }
 
@@ -212,29 +212,76 @@ struct GoopStatCells: View {
         var spoken: String
         var value: String
         var unit: String
+        /// A met target: the mint checkmark after the unit, as on the Live Activity's target cell.
+        var met = false
+        /// The compared value under this one, with its triangle or level dot beside the value.
+        var compared: String? = nil
+        var direction: ComparisonDirection? = nil
+        var metric: TrendMetricKey = .recovery
+        /// Read after the value, and shown as the row note at accessibility sizes.
+        var note: String? = nil
+        var bar: GoopCountBar? = nil
     }
     var cells: [Cell]
+    /// Cells start at their leading edge rather than centring, as on the Week in Review card.
+    var leading = false
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         if typeSize.isAccessibilitySize {
             VStack(spacing: 0) {
-                ForEach(cells, id: \.label) { cell in GoopSheetRow(label: cell.spoken, value: cell.value, unit: cell.unit) }
+                ForEach(cells, id: \.label) { cell in GoopSheetRow(label: cell.spoken, note: cell.note, value: cell.value, unit: cell.unit) }
             }
         } else {
+            let tall = cells.contains { $0.compared != nil || $0.bar != nil }
             HStack(spacing: 0) {
                 ForEach(Array(cells.enumerated()), id: \.offset) { index, cell in
-                    if index > 0 { Rectangle().fill(Goop.Color.plotGrid).frame(width: 1, height: 23).accessibilityHidden(true) }
-                    VStack(spacing: 3) {
+                    if index > 0 { Rectangle().fill(Goop.Color.plotGrid).frame(width: 1, height: tall ? 52 : 23).accessibilityHidden(true) }
+                    VStack(alignment: leading ? .leading : .center, spacing: 3) {
                         Text(cell.label).goop(.labelTiny).foregroundStyle(Goop.Color.textSoft).lineLimit(1).minimumScaleFactor(0.75)
                         HStack(alignment: .firstTextBaseline, spacing: 2) {
                             Text(cell.value).goop(.valueMid).foregroundStyle(cell.value == "—" ? Goop.Color.text2 : Goop.Color.text1)
-                            if cell.value != "—" { Text(cell.unit).goop(.unitSmall).foregroundStyle(Goop.Color.text2) }
+                            if cell.value != "—", !cell.unit.isEmpty { Text(cell.unit).goop(.unitSmall).foregroundStyle(Goop.Color.text2) }
+                            if cell.met { GoopSymbol(name: "checkmark", size: 9, color: Goop.Color.positive, weight: .bold).accessibilityHidden(true) }
+                            if let direction = cell.direction { GoopComparison(direction: direction, metric: cell.metric).padding(.leading, 4).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 } }
                         }
-                    }.frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore).accessibilityLabel(cell.spoken).accessibilityValue(cell.value == "—" ? "no data" : "\(cell.value) \(cell.unit)")
+                        if let compared = cell.compared {
+                            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                                Text(compared).goop(.compareRow)
+                                if !cell.unit.isEmpty { Text(cell.unit).goop(.unitSmall) }
+                            }.foregroundStyle(Goop.Color.text2)
+                        }
+                        if let bar = cell.bar { bar.padding(.top, 2) }
+                    }.frame(maxWidth: .infinity, alignment: leading ? .leading : .center)
+                        .padding(.leading, leading && index > 0 ? 10 : 0).padding(.trailing, leading && index < cells.count - 1 ? 10 : 0)
+                        .accessibilityElement(children: .ignore).accessibilityLabel(cell.spoken)
+                        .accessibilityValue((cell.value == "—" ? "no data" : "\(cell.value) \(cell.unit)") + (cell.note.map { ", \($0)" } ?? ""))
                 }
             }.padding(.vertical, 4)
         }
+    }
+}
+
+/// Progress toward a weekly target: one segment per night or day it needs, or one bar for minutes. Only what met the target fills.
+struct GoopCountBar: View {
+    var fill: WeekText.Fill
+    var color: SwiftUI.Color
+    var height: CGFloat = 6
+    var body: some View {
+        Group {
+            switch fill {
+            case let .segments(total, filled):
+                HStack(spacing: 3) {
+                    ForEach(0..<max(total, 0), id: \.self) { index in
+                        RoundedRectangle(cornerRadius: Goop.Metric.radiusMark).fill(index < filled ? color : Goop.Color.segmentOff)
+                    }
+                }
+            case let .fraction(value):
+                GeometryReader { proxy in
+                    Rectangle().fill(color).frame(width: proxy.size.width * min(max(value, 0), 1))
+                        .frame(maxWidth: .infinity, alignment: .leading).background(Goop.Color.segmentOff)
+                }.clipShape(RoundedRectangle(cornerRadius: Goop.Metric.radiusMark))
+            }
+        }.frame(height: height).frame(maxWidth: .infinity).accessibilityHidden(true)
     }
 }
 

@@ -16,7 +16,7 @@ public struct Recovery: Codable, Sendable {
 
 public struct RecoveryInputs: Codable, Sendable {
     public var hrvRmssdMs: Double?
-    public var restingHrBpm: Int?
+    public var nonRemHrBpm: Int?
     public var respiratoryRateBpm: Double?
     public var skinTempDeviationC: Double?
     public var sleepPerformance: Int?
@@ -25,12 +25,13 @@ public struct RecoveryInputs: Codable, Sendable {
 public struct RecoveryBaseline: Codable, Sendable {
     public var windowDays: Int
     public var hrv: HRVBaseline
-    public var restingHr: Baseline
+    public var nonRemHr: Baseline
     public var respiratoryRate: Baseline
 }
 
 public struct HRVBaseline: Codable, Sendable {
     public var valuesUsed: Int
+    public var winsorizedValues: Int?
     public var lnMean: Double?
     public var lnSd: Double?
     public var sdFloorApplied: Bool?
@@ -39,6 +40,7 @@ public struct HRVBaseline: Codable, Sendable {
 
 public struct Baseline: Codable, Sendable {
     public var valuesUsed: Int
+    public var winsorizedValues: Int?
     public var mean: Double?
     public var sd: Double?
     public var sdFloorApplied: Bool?
@@ -47,15 +49,15 @@ public struct Baseline: Codable, Sendable {
 /// The factors the Mac's engine used for this score (contract §5.3).
 public struct RecoveryWeights: Codable, Sendable, Equatable {
     public var hrv: Double
-    public var restingHr: Double
+    public var nonRemHr: Double
     public var sleep: Double
 }
 
 public struct RecoveryComponents: Codable, Sendable {
     public var hrvZ: Double
     public var hrvScore: Double
-    public var restingHrZ: Double
-    public var restingHrScore: Double
+    public var nonRemHrZ: Double
+    public var nonRemHrScore: Double
     public var sleepScore: Int
     public var weightedBase: Double
     public var weights: RecoveryWeights?

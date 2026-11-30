@@ -11,14 +11,15 @@ struct GoopHealthScreen: View {
                 GoopDateControl(date: model.selectedDate, defaultDate: model.defaultDate, oldestDate: model.oldestDate) { model.selectedDate = $0 }.padding(.top, 4)
                 GoopDayContent { bundle in content(bundle.day) }
             }
-        }.contentMargins(.bottom, 84, for: .scrollContent).background(Goop.Gradient.homeBackground.ignoresSafeArea()).foregroundStyle(.white)
+        }.contentMargins(.bottom, 84, for: .scrollContent).goopInnerScene { Goop.Gradient.homeBackground.ignoresSafeArea() }.foregroundStyle(.white)
             .accessibilityElement(children: .contain).accessibilityIdentifier("health-screen")
     }
     private func content(_ day: Day) -> some View {
         VStack(spacing: 0) {
-            GoopHealthStatusCard(state: HealthState(day.vitals), constants: day.scoreConstants).padding(.top, 22)
+            GoopHealthStatusCard(state: model.healthState(day), constants: day.scoreConstants).padding(.top, 22)
             ForEach(Array(day.healthFlags.enumerated()), id: \.offset) { _, flag in
-                GoopBanner(text: flag.message, symbol: flag.severity == "attention" ? "heart" : "info.circle", symbolColor: flag.severity == "attention" ? Goop.Color.caution : Goop.Color.iconMuted).padding(.top, 12)
+                GoopBanner(text: flag.message, symbol: flag.severity == "attention" ? "heart" : "info.circle", symbolColor: flag.severity == "attention" ? Goop.Color.caution : Goop.Color.iconMuted)
+                    .accessibilityIdentifier(flag.code).padding(.top, 12)
             }
             HStack(alignment: .firstTextBaseline) {
                 Text("Overnight Vitals").goop(.heading).accessibilityAddTraits(.isHeader)
@@ -29,10 +30,10 @@ struct GoopHealthScreen: View {
             }.padding(.horizontal, 4).padding(.top, 30)
             VStack(spacing: 11) {
                 GoopPair(spacing: 11) { vital("respiratory_rate", .respiratoryRate, "Respiratory rate", day: day) } trailing: { vital("spo2", .spo2, "Blood oxygen", day: day) }
-                GoopPair(spacing: 11) { vital("resting_hr", .restingHR, "Resting HR", day: day) } trailing: { vital("hrv_rmssd", .hrv, "HRV", day: day) }
-                GoopPair(spacing: 11) { vital("skin_temp_deviation", .skinTemp, "Skin temp vs usual", day: day) } trailing: { if !typeSize.isAccessibilitySize { Color.clear } }
+                GoopPair(spacing: 11) { vital("non_rem_hr", .nonREMHR, "Non-REM heart rate", day: day) } trailing: { vital("hrv_rmssd", .hrv, "HRV", day: day) }
+                GoopPair(spacing: 11) { vital("skin_temp_deviation", .skinTemp, "Skin temp vs usual", day: day) } trailing: { weeklyHRV(day) }
             }.padding(.top, 12)
-            GoopButton(title: "VIEW TRENDS") { model.push(.trend(metric: .hrv, end: model.selectedDate)) }.accessibilityIdentifier("view-trends").padding(.top, 14)
+            GoopButton(title: "VIEW TRENDS", action: openHRVTrend).accessibilityIdentifier("view-trends").padding(.top, 14)
             Text("More Health Data").goop(.heading).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.top, 30).padding(.bottom, 12).accessibilityAddTraits(.isHeader)
             extra("CARDIO FITNESS") {
                 if let value = day.vo2Max.value {
@@ -54,12 +55,23 @@ struct GoopHealthScreen: View {
             model.push(.trend(metric: metric, end: model.selectedDate))
         }
     }
+    @ViewBuilder private func weeklyHRV(_ day: Day) -> some View {
+        if let tile = GoopVitalTile(hrvTrend: day.vitals.hrvTrend, constants: day.scoreConstants,
+                                   dimmed: model.valuesOpacity < 1, action: openHRVTrend) {
+            tile
+        } else if !typeSize.isAccessibilitySize {
+            Color.clear
+        }
+    }
+    private func openHRVTrend() {
+        model.push(.trend(metric: .hrv, end: model.selectedDate))
+    }
     private func extra<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {
             Text(title).goop(.labelCard)
             Spacer(minLength: 0)
             content().multilineTextAlignment(.trailing)
-        }.padding(16).frame(minHeight: 62).background(Goop.Gradient.tile, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusTile))
+        }.padding(16).frame(minHeight: 62).background { GoopCardGround(kind: .tile, radius: Goop.Metric.radiusTile) }
     }
     private var rhythm: String {
         guard let profile = model.cached?.snapshot.status.userResources.irnProfile else { return "Not set up in Fitbit" }

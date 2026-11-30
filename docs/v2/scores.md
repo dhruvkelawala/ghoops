@@ -1,6 +1,6 @@
 # ghoops v2: scores
 
-Status: design spec. `score_version` for everything in this file is **`2.4.1`**. Inputs come from the v2 store described in [data.md](data.md); output field names are defined in [contract.md](contract.md). Golden test vectors live in [`fixtures/v2/scores/`](../../fixtures/v2/scores/); whole-response goldens are listed in [`fixtures/v2/README.md`](../../fixtures/v2/README.md).
+The engine reports `score_version` **`3.1.0`**. Inputs come from the v2 store described in [data.md](data.md). [contract.md](contract.md) defines the output fields. Golden test vectors live in [`fixtures/v2/scores/`](../../fixtures/v2/scores/). [`fixtures/v2/README.md`](../../fixtures/v2/README.md) lists the whole-response goldens.
 
 These are ghoops's own transparent estimates. They are not WHOOP's or Fitbit's algorithms, they are not medical measurements, and no output may describe them as a diagnosis. Every score carries its inputs, the baseline it used, a confidence or coverage value, and is `null` with a machine-readable reason when an input is missing.
 
@@ -17,15 +17,18 @@ Every constant below is a named Go constant in `internal/score/constants.go` wit
 | `BaselineWindowDays` | 42 | §1.3 |
 | `BaselineMaxValues` | 28 | §1.3 |
 | `BaselineMinValues` | 7 | §1.3, §2 |
+| `BaselineWinsorMinValues`, `BaselineWinsorK`, `MADNormalScale` | 3, 2.5, 1.4826 | §1.3. Reported in `score_constants.baseline`. |
 | `CalibratedValues` | 14 | §2.5 |
 | `SDFloorLnRMSSD` | 0.10 | §1.3 |
-| `SDFloorRestingHR` | 2.0 (bpm) | §1.3 |
+| `SDFloorRestingHR` | 2.0 (bpm) | §3.2 |
+| `SDFloorNonREMHR` | 2.0 (bpm) | §1.3. Reported in `score_constants.baseline`. |
+| `NonREMHRMin`, `NonREMHRMax` | 25, 200 (bpm) | §2.1. Reported in `score_constants.baseline`. |
 | `SDFloorRespRate` | 0.4 (breaths/min) | §1.3 |
 | `SDFloorSpO2` | 0.5 (%) | §1.3 |
 | `SDFloorSkinTemp` | 0.10 (°C) | §2.3 |
 | `ZClamp` | 3.0 | §1.4 |
-| `WeightHRV`, `WeightRestingHR`, `WeightSleep` | 0.55, 0.20, 0.25 | §2.3; reported in `components.weights` |
-| `PenaltySlope`, `PenaltyMax` | 5.0, 10.0 | §2.3 |
+| `WeightHRV`, `WeightNonREMHR`, `WeightSleep` | 0.55, 0.20, 0.25 | §2.3; reported in `components.weights` |
+| `PenaltyOnsetSD`, `PenaltyMax` | 1.5, 10.0 | §2.3. Reported in `score_constants.recovery`. |
 | `RecoveryHighMin`, `RecoveryMediumMin` | 67, 34 | §2.4 |
 | `TrimpA`, `TrimpB` (profile `banister_b192`, default) | 0.64, 1.92 | §3.5 |
 | `TrimpA`, `TrimpB` (profile `banister_b167`) | 0.86, 1.67 | §3.5 |
@@ -36,10 +39,10 @@ Every constant below is a named Go constant in `internal/score/constants.go` wit
 | `EffortHRR`, `EffortMinMinutes`, `EffortMaxGap`, `EffortOverlap` | 0.50, 10, 2, 0.5 | §3.9 |
 | `SleepBaseNeedMinutes` (default, configurable 360 to 600) | 450 | §4.4 |
 | `StrainExtraPerPoint`, `StrainExtraFrom`, `StrainExtraMax` | 4.0, 10.0, 45 | §4.4 |
-| `DebtFactor`, `DebtNights`, `DebtMax` | 0.25, 3, 60 | §4.4 |
+| `DebtFactor`, `DebtRepayFactor`, `DebtNights`, `DebtMax` | 0.25, 0.5, 3, 60 | §4.4. Reported in `score_constants.sleep.debt`. |
 | `NapCreditMax` | 120 | §4.4 |
 | `NeedMin`, `NeedMax` | 300, 720 | §4.4 |
-| `ConsistencyNights`, `ConsistencyMinNights`, `ConsistencyZeroSD` | 7, 4, 120.0 | §4.6 |
+| `ConsistencyDays`, `ConsistencyMinPairs` | 4, 2 | §4.6. Reported in `score_constants.sleep.consistency`. |
 | `CollectorStaleMinutes` | 90 | contract §4 |
 | `DeviceStaleMinutes` | 360 | contract §4 |
 | `StrainTargetBase` | 6.0 | §3.12 |
@@ -47,6 +50,8 @@ Every constant below is a named Go constant in `internal/score/constants.go` wit
 | `StrainTargetHalfWidth` | 1.5 | §3.12 |
 | `StrainTargetRestoreOffset` | −3.0 | §3.12 |
 | `StrainTargetOverreachOffset` | 2.0 | §3.12 |
+| `StrainLoadChronicDays`, `StrainLoadAcuteDays` | 42, 7 | §3.12 |
+| `StrainLoadMinLoads`, `StrainLoadRecoveryGain`, `StrainLoadFatigueGain` | 28, 0.5, 0.5 | §3.12 |
 | `Zone2HRR` | 0.50 | §3.5; reported in `score_constants` |
 | `Zone3HRR` | 0.60 | §3.5; reported in `score_constants` |
 | `Zone4HRR` | 0.70 | §3.5; reported in `score_constants` |
@@ -61,13 +66,13 @@ Every constant below is a named Go constant in `internal/score/constants.go` wit
 | `EfficiencyHighMin` | 90 | §4.2; reported in `score_constants` |
 | `EfficiencyMediumMin` | 85 | §4.2; reported in `score_constants` |
 | `RecordedHiddenOverlap` | 0.5 | §3.8a; reported in `score_constants` |
+| `PeakMinuteRank` | 2 | §3.3 and §3.7. Reported in `score_constants.strain`. |
 | `VitalRangeSD` | 1.25 | §5; reported in `score_constants` |
 | `VitalAttentionNights` | 2 | §5.1, §6; reported in `score_constants` |
 | `VitalAttentionMinVitals` | 2 | §5.2, §6; reported in `score_constants` |
 | `SpO2FlagSD` | 2.0 | §6 |
-| `CompositeWeightSufficiency`, `CompositeWeightConsistency`, `CompositeWeightEfficiency` | 0.70, 0.15, 0.15 | §4.5a; composite mode only; reported in `score_constants.sleep.composite` |
-| `CompositeEfficiencyZero`, `CompositeEfficiencyFull` | 70, 90 | §4.5a; composite mode only; reported in `score_constants.sleep.composite` |
-| `CompositeRevision` | `"composite.1"` | §4.5a; changing a composite constant bumps it instead of `Version` |
+| `CompositeWeightSufficiency`, `CompositeWeightConsistency`, `CompositeWeightEfficiency` | 0.70, 0.15, 0.15 | §4.5a. Reported in `score_constants.sleep.composite` |
+| `CompositeEfficiencyZero`, `CompositeEfficiencyFull` | 70, 90 | §4.5a. Reported in `score_constants.sleep.composite` |
 | `HRVTrendDays` | 7 | §5.3; reported in `score_constants` |
 | `HRVTrendMinNights` | 4 | §5.3; reported in `score_constants` |
 | `HRVTrendBandSD` | 1.0 | §5.3; reported in `score_constants` |
@@ -85,11 +90,9 @@ Every constant below is a named Go constant in `internal/score/constants.go` wit
 | `sport_aliases` | object from band type to sport type | `{}` | source `^[A-Z][A-Z0-9_]{0,39}$`; target in activity-spec.md §2.1; source differs from target; at most 20 | recorded labels and categories (§3.8a) |
 | `strain_intent` | string | `"maintain"` | `"restore"`, `"maintain"`, `"overreach"`; null invalid | §3.12 |
 | `wake_target` | string or null | null | exact 24-hour `HH:MM`, `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | §4.11 |
-| `sleep_score_mode` | string | `"sufficiency"` | `"sufficiency"`, `"composite"`; null and `""` invalid | §4.5a; Recovery's sleep input (§2.3) |
 
 Set or unset one alias with `ghoops config set sport_alias.KICKBOXING BOXING` or `ghoops config unset sport_alias.KICKBOXING`. Invalid keys or values exit 2; unsetting a missing alias succeeds without a change. Aliases apply to every past and future recorded entry at read time. A per-entry sport edit wins. They never apply to goop or detected entries, and do not change `score_version`. The server loads config on each request, so changes need no restart.
 
-`config set sleep_score_mode composite` turns on the composite Sleep Performance (§4.5a): Recovery takes it as its sleep input (§2.3), and `score_version` becomes `<Version>+composite.1`. Every past day recomputes on its next read; nothing is stored ([composite-sleep-spec](../goop/composite-sleep-spec.md)). `config set sleep_score_mode sufficiency` and `config unset sleep_score_mode` restore the default, which is never written to the file or echoed: `sleep_score_mode` appears in config `values` and in `score_config` only when it is `composite`, so default bodies keep their bytes. A file that says `"sufficiency"` is read as the default.
 
 `config unset strain_intent` restores `maintain`. `config set wake_target null` and `config unset wake_target` clear the fixed wake time. A config file with `strain_intent: null` is invalid, like `trimp_profile: null`. Invalid values exit 2. Both keys appear in config `values`, `defaults` and every `score_config`.
 
@@ -122,9 +125,9 @@ For scores, `reason` is null when the value is present. `missing_inputs` (Recove
 | `sleep_processing` | Main sleep present but `metadata.processed` is `false`. |
 | `no_hrv` | No `averageHeartRateVariabilityMilliseconds` for the date. |
 | `hrv_conflict` | Two daily HRV records for the date with different values. |
-| `no_resting_hr` | No daily resting HR for the date. |
-| `rhr_conflict` | Two daily resting HR records with different values. |
-| `insufficient_baseline` | Fewer than 7 baseline values for HRV or resting HR. |
+| `no_non_rem_hr` | No valid daily non-REM heart rate for the date. |
+| `non_rem_hr_conflict` | Daily HRV records for the date disagree on non-REM heart rate. |
+| `insufficient_baseline` | Fewer than 7 baseline values for HRV or non-REM heart rate. |
 | `cycle_not_started` | Strain: the cycle starts in the future. |
 | `resting_hr_unknown` | Strain: no resting HR for the date and no baseline mean. |
 | `max_hr_unknown` | Strain: no maximum heart rate source (§3.3). |
@@ -135,13 +138,13 @@ For scores, `reason` is null when the value is present. `missing_inputs` (Recove
 
 ### 1.3 Personal baselines
 
-For metric `m` (HRV, resting HR, respiratory rate, SpO2) and London date `D`:
+For metric `m` (HRV, non-REM heart rate, resting HR for Strain, respiratory rate, SpO2) and London date `D`:
 
 1. Walk dates `D-1`, `D-2`, … `D-42` (never `D` itself).
 2. Keep a date's value only when that metric is `available` for that date: exactly one value, or several identical values. Conflicting dates are skipped.
 3. Stop after collecting 28 values. `n` is the number collected (0 to 28).
 4. For HRV, transform each value with the natural log first: `x = ln(rmssd_ms)`.
-5. `mean` = arithmetic mean. `sd` = sample standard deviation (divide by `n-1`); undefined when `n < 2`.
+5. Find the median of the values and the median absolute deviation (MAD) from it. When `n ≥ BaselineWinsorMinValues` and MAD is positive, clip each value to the median plus or minus `BaselineWinsorK × MADNormalScale × MAD`. `winsorized_values` counts the clipped values. Compute the arithmetic mean and sample standard deviation of the clipped values. The standard deviation is undefined when `n < 2`.
 6. `sd_eff = max(sd, floor)` with the floors from §0. The floor stops one unusually stable fortnight from turning tiny changes into large z-scores.
 
 Sources: ln-transformed RMSSD compared with a rolling individual baseline follows Plews et al. 2013 and Buchheit 2014; using day-to-day deviations of resting HR and HRV from a personal norm follows Altini and Plews 2021. Window length, value cap and floors are ghoops choices.
@@ -156,46 +159,46 @@ Sources: ln-transformed RMSSD compared with a rolling individual baseline follow
 
 | Input | Source | Required |
 | --- | --- | --- |
-| Sleep performance | §4.5, main sleep ending on D | yes |
+| Sleep performance | §4.5a, main sleep ending on D | yes |
 | Daily HRV `rmssd` (ms) | `daily-heart-rate-variability` date D, `averageHeartRateVariabilityMilliseconds` | yes |
-| Resting HR (bpm) | `daily-resting-heart-rate` date D, `beatsPerMinute` | yes |
-| Baselines for HRV and resting HR | §1.3, each `n ≥ 7` | yes |
+| Non-REM heart rate (bpm) | `daily-heart-rate-variability` date D, `nonRemHeartRateBeatsPerMinute`. Values outside 25 to 200 bpm count as missing. Availability and conflicts are evaluated separately from HRV. | yes |
+| Baselines for HRV and non-REM heart rate | §1.3, each `n ≥ 7` | yes |
 | Respiratory rate (breaths/min) and its baseline | `daily-respiratory-rate` date D, `breathsPerMinute`; baseline `n ≥ 7` | no |
 | Skin temperature | `daily-sleep-temperature-derivations` date D: `nightlyTemperatureCelsius`, `baselineTemperatureCelsius`, `relativeNightlyStddev30dCelsius` (all three needed; exactly one record for the date) | no |
 | SpO2 | `daily-oxygen-saturation` | never: flag only (§5) |
 
 ### 2.2 Gate
 
-Collect the reasons in this order: `no_sleep` or `sleep_processing`, then `hrv_conflict` or `no_hrv`, then `rhr_conflict` or `no_resting_hr`, then `insufficient_baseline`. If the list is not empty: `value = null`, `band = null`, `confidence = null`, `components = null`, `reason` = first code, `missing_inputs` = the list. `status` is `pending` when D is the current London date and the list contains any of `no_sleep`, `sleep_processing`, `no_hrv`, `no_resting_hr`; otherwise `unavailable`. `inputs` and `baseline` are still filled with whatever exists.
+Collect the reasons in this order: `no_sleep` or `sleep_processing`, then `hrv_conflict` or `no_hrv`, then `non_rem_hr_conflict` or `no_non_rem_hr`, then `insufficient_baseline`. If the list is not empty: `value = null`, `band = null`, `confidence = null`, `components = null`, `reason` = first code, `missing_inputs` = the list. `status` is `pending` when D is the current London date and the list contains any of `no_sleep`, `sleep_processing`, `no_hrv`, `no_non_rem_hr`; otherwise `unavailable`. `inputs` and `baseline` are still filled with whatever exists.
 
 ### 2.3 Formula
 
 ```
 z_hrv   = clamp((ln(rmssd) − mean_ln) / sd_eff_ln, −3, 3)
-z_rhr   = clamp((rhr − mean_rhr) / sd_eff_rhr, −3, 3)
+z_non_rem_hr   = clamp((non_rem_hr − mean_non_rem_hr) / sd_eff_non_rem_hr, −3, 3)
 hrv_score = 100 × Φ(z_hrv)
-rhr_score = 100 × Φ(−z_rhr)              # lower resting HR is better
-sleep_score = sleep_performance          # 0..100 integer from §4.5
-base = w_hrv × hrv_score + w_rhr × rhr_score + w_sleep × sleep_score
+non_rem_hr_score = 100 × Φ(−z_non_rem_hr)              # lower non-REM heart rate is better
+sleep_score = sleep_performance          # 0..100 integer from §4.5a
+base = w_hrv × hrv_score + w_non_rem_hr × non_rem_hr_score + w_sleep × sleep_score
 
 if respiratory rate present and its baseline n ≥ 7:
     z_rr = clamp((rr − mean_rr) / sd_eff_rr, −3, 3)
-    rr_penalty = z_rr > 1 ? min(10, 5 × (z_rr − 1)) : 0
+    rr_penalty = PenaltyMax × clamp((z_rr − PenaltyOnsetSD) / (ZClamp − PenaltyOnsetSD), 0, 1)
 else: z_rr = null, rr_penalty = 0, add "respiratory_rate" to optional_missing
 
 if skin temperature inputs present:
     z_temp = clamp((nightly − baseline) / max(stddev_30d, 0.10), −3, 3)
-    temp_penalty = z_temp > 1 ? min(10, 5 × (z_temp − 1)) : 0
+    temp_penalty = PenaltyMax × clamp((z_temp − PenaltyOnsetSD) / (ZClamp − PenaltyOnsetSD), 0, 1)
 else: z_temp = null, temp_penalty = 0, add "skin_temperature" to optional_missing
 
 recovery = round(clamp(base − rr_penalty − temp_penalty, 0, 100))   # integer
 ```
 
-In composite mode (`sleep_score_mode: composite`, §0.1), `sleep_score` is the composite sleep performance of §4.5a instead of §4.5. The gate (§2.2) does not change, because the composite is null exactly when §4.5 is.
+Sleep Performance is null whenever hours vs. needed is null. Both have the same missing-sleep gate.
 
-`(w_hrv, w_rhr, w_sleep)` are `WeightHRV`, `WeightRestingHR` and `WeightSleep` (0.55, 0.20, 0.25). The engine reports them in `components.weights` (contract §5.3), and the app reads them from there.
+`(w_hrv, w_non_rem_hr, w_sleep)` are `WeightHRV`, `WeightNonREMHR` and `WeightSleep` (0.55, 0.20, 0.25). The engine reports them in `components.weights` (contract §5.3), and the app reads them from there.
 
-Only elevations are penalised: a raised breathing rate or skin temperature overnight is the pattern that wearable studies associate with illness or strain (Natarajan et al. 2020; Miller et al. 2020; Mason et al. 2022). A drop is shown in the vitals panel (§5) but does not lower recovery. Both penalties start at one standard deviation and reach the 10-point cap at three.
+Only elevations are penalised: a raised breathing rate or skin temperature overnight is the pattern that wearable studies associate with illness or strain (Natarajan et al. 2020; Miller et al. 2020; Mason et al. 2022). A drop is shown in the vitals panel (§5) but does not lower recovery. Both penalties start at 1.5 standard deviations and reach the 10-point cap at three.
 
 At baseline (all z = 0) with full sleep, recovery is 63: the scale leaves room above for good nights and below for poor ones.
 
@@ -209,33 +212,33 @@ At baseline (all z = 0) with full sleep, recovery is 63: the scale leaves room a
 
 ### 2.5 Calibration and confidence
 
-| HRV and RHR baseline values (`min(n_hrv, n_rhr)`) | `status` | `value` | App text |
+| HRV and Non-REM HR baseline values (`min(n_hrv, n_non_rem_hr)`) | `status` | `value` | App text |
 | --- | --- | --- | --- |
 | 0 to 6 | `unavailable`, reason `insufficient_baseline` | null | "Calibrating: N of 7 nights" |
 | 7 to 13 | `calibrating` | present | value plus "Calibrating" badge |
 | 14 or more | `ok` | present | value |
 
-`calibrating` is also `true` in the response whenever `min(n_hrv, n_rhr) < 14`. `calibration` reports `values_needed: 7`, `values_for_full_confidence: 14`, `hrv_values` and `resting_hr_values`.
+`calibrating` is also `true` in the response whenever `min(n_hrv, n_non_rem_hr) < 14`. `calibration` reports `values_needed: 7`, `values_for_full_confidence: 14`, `hrv_values` and `non_rem_hr_values`.
 
 `confidence`: `high` when not calibrating and `optional_missing` is empty; `low` when calibrating and `optional_missing` is not empty; otherwise `medium`.
 
-A new user needs 7 nights with HRV and 7 days with resting HR in the 42 days before D. If about one night in three is missing (band not worn or not synced), expect 10 to 11 calendar days. Running `ghoops collect --days 60` once fills the baseline from Google's history immediately.
+A new user needs 7 nights with HRV and 7 nights with non-REM heart rate in the 42 days before D. If about one night in three is missing (band not worn or not synced), expect 10 to 11 calendar days. Running `ghoops collect --days 60` once fills the baseline from Google's history immediately.
 
 ### 2.6 Worked example (golden: `fixtures/v2/scores/recovery.json`, case `worked_example_full_day`)
 
-Inputs: rmssd 56.0 ms; resting HR 56 bpm; respiratory rate 15.2; skin temperature nightly 33.95 °C, baseline 33.80 °C, 30-day SD 0.20 °C; sleep performance 94. Baselines from the 28 values in the case file.
+Inputs: rmssd 56.0 ms; non-REM heart rate 56 bpm; respiratory rate 15.2; skin temperature nightly 33.95 °C, baseline 33.80 °C, 30-day SD 0.20 °C; sleep performance 94. Baselines from the 28 values in the case file.
 
 | Step | Value |
 | --- | --- |
 | HRV baseline `mean_ln`, `sd_eff_ln` (raw SD below floor) | 3.9531, 0.1000 |
 | `ln(56.0)` | 4.0254 |
 | `z_hrv`, `hrv_score` | 0.72, 76.5 |
-| RHR baseline `mean`, `sd_eff` (floor) | 56.04, 2.00 |
-| `z_rhr`, `rhr_score` | −0.02, 50.7 |
+| Non-REM HR baseline `mean`, `sd_eff` (floor) | 56.04, 2.00 |
+| `z_non_rem_hr`, `non_rem_hr_score` | −0.02, 50.7 |
 | `base` = 0.55×76.5 + 0.20×50.7 + 0.25×94 | 75.7 |
-| `z_rr`, `rr_penalty` = 5 × (1.46 − 1) | 1.46, 2.3 |
+| `z_rr`, `rr_penalty` | 1.46, 0.0 |
 | `z_temp` = 0.15 / 0.20, `temp_penalty` | 0.75, 0.0 |
-| **recovery** = round(75.7 − 2.3 − 0.0) | **73**, band `high`, status `ok`, confidence `high` |
+| **recovery** = round(75.7 − 0.0 − 0.0) | **76**, band `high`, status `ok`, confidence `high` |
 
 Other golden cases in the same file: `poor_night_and_illness_signs` (9, low), `at_baseline_full_sleep` (63, medium), `z_clamped_at_plus_three` (100), `optional_inputs_missing` (45, medium confidence), `calibrating_eight_values` (47, `calibrating`, confidence `low`), `insufficient_baseline_six_values` (null), `temp_baseline_missing` (45), `no_sleep` (null).
 
@@ -243,10 +246,10 @@ Other golden cases in the same file: `poor_night_and_illness_signs` (9, low), `a
 
 | Case | Behaviour |
 | --- | --- |
-| Band not worn overnight (no sleep, no HRV; resting HR still present) | null, `reason: no_sleep`, `missing_inputs: ["no_sleep","no_hrv"]`; `pending` today, `unavailable` for past days. |
+| Band not worn overnight (no sleep, HRV or non-REM heart rate) | null, `reason: no_sleep`, `missing_inputs: ["no_sleep","no_hrv","no_non_rem_hr"]`; `pending` today, `unavailable` for past days. |
 | Main sleep exists but `processed: false` | null, `sleep_processing`, `pending`. |
 | HRV present, sleep missing (manual sleep deleted) | null, `no_sleep`. HRV still shows in vitals. |
-| Today's resting HR not yet published | null, `no_resting_hr`, `pending`, until a later `collect` brings it. |
+| Today's non-REM heart rate not yet published | null, `no_non_rem_hr`, `pending`, until a later `collect` brings it. |
 | Two different HRV values for D | null, `hrv_conflict`. |
 | Baseline window contains conflict days | those days are skipped, not averaged. |
 | Skin temperature present but baseline or SD missing, or sent as `"NaN"` (data.md §3.1) | penalty 0, `skin_temperature` in `optional_missing`. |
@@ -293,7 +296,7 @@ Sources, in order:
 1. `max_hr_override_bpm` from config → `max_hr_source: "override"`. Used as is.
 2. Age-predicted: `round(208 − 0.7 × age)` (Tanaka et al. 2001) with `age` from `user/profile` → `"age_predicted_profile"`.
 3. If source 2 is not available (profile status not `ok`, or `age` absent): the most recent `daily-heart-rate-zones` record dated D−30 … D, `PEAK` zone `maxBeatsPerMinute`, accepted only in 150 to 220 → `"fitbit_zone_peak"`. Fitbit derives its zones from heart-rate reserve (Karvonen), so the top of the peak zone is Fitbit's own maximum estimate.
-4. Observed maximum: for each recorded workout (§3.8) that starts in London dates D−365 to D, `workout_peak` = the second-highest `beatsPerMinuteMax` among its covered minutes (needs at least 2 covered minutes; the second-highest rejects a single-minute optical spike). `observed_max` = the highest `workout_peak` in 120 to 220. If `observed_max` is greater than the value from source 2 or 3, use it → `"observed"`.
+4. Observed maximum uses visible recorded workouts and ghoops activities (§3.8a) with an effective start in London dates D−365 through D. Each session needs at least two covered minutes. Use the second-highest minute maximum in its effective window, excluding paused slots. Keep peaks from 120 to 220 bpm. If at least two sessions qualify, take the second-highest session peak. Use it as `"observed"` if it exceeds source 2 or 3. Detected efforts are excluded because their detection already uses maximum HR.
 5. No source from 1 to 3 → strain null, `max_hr_unknown`. The observed maximum alone is never used, because a short history of easy workouts would underestimate it and inflate strain. If the chosen maximum is not greater than the resting HR, strain is also null with `max_hr_unknown`.
 
 ### 3.4 Minutes in a window
@@ -356,7 +359,7 @@ Bands: `light` < `StrainModerateMin`; `moderate` from `StrainModerateMin` to < `
 | `status` | `in_progress` (open cycle), `ok` (closed), `pending` (not started), `unavailable` (null for another reason) |
 | `confidence` | by `hr_coverage`: ≥ 0.80 `high`; ≥ 0.50 `medium`; otherwise `low`. Null when `value` is null. |
 | `avg_hr_bpm` | mean of covered minute averages, integer |
-| `peak_hr_bpm` | max of covered minute `beatsPerMinuteMax`, integer |
+| `peak_hr_bpm` | second-highest covered minute `beatsPerMinuteMax`, or the only covered minute's maximum. Integer. |
 | `zones_minutes` | §3.5 |
 
 Low coverage still reports the strain of the minutes that were seen (decision 7) and says so; the app shows "Based on N % of the day".
@@ -376,7 +379,7 @@ Workout duplicates: merge exactly as v1 (`report.exercises`): identical start an
 | `other` | every other value |
 | `detected` | detected efforts (§3.9) |
 
-ghoops entries are locally started or added activities, with uploaded values in `original`, scored over `[start truncated to the minute, end)` with slots overlapping pauses removed. They report `paused_minutes`; recorded and detected entries report 0. The same category table and scoring rules apply. Alias, edit, absorption and overlap suppression follow §3.8a before scoring. A visible goop entry counts in day-row workouts and brief like a recorded workout, without changing Day Strain.
+ghoops entries are locally started or added activities, with uploaded values in `original`, scored over `[start truncated to the minute, end)` with slots overlapping pauses removed. They report `paused_minutes`. Recorded and detected entries report 0. The same category table and scoring rules apply. Alias, edit, absorption and overlap suppression follow §3.8a before scoring. A visible ghoops entry counts in day-row workouts and brief like a recorded workout. Day Strain counts covered minutes once. The visible sessions can affect the maximum HR used to score those minutes (§3.3).
 
 ### 3.8a Aliases, edits, hidden entries and merges
 
@@ -489,13 +492,14 @@ Same hour with a 20-minute sensor gap in the middle (`boxing_hour_with_20_minute
 | No sleep recorded for D | `cycle_start(D)` uses the typical wake time; `start_source: "typical_wake_fallback"`. |
 | Workout crosses midnight | Belongs to the cycle containing its start; minutes after midnight still count in that cycle while it is open. |
 | HR above max | `hrr` capped at 1.0 for TRIMP; minute counts in `z5`. |
+| One covered minute | Its maximum is the displayed peak. The session needs at least two covered minutes to count towards observed maximum HR. |
 | Resting HR ≥ max HR (bad data) | strain null, `max_hr_unknown`. |
 | DST days | Slots are UTC minutes; the fallback start uses local wall-clock time on D. A 23- or 25-hour day needs no special case. |
 | Phone not synced since morning | Open-cycle coverage ends at `device_last_sync_at`, so a stale phone does not look like low wear. |
 
 ### 3.12 Strain target
 
-Constants in `internal/score/constants.go` (they change scores, so `Version` is `"2.1.0"`):
+Both bases use the same intent offsets and range width. The Recovery basis also uses the base and per-point constants.
 
 | Name | Value |
 | --- | --- |
@@ -505,7 +509,9 @@ Constants in `internal/score/constants.go` (they change scores, so `Version` is 
 | `StrainTargetRestoreOffset` | −3.0 |
 | `StrainTargetOverreachOffset` | 2.0 |
 
-For day D with reported `recovery.value` R (integer), `strain_intent` I and reported Day Strain S:
+For day D, count earlier closed cycles that have TRIMP and medium or high Strain confidence. The first counted TRIMP seeds both the chronic and acute averages, including a measured zero. For each later counted load L, update chronic by `(L − chronic) / 42` and acute by `(L − acute) / 7`. Gaps leave both averages where they were. Report each average to 1 dp, or null if there are no counted loads.
+
+When D has at least 28 counted loads, use `basis: "load"`. With fewer, use `basis: "recovery"`. Calculate the range from `recovery.value` R (integer) and the effective `strain_intent` I. Compare it with the reported Day Strain S.
 
 ```
 if R is null:
@@ -513,7 +519,14 @@ if R is null:
     status = recovery.status            # "pending" or "unavailable"
     reason = recovery.reason
 else:
-    centre = 6.0 + 0.12 × R + {restore: −3.0, maintain: 0.0, overreach: +2.0}[I]
+    if basis == "load":
+        r = (R − 50) / 50
+        fatigue = max(0, acute − chronic)
+        centre_trimp = max(0, chronic × (1 + 0.5 × r) − 0.5 × fatigue)
+        centre = TrimpToStrain(centre_trimp)
+    else:
+        centre = 6.0 + 0.12 × R
+    centre += {restore: −3.0, maintain: 0.0, overreach: +2.0}[I]
     low  = round1(clamp(centre − 1.5, 0, 21))
     high = round1(clamp(centre + 1.5, 0, 21))
     position = null when S is null or strain.confidence is low
@@ -523,7 +536,7 @@ if strain.confidence is low:
     reason = "low_coverage"
 ```
 
-When a position is available, it compares the reported 1-dp values. A low-confidence day still reports observed Strain, coverage and any target range from Recovery. With these constants `0.12 × R` never ends in 5 at the second decimal, so no half-way rounding occurs. The target uses the current `strain_intent` for every date, past ones included, because config is not stored per day (scores are views).
+The calculation uses the unrounded load averages and the 1-dp result of `TrimpToStrain`. The position compares the reported 1-dp values. A low-confidence day still reports observed Strain, coverage and any target range. The target uses the current `strain_intent` for past dates too.
 
 **Worked examples** (golden `fixtures/v2/scores/strain_target.json`):
 
@@ -540,6 +553,8 @@ When a position is available, it compares the reported 1-dp values. A low-confid
 | `day_full` | 73 | maintain | 12.8 | 13.3 | 16.3 | below |
 | `one_covered_minute` | 74 | maintain | 0.2 (`low` confidence) | 13.4 | 16.4 | null, reason `low_coverage` |
 | `no_recovery` | null (`pending`, `no_sleep`) | maintain | 5.0 | null | null | null, status `pending`, reason `no_sleep` |
+
+With 28 counted loads, chronic and acute TRIMP both 100, and Recovery 50, the load-aware centre is 11.8. With maintain intent the range is 10.3 to 13.3. With 27 counted loads, the same Recovery gives 10.5 to 13.5.
 
 `day_full.json`: `{"low": 13.3, "high": 16.3, "intent": "maintain", "position": "below", "status": "ok", "reason": null}`. With config `strain_intent: restore` (`day_full_config.json`): `low 10.3`, `high 13.3`, `position within`.
 
@@ -599,7 +614,7 @@ The rest of A's unexplained minutes are taken to lie in the unstaged spans insid
 
 The rule reaches performance, Recovery's sleep component, prior-night debt, nap credit, planner efficiency, comparison means and days rows. Restorative time remains deep plus REM. Typical stage ranges use computed stage minutes and never unstaged minutes. Heart rate and HRV show samples across W but decide no stage; breathing-rate summaries still match Google's window.
 
-Worked fixture (`sleep_unstaged.json`): Google extends 23:12–06:29 to 07:41 without adding stages. The 72-minute span 06:29–07:41 gives 487 asleep minutes rather than 415, 509 in bed, efficiency 96% rather than 82%, and performance 100 rather than 94 against need 443. Light/deep/REM/unstaged percentages are 43.9/17.5/23.8/14.8. The previous cycle's Strain remains 11.2 because the added resting minutes add no TRIMP.
+Worked fixture (`sleep_unstaged.json`): Google extends 23:12–06:29 to 07:41 without adding stages. The 72-minute span 06:29–07:41 gives 487 asleep minutes rather than 415, 509 in bed, efficiency 96% rather than 82%, and sufficiency 100 rather than 94 against need 443. Light/deep/REM/unstaged percentages are 43.9/17.5/23.8/14.8. The previous cycle's Strain remains 11.2 because the added resting minutes add no TRIMP.
 
 With no edit and no uncovered time, every existing value stays the same. The shared vectors in `fixtures/v2/sleep_edit/rule_cases.json` also cover trims, earlier starts, gaps, classic sleep and naps.
 
@@ -612,7 +627,7 @@ Gaps (2.3.1, oss-data-audit row 1). Before 2.3.1 a gap counted as unstaged sleep
 | `stages.light/deep/rem/awake.minutes` | `stagesSummary[type].minutes` as integer; null when that type is absent |
 | `stages.*.segments` | `stagesSummary[type].count` |
 | `stages.light/deep/rem.pct_of_asleep` | `round(100 × minutes / asleep_minutes, 1)`; `awake.pct_of_asleep` is always null |
-| `minutes_to_fall_asleep` | `summary.minutesToFallAsleep` as integer, else null |
+| `minutes_to_fall_asleep` | `summary.minutesToFallAsleep` as an integer when the effective start matches Google's start. A reported 0 on a `STAGES` night is treated as missing in both the summary and `session.google`. |
 | `disturbances.awake_segments` | count of `stages[]` entries with `type: "AWAKE"` that start after the session start and end before the session end (the first and last awake periods are not disturbances) |
 | `disturbances.short_awakenings` | count intersecting the window (§4.2a) |
 | `disturbances.total` | sum of the two |
@@ -624,28 +639,33 @@ Stage values and disturbances follow §4.2a when a window has uncovered time or 
 ```
 base         = sleep_base_need_minutes                               (default 450; AASM/SRS ≥ 7 h, Watson et al. 2015)
 strain_extra = min(45, round(4 × max(0, S − 10)))   S = reported strain of cycle D−1; 0 when null
-debt_extra   = min(60, round(0.25 × Σ max(0, base − asleep(D−k)) for k = 1..3))
-               nights without a main sleep or with unknown asleep minutes are skipped (debt_nights_used counts the rest)
+balance      = 0
+for k = 3, 2, 1:
+    skip nights with no main sleep or unknown asleep minutes
+    gap      = base − asleep(D−k)
+    balance  = gap > 0 ? balance + gap : max(0, balance + 0.5 × gap)
+debt_minutes = round(balance)
+debt_extra   = min(60, round(0.25 × balance))
 nap_credit   = min(120, Σ asleep minutes of naps whose end time is in [cycle_start(D−1), main_sleep(D).startTime))
                (0 when there is no main sleep for D)
 need         = clamp(base + strain_extra + debt_extra − nap_credit, 300, 720)
 ```
 
-Debt uses the base need, not each night's full need, so the formula never recurses. Its 0.25 factor and 3-night horizon are conservative choices: sleep loss accumulates over consecutive nights (Van Dongen et al. 2003) but is not repaid minute for minute.
+Debt uses the base need and visits the three nights oldest first. Each shortfall adds to the balance. Half of a surplus repays the balance, which stops at zero. `debt_nights_used` counts each night with known asleep minutes. The engine scales the unrounded balance when it computes how much time to add to need.
 
-### 4.5 Sleep performance
+### 4.5 Sleep sufficiency
 
-`performance = min(100, round(100 × asleep_minutes(main sleep D) / need))`, integer; null with `no_sleep` when there is no main sleep or its asleep minutes are unknown (`pending` for the current date). Bands: `high` ≥ `SleepPerformanceHighMin`; `medium` from `SleepPerformanceMediumMin` to < `SleepPerformanceHighMin`; `low` < `SleepPerformanceMediumMin`.
+`sufficiency = min(100, round(100 × asleep_minutes(main sleep D) / need))`, integer; null with `no_sleep` when there is no main sleep or its asleep minutes are unknown (`pending` for the current date). Bands: `high` ≥ `SleepPerformanceHighMin`; `medium` from `SleepPerformanceMediumMin` to < `SleepPerformanceHighMin`; `low` < `SleepPerformanceMediumMin`.
 
-Worked example (`sleep.json`, case `worked_example_full_day`, the same night as §2.6): base 450; previous cycle strain 11.2 → `strain_extra` = round(4.8) = 5; prior nights 427, 419, 441 → shortfalls 23 + 31 + 9 = 63 → `debt_extra` = round(15.75) = 16; one 28-minute nap → `nap_credit` 28; need = 450 + 5 + 16 − 28 = **443**; asleep 415 → performance round(93.7) = **94**, `high`.
+Worked example (`sleep.json`, case `worked_example_full_day`, the same night as §2.6): base 450; previous cycle strain 11.2 → `strain_extra` = round(4.8) = 5; prior nights 427, 419, 441 → shortfalls 23 + 31 + 9 = 63 → `debt_extra` = round(15.75) = 16; one 28-minute nap → `nap_credit` 28; need = 450 + 5 + 16 − 28 = **443**; asleep 415 → sufficiency round(93.7) = **94**, `high`.
 
-### 4.5a Composite sleep performance (composite mode only)
+### 4.5a Sleep Performance
 
-Computed only when `sleep_score_mode` is `composite` (§0.1); spec: [composite-sleep-spec.md](../goop/composite-sleep-spec.md). It blends the reported, rounded values of the night ending on D, so a reader can recompute it from JSON:
+Sleep Performance blends three reported values from the main sleep ending on D.
 
 ```
-S = performance.value (§4.5)   C = consistency.value (§4.6)   E = efficiency_pct (§4.2)
-if S is null: value, band, weights, parts = null; status and reason copied from performance
+S = sufficiency.value (§4.5)   C = consistency.value (§4.6)   E = efficiency_pct (§4.2)
+if S is null: value, band, weights, parts = null; status and reason copied from sufficiency
 e_part = E is null ? null : clamp(100 × (E − CompositeEfficiencyZero) / (CompositeEfficiencyFull − CompositeEfficiencyZero), 0, 100)
 w_s, w_c, w_e = 0.70, 0.15, 0.15
 if C is null:      w_s += w_c; w_c = 0
@@ -658,22 +678,18 @@ The weights are applied as whole percents, so with integer parts every product i
 
 ### 4.6 Consistency
 
-Over the main sleeps ending on D−6 … D (7 nights), with at least 4 present:
+Consistency uses the Sleep Regularity Index over four days. A UTC minute is asleep when its start falls inside an effective main sleep with no awake stage at that minute, or inside a nap. Restless and unstaged time within a main sleep count as asleep.
+
+Start with the effective wake time on D. Form four 1,440-minute UTC periods that end at that London wall-clock wake time on D, D−1, D−2 and D−3. Each period is valid when its wake date has a main sleep. For each adjacent valid pair, compare each minute in the later period with the minute at the same London wall-clock time on the previous day. Skip minutes without a partner in the earlier period, including missing times during the spring clock change.
+
+`nights_used` counts nights with a main sleep and `pairs_used` counts adjacent valid pairs. Without an effective wake on D or with fewer than two pairs, the score and SRI are null with reason `insufficient_nights`.
 
 ```
-bed(n)  = local start time of day, in minutes after midnight
-wake(n) = local end time of day, in minutes after midnight
-sd_bed, sd_wake = clock spread of the bed times and of the wake times (below)
-consistency = round(clamp(100 × (1 − ((sd_bed + sd_wake) / 2) / 120), 0, 100))
+sri = 200 × matching minutes / compared minutes − 100
+consistency = round(clamp(sri, 0, 100))
 ```
 
-**Clock spread** is the sample standard deviation of times of day around their circular centre. Sort the n times. There are n ways to cut the 24-hour clock between two neighbouring times; for each cut, add 1440 to the times before it so the list runs forward from the cut, and take the sample standard deviation. The spread is the smallest of the n. It needs no cut point and no threshold, so a schedule is judged the same at any time of day. When the times are spread evenly around the clock, every cut gives the same value, so there is no ambiguous centre.
-
-Before 2.3.2 the rule cut the clock at fixed points: bedtimes at noon, wakes at 18:00 (oss-data-audit row 5). A wake list that straddled 18:00 then looked a day wide: six wakes at 17:30 and one at 18:05 under a fixed 10:00 bedtime gave a wake spread of 531 minutes and Consistency 0. The clock spread gives 13.2 minutes and 94. Lists that the old cuts did not split, which covers ordinary nights, keep their values.
-
-Bands: `high` ≥ `ConsistencyHighMin`; `medium` from `ConsistencyMediumMin` to < `ConsistencyHighMin`; `low` < `ConsistencyMediumMin`. Fewer than 4 nights: null, `insufficient_nights`. Local times use `Europe/London` wall clock, so a DST change does not look like a one-hour shift. Regular timing matters for sleep and circadian health (Phillips et al. 2017; Fischer, Klerman and Phillips 2021); the standard-deviation form is used instead of the Sleep Regularity Index because SRI needs continuous 24-hour sleep/wake data and breaks on missing nights.
-
-Golden cases (`sleep.json`, key `consistency`): `regular_week` 90; `crosses_midnight` 68; `late_sleeper_irregular` 15; `evening_wake_wraps` 80; `shift_evening_wake` 94 (bed spread 0.0, wake 13.2); `shift_noon_bedtime` 92 (bedtimes 11:40 to 12:20: bed 13.2, wake 6.5); `irregular_shift_schedule` 0 (both 376.3); `ambiguous_centre` 0 (four times six hours apart: both 464.8); `three_nights_only` null.
+The body reports the SRI to one decimal place. Bands are high from `ConsistencyHighMin`, medium from `ConsistencyMediumMin` up to the high edge, and low below the medium edge. The SRI follows Phillips et al. 2017 with ghoops's four-day window and minimum pair count (Engine 3 spec §4.5).
 
 ### 4.7 Hypnogram
 
@@ -704,8 +720,7 @@ Present only while cycle D is `open`; otherwise `day.sleep_plan` is null. For th
 base         = sleep_base_need_minutes
 cycle_strain = reported day.strain.value of cycle D (0 when null)
 strain_extra = min(45, round(4 × max(0, cycle_strain − 10)))
-debt_extra   = min(60, round(0.25 × Σ max(0, base − asleep(n)) over the main sleeps ending D, D−1, D−2))
-               nights without a main sleep or with unknown asleep minutes are skipped (debt_nights_used counts the rest)
+debt_extra   = §4.4 balance rule over the main sleeps ending D−2, D−1, D, in that order
 nap_credit   = min(120, Σ asleep minutes of sleep sessions that are not the main sleep of their London end date,
                with end time in [cycle_start(D), now))
 need         = clamp(base + strain_extra + debt_extra − nap_credit, 300, 720)
@@ -772,19 +787,29 @@ Before 2.3.3, `mockup` and `day_full` added 10 and 6 minutes of latency (532 and
 
 Key `need` holds the day_full need-parts case above and one with a nap: same inputs plus a 40-minute nap ending 13:10Z → `nap_credit 40`, need 443. Key `nights` holds `two_nights` (status `unavailable`, `insufficient_nights`) and `config_wake_with_two_nights` (unavailable, `wake_target` present, `goals []`).
 
+### 4.12 Sleeping heart rate and HRV detail (display only)
+
+For each main sleep, use the effective window after edits. A covered sleeping minute starts inside that window, has a stored 60-second heart-rate rollup and falls outside every awake stage. `sleeping_hr` is `unavailable` with reason `no_sleep` when there is no main sleep. It is `insufficient` with reason `low_coverage` below `SleepingHRMinMinutes` (180). Both statuses leave every measurement and count null.
+
+When coverage meets that minimum, the summary reports `ok` and gives the sleeping minute count and the mean of their heart-rate averages. The lowest point is the lowest displayed `overnight_hr` bucket (§4.8) whose start falls inside the window. The earliest bucket wins a tie. Count the covered sleeping minutes after the end of that bucket. `resting_hr_bpm` is Fitbit's daily resting heart rate. When it is available, `below_resting_pct` counts the share of covered sleeping minutes whose average is strictly below it.
+
+Daytime coverage runs from the end of the previous date's effective main sleep to the start of this one. A missing previous night gives zero daytime coverage. At `SleepingHRDaytimeMinMinutes` (360) or more covered minutes, report the mean and the percentage drop, `100 × (daytime mean − sleeping mean) / daytime mean`, using the unrounded means. The drop may be negative. Round reported BPM and percentages to whole numbers, half away from zero.
+
+`hrv_detail.average_ms` is the same daily RMSSD value shown in `vitals.metrics.hrv_rmssd`. `deep_sleep_ms` and `entropy` come from the daily HRV record. Handle missing and conflicting readings separately for each field. Round both RMSSD values to 0 dp and entropy to 1 dp.
+
 ## 5. Overnight vitals panel
 
 For date D, five metrics, each against a personal range:
 
 | Key | Value | Range | Adverse direction |
 | --- | --- | --- | --- |
-| `hrv_rmssd` | daily HRV (ms, 1 dp) | `[exp(mean_ln − VitalRangeSD × sd_eff_ln), exp(mean_ln + VitalRangeSD × sd_eff_ln)]` | below |
-| `resting_hr` | daily resting HR (bpm, integer) | `mean ± VitalRangeSD × sd_eff` | above |
+| `hrv_rmssd` | daily HRV (ms, integer) | `[exp(mean_ln − VitalRangeSD × sd_eff_ln), exp(mean_ln + VitalRangeSD × sd_eff_ln)]` | below |
+| `non_rem_hr` | non-REM heart rate (bpm, integer) | `mean ± VitalRangeSD × sd_eff` | above |
 | `respiratory_rate` | daily respiratory rate (1 dp) | `mean ± VitalRangeSD × sd_eff` | above |
 | `spo2` | daily `averagePercentage` (1 dp) | `mean ± VitalRangeSD × sd_eff` | below |
-| `skin_temp_deviation` | `nightly − baseline` (°C, 2 dp) | `[−VitalRangeSD × max(stddev_30d, 0.10), +VitalRangeSD × max(stddev_30d, 0.10)]` from Google's own fields | above |
+| `skin_temp_deviation` | `nightly − baseline` (°C, 1 dp) | `[−VitalRangeSD × max(stddev_30d, 0.10), +VitalRangeSD × max(stddev_30d, 0.10)]` from Google's own fields | above |
 
-Ranges use §1.3 baselines and need `n ≥ 7`; output `range_low`/`range_high` rounded to 1 decimal (2 for skin temperature). `position`: `below` (value < low), `above` (value > high), `within`, `no_baseline` (value present, fewer than 7 baseline values, or skin temperature without baseline/SD), or null (no value). Compare unrounded numbers.
+Ranges use §1.3 baselines and need `n ≥ 7`. Round the value and both range edges to the precision in the table, half away from zero. Use the rounded numbers for `position`: `below` (value < low), `above` (value > high), `within`, `no_baseline` (value present, fewer than 7 baseline values, or skin temperature without baseline/SD), or null (no value).
 
 `outside_range` lists keys positioned `above` or `below`; `adverse` lists keys outside the range in their adverse direction.
 
@@ -792,7 +817,7 @@ Below its range, skin temperature is outside but not less favourable.
 
 ### 5.1 Persistent vitals
 
-`persistent` lists, in the order `hrv_rmssd`, `resting_hr`, `respiratory_rate`, `spo2`, `skin_temp_deviation`, each key that is in `adverse` on night D and in `adverse` on each of the `VitalAttentionNights − 1` London dates before D, each night judged against its own baseline. A night with no value, no range or a conflict for that key breaks the run. Nothing is carried over a missing night.
+`persistent` lists, in the order `hrv_rmssd`, `non_rem_hr`, `respiratory_rate`, `spo2`, `skin_temp_deviation`, each key that is in `adverse` on night D and in `adverse` on each of the `VitalAttentionNights − 1` London dates before D, each night judged against its own baseline. A night with no value, no range or a conflict for that key breaks the run. Nothing is carried over a missing night.
 
 ### 5.2 Monitor state
 
@@ -849,15 +874,16 @@ Files in `fixtures/v2/scores/` share this envelope:
 
 | File | Function under test | `input` fields | `expected` fields |
 | --- | --- | --- | --- |
-| `recovery.json` | recovery from explicit inputs (§2.2 to §2.5) | `hrv_ms`, `hrv_baseline_ms[]`, `rhr_bpm`, `rhr_baseline_bpm[]`, `rr_bpm`, `rr_baseline_bpm[]`, `skin_temp {nightly_c, baseline_c, stddev_30d_c}` or null, `sleep_performance` (any can be null) | `value`, `band`, `status`, `reason`, `confidence`, `components` |
+| `recovery.json` | recovery from explicit inputs (§2.2 to §2.5) | `hrv_ms`, `hrv_baseline_ms[]`, `non_rem_hr_bpm`, `non_rem_hr_baseline_bpm[]`, `rr_bpm`, `rr_baseline_bpm[]`, `skin_temp {nightly_c, baseline_c, stddev_30d_c}` or null, `sleep_performance` (any can be null) | `value`, `band`, `status`, `reason`, `confidence`, `components` |
 | `strain.json` | TRIMP and strain from minute averages (§3.4 to §3.7); key `cases` plus key `trimp_to_strain` | `resting_hr`, `max_hr`, `minute_avg_bpm[]` (covered minutes only), `expected_minutes` | `trimp`, `strain`, `band`, `hr_coverage`, `zones_minutes` |
-| `sleep.json` | sleep need and performance (§4.4, §4.5) under key `sleep_need`; consistency (§4.6) under key `consistency` | need: `baseline_need_minutes`, `previous_cycle_strain`, `prior_nights_asleep_minutes[3]` (D−1 first; null = no night), `nap_asleep_minutes[]`, `main_asleep_minutes`; consistency: `nights[] {bed_local "HH:MM", wake_local "HH:MM"}` | need: `strain_extra_minutes`, `debt_extra_minutes`, `debt_nights_used`, `nap_credit_minutes`, `total_minutes`, `performance`, `band`; consistency: `value`, `status`, `reason`, `nights_used`, `bedtime_sd_minutes`, `wake_sd_minutes`, `band` |
-| `strain_target.json` | target (§3.12) | reported Recovery, Strain value and confidence, intent | low, high, intent, position, status, reason |
+| `sleep.json` | sleep need and sufficiency (§4.4, §4.5) under key `sleep_need`; consistency (§4.6) under key `consistency` | need: `baseline_need_minutes`, `previous_cycle_strain`, `prior_nights_asleep_minutes[3]` (D−1 first; null = no night), `nap_asleep_minutes[]`, `main_asleep_minutes`; consistency: `date`, `sleeps[]` with synthetic provider windows, stages and main-sleep flags | need: `strain_extra_minutes`, `debt_minutes`, `debt_extra_minutes`, `debt_nights_used`, `nap_credit_minutes`, `total_minutes`, `performance`, `band`; consistency: `value`, `status`, `reason`, `nights_used`, `pairs_used`, `sri`, `band` |
+| `strain_target.json` | target (§3.12) | reported Recovery, Strain value and confidence, intent, prior load history | low, high, intent, position, status, reason, basis, chronic and acute TRIMP |
+| `strain_load.json` | closed-cycle load history (§3.12) | consecutive blocks of synthetic days with covered and active minutes | chronic TRIMP, acute TRIMP, loads counted |
 | `sleep_plan.json` | planner (§4.11), keys `goals`, `need`, `nights` | need, efficiency, latency, wake; need parts and eligible nights | goal times; need parts; unavailable cases |
 | `hrv_trend.json` | weekly HRV trend (§5.3) | `week_hrv_ms[7]` (D first; null for no value), `baseline_hrv_ms[]` (already selected, most recent first, at most 28) | `value`, `status`, `nights`, `range_low`, `range_high`, `baseline_values`, `position` |
 | `trend.json` | trend (§11b) | `values[30]` oldest first, `last_open` | days_7, days_30, mean_7, mean_30, direction |
-| `sleep_composite.json` | composite sleep performance (§4.5a); `score_version` `<Version>+composite.1` (2.3.3+composite.1 today) | `performance {value, status, reason}`, `consistency`, `efficiency_pct` | `value`, `band`, `status`, `reason`, `weights`, `parts` |
-| `vitals.json` | ranges, positions, `adverse`, `persistent`, `monitor_state` and the two vitals flags (§5, §6) | `tonight` and `last_night` (null for none), each `{hrv_ms, hrv_baseline_ms[], rhr_bpm, rhr_baseline_bpm[], rr_bpm, rr_baseline_bpm[], spo2_pct, spo2_baseline_pct[], skin_temp {nightly_c, baseline_c, stddev_30d_c} or null}`; any value can be null; baselines already selected, most recent first | `ranges {key: [low, high] or null}`, `positions {key: position or null}`, `outside_range`, `adverse`, `persistent`, `metrics_with_range`, `monitor_state`, `flags [{code, message}]` |
+| `sleep_composite.json` | Sleep Performance (§4.5a) | `performance {value, status, reason}`, `consistency`, `efficiency_pct` | `value`, `band`, `status`, `reason`, `weights`, `parts` |
+| `vitals.json` | ranges, positions, `adverse`, `persistent`, `monitor_state` and the two vitals flags (§5, §6) | `tonight` and `last_night` (null for none), each `{hrv_ms, hrv_baseline_ms[], non_rem_hr_bpm, non_rem_hr_baseline_bpm[], rr_bpm, rr_baseline_bpm[], spo2_pct, spo2_baseline_pct[], skin_temp {nightly_c, baseline_c, stddev_30d_c} or null}`; any value can be null; baselines already selected, most recent first | `ranges {key: [low, high] or null}`, `positions {key: position or null}`, `outside_range`, `adverse`, `persistent`, `metrics_with_range`, `monitor_state`, `flags [{code, message}]` |
 
 Baseline arrays in `recovery.json` are already selected (most recent first, at most 28); the selection rule of §1.3 is tested by the whole-day goldens. Compare integers exactly and decimals within one unit of the last decimal place.
 
@@ -903,13 +929,17 @@ Also replace "No scheduled background process is installed." in "Collect and rea
 
 ## 11a. Comparison windows (display only)
 
-`ComparisonDays = 30`, `ComparisonMinDays = 7`. For D, average each non-null day-row measurement on D−30 through D−1, excluding D. Report available counts; means need at least 7 values. Round means to 1 decimal, except steps (0) and skin temperature (2). Contract §5.2.1 defines metric order and fields. These constants affect display only; no score uses them and `score_version` is unaffected by these display constants.
+`ComparisonDays = 30`, `ComparisonMinDays = 7`. For D, use each available day-row measurement on D−30 through D−1. Report available counts. A mean and steady band need at least 7 values. Round means to 1 dp, 0 for steps and 2 for skin temperature.
+
+For HRV, transform positive values with the natural log. Exponentiate their mean before rounding. The `days` summary also uses this geometric mean. Use the arithmetic mean for other metrics.
+
+The steady band is `ComparisonSteadySD` (0.5) times the sample SD of the values used for the mean. Apply `SDFloorLnRMSSD` in log units for HRV and the corresponding floors for non-REM heart rate, respiratory rate, SpO2 and skin temperature. Round the band to one more decimal place than the mean. Contract §5.2.1 defines metric order and fields. No score uses these display constants.
 
 ## 11b. Brief trends (display only)
 
-Display constants: `TrendShortDays = 7`, `TrendLongDays = 30`, `TrendShortMinDays = 4`, `TrendLongMinDays = 7`, `TrendBandSD = 0.5`.
+Display constants: `TrendShortDays = 7`, `TrendLongDays = 30`, `TrendShortMinDays = 4`, `TrendLongMinDays = 7`, and `ComparisonSteadySD = 0.5`.
 
-For brief date D and each metric key in this order: `recovery`, `hrv_rmssd_ms`, `resting_hr_bpm`, `sleep_performance`, `asleep_minutes`, `strain`:
+For brief date D and each metric key in this order: `recovery`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `sleep_performance`, `asleep_minutes`, `strain`:
 
 ```
 rows_30 = days rows D−29 … D; rows_7 = days rows D−6 … D
@@ -918,7 +948,7 @@ days_7, days_30 = counts
 if days_7 ≥ 4 and days_30 ≥ 7:
     mean_7, mean_30 = arithmetic means; sd_30 = sample SD of the 30-day values (n − 1)
     delta = mean_7 − mean_30
-    direction = above if delta > 0.5 × sd_30, below if delta < −0.5 × sd_30, else near
+    direction = above if delta > ComparisonSteadySD × sd_30, below if delta < −ComparisonSteadySD × sd_30, else near
 else: direction = null, mean_7 = mean_30 = null
 ```
 
@@ -933,8 +963,10 @@ Means are reported at 1 dp. Vectors (`fixtures/v2/scores/trend.json`, input `val
 | `three_recent` | 23 × 60, then 60, null, 60, null, 60, null, null | 3, 26 | null, null | null |
 | `open_strain` | strain: 29 closed rows of 10.0, then an open row of 15.0 | 6, 29 | 10.0, 10.0 | near (the open row is skipped) |
 
-`brief_full.json` (D = 2026-03-10): `hrv_rmssd_ms` near, 6 and 28 days (53.1, 52.3); `resting_hr_bpm` near, 7 and 30 (56.0, 56.1); `asleep_minutes` near, 6 and 28 (431.7, 432.2); `strain` null, 2 and 2 (store_full has heart rate only from 2026-03-09, and the open cycle is skipped). `recovery` and `sleep_performance` are whatever the engine's day rows give; the golden records them.
+`brief_full_values.json` (D = 2026-03-10) reports `hrv_rmssd_ms` near, 6 and 28 days (53.1, 52.3), `non_rem_hr_bpm` near, 6 and 28 (54.3, 54.3), and `asleep_minutes` near, 6 and 28 (431.7, 432.2). `strain` is null with 2 of the required days in each window. The open cycle is skipped.
 
 ## 11c. Journal impact (display only)
 
-For each enabled journal behaviour, as of the default date D ([journal-spec.md](../goop/journal-spec.md) §4): over the Recovery dates R from D − (`JournalWindowDays` − 1) to D, pair the answer for journal date R − 1 with the reported, rounded Recovery of R (§1.1). A null Recovery drops its answer. When both the "yes" and the "no" list hold at least `JournalMinAnswers` values, report both means (1 dp), `difference = round(mean(yes) − mean(no), 1)` from the unrounded means, and `direction` `higher`, `lower` or `same` (0.0). Otherwise report only the counts, with status `insufficient`. Display constants, so `score_version` is unaffected: `JournalWindowDays = 90`, `JournalMinAnswers = 5`, reported in `score_constants.journal`. Vectors: `fixtures/v2/scores/journal.json`. The result is an association in the owner's own data, never a cause.
+Pair each answer on date R − 1 with the reported Recovery on R for the last `JournalWindowDays` (90) dates up to the default date. Skip null Recovery values. For each behaviour, a missing answer counts as no from the later of `started_on` and that behaviour's `enabled_since`. When `enabled_since` is absent, use `started_on`. Before that date or if the book has no start date, count only stored answers, including explicit no. Report both counts. If either group has fewer than `JournalMinAnswers` (10), use `insufficient` with null means, difference, standard error and direction.
+
+Otherwise calculate each group's sample variance and mean. The standard error is `sqrt(s²_yes / n_yes + s²_no / n_no)`. A nonzero difference whose absolute value reaches `JournalSEFactor` (2.0) times the standard error has status `ok` and direction `higher` or `lower`. Otherwise the status is `unclear` and direction is null. Round the means, difference and standard error to 1 dp after deciding direction. The result is an association in the owner's data. It changes no score and appears only in the Journal body, including `snapshot.journal`. See [journal-spec.md §4](../goop/journal-spec.md#4-the-relation-to-recovery-slice-2).

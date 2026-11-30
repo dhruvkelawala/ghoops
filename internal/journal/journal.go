@@ -23,8 +23,8 @@ var Catalogue = []Behaviour{
 	{"alcohol", "Alcohol", "Did you drink any alcohol?", true},
 	{"late_caffeine", "Late caffeine", "Any caffeine after 14:00?", true},
 	{"late_meal", "Late meal", "A large meal close to bedtime?", true},
-	{"screen_in_bed", "Screen in bed", "Used a phone or screen in bed?", true},
-	{"stress", "Stress", "Did you feel stressed?", true},
+	{"screen_in_bed", "Screen in bed", "Used a phone or screen in bed?", false},
+	{"stress", "Stress", "Did you feel stressed?", false},
 	{"sick", "Feeling ill", "Did you feel ill or run down?", false},
 	{"travel", "Travel", "Did you travel?", false},
 	{"sauna", "Sauna", "Did you use a sauna?", false},
@@ -53,8 +53,18 @@ type Entry struct {
 
 // Book is the decrypted journal file. Behaviours nil means the defaults.
 type Book struct {
-	Behaviours []string `json:"behaviours"`
-	Entries    []Entry  `json:"entries"`
+	Behaviours   []string          `json:"behaviours"`
+	StartedOn    *string           `json:"started_on"`
+	EnabledSince map[string]string `json:"enabled_since,omitempty"`
+	Entries      []Entry           `json:"entries"`
+}
+
+// SilenceStarts returns the first date silence counts for key, or empty before the first entry.
+func (b Book) SilenceStarts(key string) string {
+	if b.StartedOn == nil {
+		return ""
+	}
+	return max(*b.StartedOn, b.EnabledSince[key])
 }
 
 // Enabled returns the enabled behaviours in catalogue order.

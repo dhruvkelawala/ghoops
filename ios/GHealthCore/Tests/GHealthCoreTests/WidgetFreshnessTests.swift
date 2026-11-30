@@ -53,4 +53,14 @@ import Testing
         #expect(!freshness.stale)
         #expect(freshness.label == "14:16")
     }
+
+    @Test func batteryRequiresAnOKDeviceAndFreshBandSync() throws {
+        var snapshot: Snapshot = try fixture("preview/snapshot_fresh.json")
+        #expect(BandBattery.visible(snapshot) == 64)
+        snapshot.freshness.deviceStale = true
+        #expect(BandBattery.visible(snapshot) == nil)
+        snapshot.freshness.deviceStale = false
+        snapshot.status.device.status = "scope_missing"
+        #expect(BandBattery.visible(snapshot) == nil)
+    }
 }

@@ -65,18 +65,65 @@ func TestJournalGoldens(t *testing.T) {
 	}
 }
 
+func TestJournalSilenceVectors(t *testing.T) {
+	raw, err := os.ReadFile("../../fixtures/v2/scores/journal.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Cases []struct {
+			Name, Book, Key string
+			YesMornings     int `json:"yes_mornings"`
+			NoMornings      int `json:"no_mornings"`
+		} `json:"silence_cases"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil || len(file.Cases) == 0 {
+		t.Fatal("cannot read silence vectors", err)
+	}
+	for _, c := range file.Cases {
+		t.Run(c.Name, func(t *testing.T) {
+			for _, row := range journalBuilder(t, c.Book).Journal(v2report.JournalDefaultDays).Impact.Behaviours {
+				if row.Key == c.Key {
+					if row.YesMornings != c.YesMornings || row.NoMornings != c.NoMornings {
+						t.Fatalf("%s: got %d yes and %d no, want %d yes and %d no", c.Key, row.YesMornings, row.NoMornings, c.YesMornings, c.NoMornings)
+					}
+					return
+				}
+			}
+			t.Fatalf("missing impact for %s", c.Key)
+		})
+	}
+}
+
 func TestJournalNeverReachesAgentBodies(t *testing.T) {
 	with, without := journalBuilder(t, "basic"), journalBuilder(t, "")
-	for _, kind := range []string{"day", "days", "brief", "status", "sleep", "workouts"} {
-		a, err := with.Build(kind, url.Values{})
+	type request struct {
+		kind   string
+		params url.Values
+	}
+	var requests []request
+	for _, kind := range []string{"day", "days", "status", "sleep", "workouts"} {
+		requests = append(requests, request{kind, url.Values{}})
+	}
+	for _, part := range []string{"morning", "evening", "week"} {
+		requests = append(requests,
+			request{"brief", url.Values{"part": {part}}},
+			request{"brief", url.Values{"part": {part}, "include_values": {"true"}}},
+		)
+	}
+	for _, req := range requests {
+		a, err := with.Build(req.kind, req.params)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, _ := without.Build(kind, url.Values{})
+		b, err := without.Build(req.kind, req.params)
+		if err != nil {
+			t.Fatal(err)
+		}
 		x, _ := json.Marshal(a)
 		y, _ := json.Marshal(b)
 		if string(x) != string(y) {
-			t.Fatalf("%s changes when a journal exists", kind)
+			t.Fatalf("%s %v changes when a journal exists", req.kind, req.params)
 		}
 	}
 }

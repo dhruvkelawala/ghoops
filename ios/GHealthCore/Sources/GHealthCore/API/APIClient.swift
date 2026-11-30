@@ -190,7 +190,7 @@ public struct APIClient: DaysFetching, WeekFetching, ActivityAPI, EditAPI {
     private func decode<T: Decodable>(_ type: T.Type, data: Data) throws -> T {
         do {
             let envelope = try JSONCoding.decoder().decode(ResponseHeader.self, from: data)
-            guard envelope.schemaVersion == 2, envelope.syntheticFixture == nil else { throw ClientError.incompatibleVersion }
+            guard envelope.schemaVersion == JSONCoding.schemaVersion, envelope.syntheticFixture == nil else { throw ClientError.incompatibleVersion }
             return try JSONCoding.decoder().decode(type, from: data)
         } catch { throw ClientError.incompatibleVersion }
     }
@@ -223,7 +223,9 @@ public struct APIClient: DaysFetching, WeekFetching, ActivityAPI, EditAPI {
         case 429: throw ClientError.rateLimited(from: http)
         default:
             let body = try? JSONCoding.decoder().decode(APIError.self, from: data)
-            if body?.error.code == "store_unavailable" { throw ClientError.storeUnavailable }
+            if body?.schemaVersion == JSONCoding.schemaVersion, body?.error.code == "store_unavailable" {
+                throw ClientError.storeUnavailable
+            }
             throw ClientError.http(http.statusCode)
         }
     }

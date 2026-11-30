@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/dhruvkelawala/ghoops/internal/health"
+	"github.com/dhruvkelawala/ghoops/internal/v2report"
 )
 
 // apiProbe reports which Google Health routes return records for this account.
@@ -23,14 +24,14 @@ func (a *app) apiProbe(ctx context.Context, args []string) error {
 	today, _ := a.date(a.now.In(a.loc).Format("2006-01-02"))
 	end := today.AddDate(0, 0, 1)
 	if *v2 && *diagnose {
-		return a.emit(map[string]any{"schema_version": 2, "kind": "probe_fields", "days": *days, "streams": health.New(a.auth.Access).DiagnoseFields(ctx, end.AddDate(0, 0, -*days), end)})
+		return a.emit(map[string]any{"schema_version": v2report.SchemaVersion, "kind": "probe_fields", "days": *days, "streams": health.New(a.auth.Access).DiagnoseFields(ctx, end.AddDate(0, 0, -*days), end)})
 	}
 	if *v2 {
 		return a.emit(struct {
 			Version int                    `json:"schema_version"`
 			Kind    string                 `json:"kind"`
 			Results []health.ProbeV2Result `json:"results"`
-		}{2, "probe", health.New(a.auth.Access).ProbeV2(ctx, today.AddDate(0, 0, -2), end)})
+		}{v2report.SchemaVersion, "probe", health.New(a.auth.Access).ProbeV2(ctx, today.AddDate(0, 0, -2), end)})
 	}
 	start := end.AddDate(0, 0, -*days)
 	results := health.New(a.auth.Access).Probe(ctx, start, end)

@@ -32,7 +32,9 @@ The Go builder must reproduce these from the input store with the stated command
 | Fixture | Input | Command | Notes |
 | --- | --- | --- | --- |
 | `day_full.json` | `store_full` | `day --date 2026-03-10` | recovery 73 (high), strain 12.8 in progress, sleep performance 94 |
+| `snapshot.json` | Full snapshot at the reference time with schema 3 envelopes and the Sleep Performance breakdown. |
 | `day_strain_sparse.json` | `store_full` with only the March 10 noon heart-rate minute | `day --date 2026-03-10`, now `2026-03-11T14:30:00Z` | Closed cycle, 1 of 1,478 minutes covered, Strain 0.2, no target position (`low_coverage`). Used by the `strain_sparse` Simulator fixture. |
+| `day_strain_load.json` | `store_full` with 28 prior cycles of covered resting heart rate | `day --date 2026-03-10` | Load basis, chronic and acute TRIMP of 0, range 0.0 to 1.5. |
 | `day_no_sleep.json` | `store_no_sleep` | `day --date 2026-03-10` | recovery null `pending` `no_sleep`; cycle starts at the typical-wake fallback; strain coverage 0.84 |
 | `day_calibrating.json` | `store_calibrating` | `day --date 2026-03-10` | recovery 76, `calibrating`, confidence `medium` |
 | `day_new_user.json` | `store_new_user` | `day --date 2026-03-10` | recovery null `insufficient_baseline`; `max_hr_source` `fitbit_zone_peak`; device fields null |
@@ -151,10 +153,11 @@ The app bundle copies `fixtures/v2/edits/*.json` to `Fixtures/edits/` in Debug o
 | `parity/snapshot.json` | store_parity; snapshot | same suggestion in nested workouts |
 | `parity/heart_rate_effort.json` | store_parity; heart-rate 2026-03-09T16:40:00Z through 23:25:00Z | edit window around the detected effort |
 | `parity/brief_0309.json` | store_parity; brief 2026-03-09 | detected effort suggests BOXING |
-| `scores/strain_target.json` | pure target | all parity1-spec §5.1 cases; score_version 2.1.0 |
+| `scores/strain_target.json` | pure target | Recovery-based cases, the load threshold, and load-aware ranges and positions |
+| `scores/strain_load.json` | closed-cycle load | 60 constant loads, a seven-day spike, missing days and measured zero load |
 | `scores/sleep_plan.json` | planner vectors, keys goals / need / nights | parity1-spec §5.3, including rounding, DST, nap and unavailable cases |
 | `scores/trend.json` | pure trend, values[30] and last_open | parity1-spec §5.5 above/below/near/flat, minimum days and open-strain exclusion |
-| `scores/sleep_composite.json` | pure composite sleep performance (scores.md §4.5a) | composite-sleep-spec §4.1: half-way rounding, missing consistency or efficiency, both efficiency clamps, no sleep; score_version `<Version>+composite.1` |
+| `scores/sleep_composite.json` | pure composite sleep performance (scores.md §4.5a) | composite-sleep-spec §4.1: half-way rounding, missing consistency or efficiency, both efficiency clamps, no sleep |
 
 All day bodies gain strain_target; sleep_plan is non-null only for open cycles. At the fixed reference now, full/no_sleep/calibrating plans are ok with 12/11/9 nights, and new_user is ok with 4. A closed 2026-03-09 cycle has no plan. Existing workouts gain suggested: null. The score version becomes 2.1.0, and score_config gains strain_intent and wake_target.
 
@@ -182,7 +185,9 @@ The Debug fixture set `missing_values` starts from the fresh snapshot and emptie
 
 ## Health Monitor rule
 
-`scores/vitals.json` holds the 17 synthetic cases in health-monitor-flag-spec.md §10. It covers wider ranges, log-space HRV, range edges, direction, gaps, short baselines, matching persistent keys, monitor states and ordered flag messages. Score version 2.2.0 changes the vitals rule. Recovery, Strain and Sleep values do not change.
+`scores/vitals.json` holds the health monitor cases in health-monitor-flag-spec.md §10 and four cases for position at the rounded edge. It covers wider ranges, log-space HRV, range edges, direction, gaps, short baselines, matching persistent keys, monitor states and ordered flag messages.
+
+`scores/sleeping_hr.json` covers a full night with an awake stage, low coverage, no previous night, no Fitbit resting heart rate, a tie for the lowest bucket, and a negative overnight drop. The full store already includes the preceding March 9 main sleep, daytime rollups before the March 10 night, deep-sleep RMSSD, entropy and both SpO2 bounds.
 
 ## Sleep window rule
 
@@ -200,22 +205,6 @@ The Debug fixture set `missing_values` starts from the fresh snapshot and emptie
 
 ## Journal
 
-`journal/book_basic.json` is a plaintext journal book (journal-spec.md §7) with the five default behaviours and 35 synthetic entries from 2026-01-30 to 2026-03-09, every `updated_at` 2026-03-10T08:00:00Z. Over `store_full` at the reference now it gives alcohol 6 "yes" and 10 "no" mornings with a Recovery value, late caffeine 5 and 7, late meal 4 and 8, screen in bed answers only on dates whose next-day Recovery is null, stress no answers, and one answer for the disabled `sauna`.
+`journal/book_basic.json` starts on 2026-02-08 and holds sparse synthetic taps for the three default behaviours. It also keeps a stored tap for the disabled `sauna`. Over `store_full`, alcohol has 10 yes and 18 no mornings with a lower association. Late caffeine has 13 yes and 15 no with an unclear association. Late meal has 4 yes and 24 no and needs more samples. `journal/book_enabled_since.json` enables sauna on 2026-03-04 and keeps explicit answers from before then.
 
-`journal/journal_basic.json` and `journal/journal_empty.json` are `journal show` over `store_full` with that book and without a journal file. Their `impact` (scores.md §11c) gives alcohol `lower` −17.8 (51.8 against 69.6) and late caffeine `higher` +29.5 (78.6 against 49.1); late meal, screen in bed and stress are `insufficient`. `scores/journal.json` holds seven pure impact vectors: empty, 4 and 5 on each side, uneven counts, `same`, and an exact half rounded away from zero. `journal/requests/cases.json` holds the shared PUT cases: lookup, validation, the horizon edges and `{}`.
-
-## Composite sleep mode (`composite/`)
-
-Built from `store_full` at 2026-03-10T14:30:00Z with `sleep_score_mode: composite` ([composite-sleep-spec.md](../../docs/goop/composite-sleep-spec.md) §9). Every other golden is built in default mode and does not carry the composite.
-
-| File | Command | What it shows |
-| --- | --- | --- |
-| `composite/day_full.json` | `day --date 2026-03-10` | `score_version` `2.3.3+composite.1`, `score_config.sleep_score_mode`, `score_constants.sleep.composite`, `sleep.performance_composite` (94: hours vs. needed 94, consistency 87, efficiency part 100), Recovery's sleep input 94, `comparison.metrics.sleep_performance_composite` |
-| `composite/sleep_full.json` | `sleep --date 2026-03-10` | the same object at the top level of the sleep body |
-| `composite/days_full.json` | `days --from 2026-03-04 --to 2026-03-10` | rows with `sleep_performance_composite`, null on 2026-03-05 (no sleep) |
-| `composite/snapshot.json` | `snapshot` | all of the above in one body |
-| `composite/brief_full_values.json` | `brief --date 2026-03-10 --include-values` | differs from `brief_full_values.json` only in `score_version` and the Recovery trend's `mean_30` (62.3 → 62.4), which follows Recovery (spec §6.6); `brief` carries no composite (spec D10) |
-
-`store_full` sleeps regularly, so its composite stays close to hours vs. needed. `internal/score`'s `TestCompositeModeFeedsRecovery` moves two bedtimes and shows the composite lowering Recovery.
-
-The Debug fixture sets `journal_first` (no journal entries) and `journal_none` (no `snapshot.journal`, an older Mac) start from `fresh`. `-GHealthJournalFixture answer|waiting|rollback` gives `fresh` a fixture Mac that stores journal answers, cannot be reached, or refuses them.
+`journal/journal_basic.json` and `journal/journal_empty.json` are `journal show` over `store_full` with the basic book and with no journal file. `scores/journal.json` covers the minimum, clear and unclear effects, the exact standard-error edge, rounding and silent days. `journal/requests/cases.json` covers PUT lookup, validation, horizon edges, `{}` and the first write that sets `started_on`.

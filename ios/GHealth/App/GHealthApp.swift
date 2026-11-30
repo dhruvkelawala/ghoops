@@ -26,6 +26,7 @@ struct GHealthApp: App {
                     model.activity.appActive = phase == .active
                     if phase == .active { Task { await model.becameActive() } }
                     if phase == .background {
+                        model.journalDayChoice = nil
                         model.expireActivityUndo()
                         model.rollbacks = []
                         Task { await model.activity.persist() }

@@ -75,12 +75,17 @@ func (s Store) Load() (Book, error) {
 		return Book{}, errors.New("invalid journal schema")
 	}
 	book.Behaviours = body.Behaviours
+	book.StartedOn, book.EnabledSince = body.StartedOn, body.EnabledSince
 	for _, entry := range body.Entries {
 		if len(entry.Answers) > 0 {
 			book.Entries = append(book.Entries, entry)
 		}
 	}
 	sortEntries(book.Entries)
+	if book.StartedOn == nil && len(book.Entries) > 0 {
+		startedOn := book.Entries[0].Date
+		book.StartedOn = &startedOn
+	}
 	return book, nil
 }
 
@@ -121,6 +126,11 @@ func (s Store) Put(ctx context.Context, date string, now time.Time, condition Pr
 			return nil, ErrChanged
 		}
 	}
+	london, err := time.LoadLocation("Europe/London")
+	if err != nil {
+		return nil, err
+	}
+	localNow := now.In(london)
 	entries := []Entry{}
 	for _, entry := range book.Entries {
 		if entry.Date != date {
@@ -131,9 +141,13 @@ func (s Store) Put(ctx context.Context, date string, now time.Time, condition Pr
 	if len(answers) > 0 {
 		entry = &Entry{Date: date, Answers: answers, UpdatedAt: now.UTC().Truncate(time.Second)}
 		entries = append(entries, *entry)
+		if book.StartedOn == nil {
+			startedOn := max(date, localNow.AddDate(0, 0, -1).Format(time.DateOnly))
+			book.StartedOn = &startedOn
+		}
 	}
 	book.Entries = entries
-	return entry, s.save(book, now)
+	return entry, s.save(book, localNow)
 }
 
 // SetBehaviours stores the enabled set; nil means the defaults.
@@ -147,16 +161,29 @@ func (s Store) SetBehaviours(ctx context.Context, keys []string, now time.Time) 
 	if err != nil {
 		return Book{}, err
 	}
-	book.Behaviours = keys
-	return book, s.save(book, now)
-}
-
-func (s Store) save(book Book, now time.Time) error {
 	london, err := time.LoadLocation("Europe/London")
 	if err != nil {
-		return err
+		return Book{}, err
 	}
-	oldest := now.In(london).AddDate(0, 0, -RetentionDays).Format("2006-01-02")
+	localNow := now.In(london)
+	previouslyEnabled := make(map[string]bool)
+	for _, behaviour := range book.Enabled() {
+		previouslyEnabled[behaviour.Key] = true
+	}
+	book.Behaviours = keys
+	for _, behaviour := range book.Enabled() {
+		if !previouslyEnabled[behaviour.Key] {
+			if book.EnabledSince == nil {
+				book.EnabledSince = make(map[string]string)
+			}
+			book.EnabledSince[behaviour.Key] = localNow.AddDate(0, 0, -1).Format(time.DateOnly)
+		}
+	}
+	return book, s.save(book, localNow)
+}
+
+func (s Store) save(book Book, localNow time.Time) error {
+	oldest := localNow.AddDate(0, 0, -RetentionDays).Format(time.DateOnly)
 	kept := []Entry{}
 	for _, entry := range book.Entries {
 		if entry.Date >= oldest {
@@ -164,10 +191,11 @@ func (s Store) save(book Book, now time.Time) error {
 		}
 	}
 	sortEntries(kept)
+	book.Entries = kept
 	plain, err := json.Marshal(struct {
 		Version int `json:"version"`
 		Book
-	}{1, Book{Behaviours: book.Behaviours, Entries: kept}})
+	}{1, book})
 	if err != nil {
 		return err
 	}

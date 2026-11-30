@@ -30,6 +30,7 @@ colors:
   stageLight: "#A6A1F2"
   stageDeep: "#FB94FB"
   stageREM: "#AC58EF"
+  stageREMText: "#C58BF4"
   stageUnstaged: "#4A6072"
   text1: "#FFFFFF"
   bodyText: "#E9ECEE"
@@ -41,6 +42,15 @@ colors:
   text3: "#75777B"
   backgroundHomeTop: "#293339"
   backgroundHomeBase: "#0E1313"
+  dialWell: "#080B0D"
+  cardVeil: "#111518"
+  cardVeilRidge: "#150F31"
+  cardVeilContour: "#021625"
+  cardVeilAurora: "#021816"
+  cardVeilCurrents: "#051330"
+  cardVeilGlowHigh: "#011813"
+  cardVeilGlowMedium: "#201102"
+  cardVeilGlowLow: "#2E0416"
   backgroundDetailTop: "#273238"
   backgroundDetailBase: "#111619"
   cardTop: "#2A3035"
@@ -77,6 +87,7 @@ colors:
   strainPale: "#7FD0FF"
   strainDeep: "#0B3550"
   liveActivityFill: "#101418"
+  missingFill: "#2A2E33"
   sheetTop: "#252C32"
   sheetMid: "#1A1F23"
   sheetBottom: "#151A1D"
@@ -484,10 +495,10 @@ ghoops is a scoreboard you read half-awake. The numbers are the loudest thing on
 
 The density is WHOOP-like: stacked slabs with 12–14pt corners, uppercase tracked labels at 12–13pt, one column inside a 16pt gutter, and no ornament. Depth comes only from tone, a few steps of slate gradient on a fixed background gradient, never from shadows. Interaction is plain. Whole rows and cards are the buttons. Headers are rows that scroll away. A screen holds at most one filled action button.
 
-The visual world is the approved mockup set in `docs/goop/mockups/`. The current `edit.html` and its eight screen renders were approved on 2026-11-12. New features extend the existing slabs, rows, banners and sheets. Capsule pills, text nav buttons, steppers, switches, toasts and side-by-side buttons remain outside this system. The one pair that shares a row is the activities card's ADD ACTIVITY and START ACTIVITY (The Entry-Pair Rule).
+The visual world is the approved mockup set in `docs/goop/mockups/`. The current `edit.html` and its eight screen renders were approved on 2026-11-12. New features extend the existing slabs, rows, banners and sheets. Capsule pills, text nav buttons, steppers, switches and toasts remain outside this system. Only the activities entry pair and the Journal habit toggles share a row.
 
 **Key Characteristics:**
-- Always-dark slate world: fixed vertical background gradients from `#293339` down to `#0E1313`.
+- Always dark. Home can show art that scrolls with the page. Classic uses the fixed vertical slate gradient from `#293339` to `#0E1313`.
 - Two typefaces: Sofia Sans Condensed 750 for every measured number and Nunito Sans for words.
 - Labels are uppercase and tracked 0.10–0.14em; sentences are sentence case.
 - Colour is data: score, zone, stage and status hues only.
@@ -509,28 +520,80 @@ A cool slate neutral world in which saturated colour appears only when it stands
 
 ### Tertiary
 - **Mint** (`positive`, `healthOK`): within range, an improvement, a live heart-rate connection.
-- **Amber** (`caution`): attention, staleness and errors. It is the symbol colour on banners, the WAITING FOR MAC chip, `RECONNECTING` on live surfaces, and error text.
+- **Amber** (`caution`): attention, staleness and errors. It is the symbol colour on banners, the PENDING chip, `RECONNECTING` on live surfaces, and error text.
 - **Insight Violet** (`insightAction`, with the `insightBorderStart` → `insightBorderEnd` border): used only on the insight card's action link and border.
 - **Data lines** (`trendLine`, `hrLine`, `hrFill`, `dayHR`): chart strokes and fills.
 
 ### Data scales
 - **Zones 0–5** (`zone0` … `zone5`): from near-white through blue, teal and orange to `#FD7138`. They appear on zone rows, the live zone meter and the live HR chart (`zone4`). `zone5` is also the end and delete colour (see Components).
-- **Sleep stages** (`stageAwake`, `stageLight`, `stageDeep`, `stageREM`): used in the hypnogram, stage rows and the restorative swatch. `stageUnstaged` marks time inside a night that has no stage: the hypnogram's unstaged block and the `UNSTAGED` row (The Unstaged Rule).
+- **Sleep stages** (`stageAwake`, `stageLight`, `stageDeep`, `stageREM`): used in the hypnogram, stage rows and the restorative swatch. The REM share in a stage row is small text, so it uses the lighter `stageREMText` (`#C58BF4`), which keeps 4.5:1 on Classic cards and over the echo; `stageREM` stays for bars and marks. `stageUnstaged` marks time inside a night that has no stage: the hypnogram's unstaged block and the `UNSTAGED` row (The Unstaged Rule).
 
 ### Neutral
 - **Text ramp:** `text1` (white; values, titles), `bodyText` (Home wordmark, trend sentence), `legendText` (banner and legend text, sheet body), `textSoft` (secondary values, subtitles, disclosure chevrons), `text2` (captions, placeholders, `—`), `iconMuted` (icons, section titles in More, footnotes), `chevronDial`, and `text3` (inactive tabs and input placeholders only).
-- **Backgrounds:** `GoopBackground` draws home (`#293339` at 0 → `#1A222B` 224 → `#13171C` 459 → `backgroundHomeBase` 740pt) and detail (`#273238` → `#1D252B` → `#14191D` → `backgroundDetailBase`). Both are fixed behind the scroll content.
+- **Backgrounds.** `GoopBackground` draws Classic (`#293339` at 0, `#1A222B` at 224, `#13171C` at 459 and `backgroundHomeBase` at 740 pt) and the detail gradient (`#273238`, `#1D252B`, `#14191D` and `backgroundDetailBase`). On Classic the gradients are fixed behind the scroll content. On Home the other styles scroll with the content. On the art styles, inner screens and sheets show the day's echo, still, behind the scroll content (background-spec.md §15): the Home art's top screen, blurred again (σ 40 pt at 1/8 of the screen's pixels) and levelled so its brightest pixel is at relative luminance `Goop.Echo.cap` (0.034). The `dialWell` token is the dark ground behind Home dials and their labels on those styles.
 - **Surfaces, light to dark:** `activityRow` > `tileTop`/`monitorTop` > `dateOuter` > `cardTop` > `controlFill`/`zoneRowFill`/`chipFill` > `activitiesFill` > `contributorFillTop` > `sheetFill`/`tabTop`. Reserve `legendFill` for the nap-credit mark inside the need bar (The Lighter-Inside Rule).
 - **Lines:** `ringTrack`, `divider`, `cardDivider`, `contributorBorder`, `plotGrid`, `chartGrid`, `outlineBorder` (outline buttons).
 
 ### Named Rules
 **The Score Owns Its Colour Rule.** Recovery green/amber/red, Sleep slate, the zones and the stages mean data and nothing else. A button, badge or banner never borrows them for emphasis. In particular, red means low recovery, never "delete".
 
-**The Token-Only Rule.** Every colour on screen comes from `Goop.Color` or `Goop.Gradient`. A `Color(goopHex:)` literal outside `GoopTokens.swift` is drift. Add a named token first and use it second.
+**The Token-Only Rule.** Every colour on screen comes from the colours, gradients or Home art palettes in `GoopTokens.swift`. Add a named token first and use it second.
 
-**The Missing-Is-Grey Rule.** A null value renders as `—` in `text2` and never as `0`. Values older than 6 hours render at `Goop.Opacity.stale` (55%) through `AppModel.valuesOpacity`. Grey and dimming are the only signs of absence or staleness; colour is never removed from a value for any other reason. A widget's age counts from the health data (the Mac's last collection or the band's last sync, whichever is older), never from the download, so a fresh download of old data never says `now`. When a widget's refresh fails after a possible wake, its scores carry their day (`Tue 10`), or `—` where there is no room (issue #32).
+**The Text-On-Dark Rule.** Home art may be bright where the screen has no text. Body text and labels need 4.5:1 contrast against the pixels behind them. Large numbers, headings, icons and ring arcs need 3:1. Home dials sit in dark wells, the top fades to near-black, and the art scrolls with the page. The art uses score colours only to represent their scores. Inner screens and sheets on the art sit on the echo, whose brightest pixel is at most 0.034, so every text, number, ring, bar and chart line on them meets these targets at any scroll position. Classic keeps the original background and Increase Contrast uses it.
+
+Recovery glow uses the Mac's Recovery band. Missing, calibrating and stale Recovery use slate. The `Goop.GlowPalette` tokens follow the [bold background mockup](docs/goop/mockups/background.html).
+
+| Palette | Base | Deep | Mid | Core | Accent |
+| --- | --- | --- | --- | --- | --- |
+| High | `#05100E` | `#0A3B34` | `#11806A` | `#46E8B4` | `#127FA6` |
+| Medium | `#100B05` | `#402A07` | `#9C6410` | `#FFC04A` | `#B8461E` |
+| Low | `#11050B` | `#410A28` | `#9C1A55` | `#FF6A9A` | `#6A2AB8` |
+| Missing | `#090D10` | `#1D2830` | `#425464` | `#A9BBC8` | `#3E4E6E` |
+
+Night ridge uses the main sleep's stages for the far skyline. Unstaged time stays on the valley floor. Without a staged night, the seeded range uses the grey-blue `Goop.RidgePalette.missing`. Both palettes use the phase of the moon on the selected date. A soft fade under the avatar keeps bright ridge rims away from the icon.
+
+| Tokens | Staged night | Missing stages |
+| --- | --- | --- |
+| Sky, top to horizon | `#03041A`, `#070828`, `#1E1452`, `#5A2476`, `#A2427E`, `#C25A86` | `#04060A`, `#070B11`, `#141E29`, `#2A3A4A`, `#4A5E70`, `#5E7386` |
+| Ridges, far to near | `#2E2062`, `#1C1644`, `#130F31`, `#0C0A22`, `#060511` | `#263240`, `#19222B`, `#121920`, `#0C1115`, `#06080A` |
+| Rim and mist | `#D6CFFF`, `#E07ACC` | `#DCE4EA`, `#8FA3B3` |
+
+Moon light is `#F2EEE6`, shadow is `#282450`, and the moon and star halos use `#E8E4FF` and `#DCD8FF`.
+
+Strain contours uses the selected seven days of Strain for the hills. A missing day adds no hill. With no Strain, a seeded grey map replaces the blue terrain. Every fifth contour has a brighter, wider stroke, and the strongest shading and lines leave room for headings to keep 3:1 contrast.
+
+| Tokens | Strain | Missing Strain |
+| --- | --- | --- |
+| Relief ramp | `#03080D`, `#061826`, `#08263B`, `#0A3652`, `#0C4A70`, `#0F6192`, `#1779B3`, `#2A92CF` | `#070A0D`, `#0E1318`, `#161E25`, `#202A33`, `#2B3742`, `#384652`, `#455562`, `#566775` |
+| Contour and index line | `#A0D7FF` at 17%, `strainPale` at 28% | `text1` at 13%, `#CDD6DE` at 23% |
+
+Aurora's three curtains fade upward through teal `#3BE3D8`, blue `#4C6EF5` and violet `#9B52EE`. The sky uses `#020509`, `#05101C`, `#040B14` and `#03070C` with `#CFE8FF` stars. The date and the phone's seed set the shape, including on days without data.
+
+Currents flows around the three dials. Overnight HRV seeds the pattern. The sky uses `#04050C`, `#070A16` and `#05070E`. With HRV, lines use `#2B2F8F`, `#2D63C8`, `#22A3B5` and `#8C5BE8`. Without HRV, the phone's daily seed sets the pattern and lines use `#3A444C`, `#56636D`, `#7A8893` and `#A4B0B8`.
+
+Home art starts in Still. Breathe fades the art layer from full opacity to 96% and back once per measured overnight breath. Motion stops when Home is covered or the app leaves the foreground, and whenever Reduce Motion, Low Power Mode or Increase Contrast is active. A day without a measured breathing rate stays still.
+
+The first-sync and unavailable-day messages on Home have a soft backing when bold art is visible.
+
+**The Cards-Take-The-Art Rule.** On Home over an art background, every card, tile, monitor card and neutral banner shows a pre-blurred slice of the cached art (σ 24 pt, blurred once at quarter size) under a tinted veil, a 5% white top sheen and a 1 pt inner rim light in the art's light colour (34% at the top, 10% at 30%, 4% at the bottom). Every veil opacity keeps the brightest 1% of any 60 pt band of the card column at or below relative luminance 0.036. Activity rows and entry buttons inside the activities card use a 4% white lift (`cardRaise`). No-data art and a missing Recovery band use the neutral `cardVeil` (`#111518`) and drop the rim. Under Reduce Transparency, Home cards use opaque fills leaned 45% toward the style's hue at equal luminance. Inner screens and sheets on the art use the echo ground: the style's veil at 35% (`Goop.CardGlass.innerVeilOpacity`), the same sheen and rim, with no slice and no blur, because the echo is already blurred. Grey echoes (no-data looks, and stale values on the styles drawn from data) use the neutral `cardVeil` at 35% and no rim; under Reduce Transparency the echo stays and their cards use the same tinted fills as Home. Over the echo, the notched, insight, tile, status, row, picker and zone-row surfaces take the same ground; the notched card's rim replaces its border, and the insight card keeps its gradient border with no rim. Chips are white at 8% (`chipOnArt`), the range selector's chosen segment white at 12% (`rangeSelectedOnArt`) on `rangeTrack` at 85% (`rangeTrackOnArt`), and slate panels on a page or sheet (a breakdown, the search field, More's warning) use the 4% lift. A task sheet's notes field and commit bar take the glass ground too. Home's chips and range selector keep their slate fills. Classic, Increase Contrast and the widgets keep the flat slate gradients.
+
+| Style | Veil | Opacity | Rim | No-data veil |
+| --- | --- | ---: | --- | --- |
+| Night ridge | `cardVeilRidge` (`#150F31`) | 35% | `ridgeRim` | `cardVeil` at 45%, no rim |
+| Strain contours | `cardVeilContour` (`#021625`) | 80% | `contourLine` | `cardVeil` at 80%, no rim |
+| Aurora | `cardVeilAurora` (`#021816`) | 65% | `auroraTeal` | — (always data) |
+| Currents | `cardVeilCurrents` (`#051330`) | 25% | `currentsTeal` | `cardVeil` at 25%, no rim |
+| Recovery glow | `cardVeilGlowHigh` / `Medium` / `Low` | 75% | band `core` | `cardVeil` at 75%, no rim |
+
+**The Missing-Is-Grey Rule.** A null value renders as `—` in `text2` and never as `0`. Values older than 6 hours render at `Goop.Opacity.stale` (55%) through `AppModel.valuesOpacity`. On the art styles, the inner screens' echo of a no-data look is drawn without colour, and so is the echo of stale values on the styles drawn from data (Recovery glow, Night ridge, Strain contours, Currents). Aurora uses no health data and keeps its tint. Grey and dimming are the only signs of absence or staleness; colour is never removed from a value for any other reason. A widget's age counts from the health data (the Mac's last collection or the band's last sync, whichever is older), never from the download, so a fresh download of old data never says `now`. When a widget's refresh fails after a possible wake, its scores carry their day (`Tue 10`), or `—` where there is no room (issue #32).
+
+**The Missing-Block Rule.** A missing value takes the colour out of its container and keeps the slot in place. The 98×41 activity block, the live row's block and a `GoopWindowBar` fill with `missingFill`. A tinted badge fills with `neutral` at 15%. The `—` and any caption inside use `text2`, and the dash stays at full opacity. The symbol, dashed border and row marker keep their colours because the activity is known. `GoopValueBlock` draws every 98×41 block.
 
 **The Amber Is A Pattern Rule.** On the Health Monitor card, the vital tiles and the HRV widget, amber appears only when the Mac reports `monitor_state: attention`, and only on the vitals it lists in `persistent`. A vital outside its range on one night shows the grey triangle, whichever way it moved. The phone never decides amber from `adverse`.
+
+**The Weekly Tile Is Never Amber Rule.** The HRV 7-day average tile shows the mint tick inside its range and the grey triangle above or below it. It never uses amber and never raises a banner. A weekly shift is information. Amber stays the Health Monitor's two-night pattern.
+
+When the Mac reports `outside` and exactly one vital is out, the Health Monitor and its Home card say MOSTLY IN RANGE in `text2` with the heart badge. Neutral status titles (`MOSTLY IN RANGE`, `BUILDING BASELINE`, and non-attention `OUTSIDE RANGE`) use `text2` on monitor and status cards so they hold 4.5:1 on every card fill, Classic included. Health names the vital and which way it moved. Two or more vitals out keeps OUTSIDE RANGE.
 
 **The Unstaged Rule.** Time inside a night that no stage covers is drawn as one `stageUnstaged` block from the REM lane to the Deep lane and listed as an `UNSTAGED` row. It is never drawn in a stage's colour, never left as empty space, and never filled with a guessed stage.
 
@@ -600,7 +663,8 @@ The system is flat and tonal. Depth is a lightness step between a fixed backgrou
 - 1pt `contributorBorder` around the notched card;
 - 1.5pt `outlineBorder` on outline buttons;
 - a 1.5pt gradient on the insight card;
-- 1.5pt `strain` on the selected row and on the live row.
+- 1.5pt `strain` on the selected row and on the live row;
+- 1pt inner rim light on Home cards over an art background (background-spec.md §14), and on inner cards over the echo (§15).
 
 The only overlays are system sheets and the full-screen live cover.
 
@@ -608,9 +672,9 @@ The only overlays are system sheets and the full-screen live cover.
 - **Zone glow** (`shadow(color: zone.opacity(0.5), radius: 6)`): only on the current segment of the live zone meter (`GoopLiveActivityView.swift:13`). It is the one shadow in the system.
 
 ### Named Rules
-**The Tone-Not-Shadow Rule.** Lift a surface by moving one step lighter on the surface ladder (see Colors → Neutral), never with a drop shadow, blur or glow. Floating elements such as toasts, FABs and popovers have no place here.
+**The Tone-Not-Shadow Rule.** Lift a surface by moving one step lighter on the surface ladder (see Colors → Neutral), never with a drop shadow, blur or glow. Floating elements such as toasts, FABs and popovers have no place here. **One exception (2026-11-28):** on Home over an art background (background-spec.md §14), cards show a pre-blurred slice of the art under a tinted veil, with a thin rim light in the art's own colour. The exception extends to inner screens and sheets over the echo (§15, 2026-11-29): a tinted veil, sheen and rim, still with no blur at draw time, since the echo is blurred once when it's made. Classic, Increase Contrast, Reduce Transparency and the widgets keep flat tonal slabs.
 
-**The Lighter-Inside Rule.** A surface is never darker than the surface that holds it. A card holds no second box. A group of rows inside a card (a breakdown, a goal table, the band legend) sits straight on the card after a 1pt hairline, and its rows keep the card's own inset. The hairline is `cardDivider` in a `GoopCard` and `divider` in the notched card. On a sheet, a calculation or a code sits on one `controlFill` panel with radius 8, the same slab that inputs and list rows use. On the page, a neutral banner is a `tile` slab. The owner called the old near-black insets "black bg boxes" on 2026-11-24.
+**The Lighter-Inside Rule.** A surface is never darker than the surface that holds it. A card holds no second box. A group of rows inside a card (a breakdown, a goal table, the band legend) sits straight on the card after a 1pt hairline, and its rows keep the card's own inset. The hairline is `cardDivider` in a `GoopCard` and `divider` in the notched card. On a sheet, a calculation or a code sits on one `controlFill` panel with radius 8, the same slab that inputs and list rows use. On the page, a neutral banner is a `tile` slab. The owner called the old near-black insets "black bg boxes" on 2026-11-24. On Home art and over the echo, a card can be darker than the brightest spot of the ground around it; its rows are still a lighter lift over the card.
 
 ## Shapes
 
@@ -646,12 +710,14 @@ Inventory (code paths under `ios/`):
   - `ScoreRing` (variants: home 92, detail 262, widgets, lock) with `ScoreText`;
   - `GoopHomeDials` / `GoopDetailDial`;
   - `GoopNotchedCard` + `GoopMetricRow` + `GoopLegend`;
-  - `GoopActivitiesCard` / `GoopActivityRow` / `GoopLiveRow`;
+  - `GoopActivitiesCard` / `GoopActivityRow` / `GoopLiveRow` / `GoopValueBlock`;
   - `GoopHatchedBar`, `GoopStageRow`, `GoopZoneRows`;
   - `GoopWordmark` (gh○●ps) and `GoopMark`.
-- **Containers:** `GoopCard`, `GoopMonitorCard`, `GoopInsightCard`, `GoopVitalTile`, `GoopHealthStatusCard`, `GoopWeeklyCard`, `GoopNeedCard`, `GoopTonightCard` (tonight’s need, wake and goal rows; parity1-spec §2.4).
-- **Controls:** `GoopButton`, `GoopDateControl`, `GoopRangeSelector`, `GoopRangeNavigation`, `GoopMetricPicker`, `GoopTabBar`, `GoopDetailHeader`, `GoopWorkoutHeader`, `GoopHeaderButton`, `GoopHomeHeader`, `GoopRow`, `GoopTimeRow`, `GoopSearchField`, `GoopChoiceRow`, `HoldToEnd`, `LiveTargetRow` (estimated Day Strain and target; parity1-spec §2.2).
-- **Feedback:** `GoopBanner`, `HeartRateBanner` (a `GoopBanner` wrapper), `GoopChip`, `GoopComparison`, `GoopLevelSegments`.
+- **Containers:** `GoopCard`, `GoopMonitorCard`, `GoopInsightCard`, `GoopVitalTile`, `GoopHealthStatusCard`, `GoopWeeklyCard`, `GoopNeedCard`, `GoopTonightCard` (tonight’s need, wake and goal rows, parity1-spec §2.4), `GoopWeekTile` (a Week in Review tile).
+- `GoopVitalTile` also shows the weekly HRV average in the Health grid. It reads the range and position from the Mac, and its chip shows the recorded night count when there are too few nights.
+- **Journal:** `JournalCard` sits first under My Day when Home shows today. `JournalSection` puts the same habit toggles on Recovery for the evening before that score. `BehaviourImpactCard` follows the toggles on today's Recovery when the Mac sends impact results.
+- **Controls:** `GoopButton`, `GoopDateControl`, `GoopRangeSelector`, `GoopRangeNavigation`, `GoopMetricPicker`, `GoopTabBar`, `GoopDetailHeader`, `GoopWorkoutHeader`, `GoopHeaderButton`, `GoopHomeHeader`, `GoopRow`, `GoopTimeRow`, `GoopSearchField`, `GoopChoiceRow`, `HoldToEnd`, `JournalHabitButton`, `GoopEffortMeter` (the effort rating's 0 to 10 meter), `LiveTargetRow` (estimated Day Strain and target; parity1-spec §2.2).
+- **Feedback:** `GoopBanner`, `HeartRateBanner` (a `GoopBanner` wrapper), `GoopChip`, `GoopComparison`, `GoopLevelSegments`, `GoopCountBar` (progress toward a weekly target), `GoopWeekHeadline`.
 - **States:** `GoopLoading`, `GoopPlaceholder`, `GoopFullState`, `GoopDayPlaceholder`, `GoopNoDataState`.
 - **Modal:** `GoopSheet`, `GoopSheetSection`, `GoopSheetRow`, `GoopTaskSheet`, `GoopCommit`, `GoopSectionLabel`, `ActivityPicker` (START task sheet), `AddActivitySheet` (ADD task sheet), `SleepEditSheet` (EDIT SLEEP task sheet), `EffortRatingSheet` (HOW HARD IT FELT task sheet), `LiveActivityScreen` (full-screen cover).
 - **Explanation parts** (`GoopExplain.swift`; see The Numbers-In-Rows Rule): `GoopBreakdown` with `GoopBreakdownRow`, `GoopBreakdownRule` and `GoopBreakdownTotal`; `GoopWindowBar`; `GoopLevelHeader` and `GoopLevelScale`; `GoopStatCells`; `GoopNeedBar` and `GoopNeedParts` (shared with `GoopNeedCard`); `GoopSwatch`; `GoopFootnote`; `GoopFinePrint`.
@@ -661,7 +727,7 @@ Inventory (code paths under `ios/`):
 
 ### Live Activity with a target
 
-The bottom row has three equal cells: STRAIN, EST. DAY STRAIN and TARGET, separated by 1×23pt `plotGrid` rules. Its 22pt values replace the existing wordmark and AVG HR row without adding height: iOS may truncate a Live Activity above 160pt. The mint checkmark still means within range. See [parity1-spec §2.3](docs/goop/parity1-spec.md#23-live-activity-lock-live-haptic-and-alert).
+The bottom row has three equal cells, EST. STRAIN, EST. DAY STRAIN and TARGET, separated by 1×23pt `plotGrid` rules. Its 22pt values replace the existing wordmark and AVG HR row without adding height. iOS may truncate a Live Activity above 160pt. The mint checkmark still means within range. The two-cell layout also uses EST. STRAIN. The Home live row puts EST. under its number in `labelMicro`. See [parity1-spec §2.3](docs/goop/parity1-spec.md#23-live-activity-lock-live-haptic-and-alert).
 
 ### Live heart rate
 
@@ -671,20 +737,31 @@ Heart rate, zone and pause are separate facts on every live surface: the Live Ac
 - **No heart rate yet:** a `text2` heart and `—` in `text2` with no unit; the empty track; `NO HR` in `text2`.
 - **Lost** (no reading for 10 s, or iOS marks the Live Activity stale): the last bpm, its heart and unit, and the meter at `Goop.Opacity.stale`; `RECONNECTING` in `caution`. Values the phone computed keep full strength.
 - **Paused** changes only the timer and the dial caption.
+- **Ended** (a saved session, for 15 minutes after End) shows the sport symbol and name beside the frozen timer with `ENDED` beneath it. The centre keeps the meter's height and reads `Saved on your phone. Final Strain comes from your Mac.` With no estimate, it reads `Saved on your phone. Strain needs your Mac.` The bottom row keeps its final values. The compact views show the sport symbol, `ENDED` and the frozen time.
 
-**The Live Reading Rule.** `NO HR` means only that no heart rate has arrived. A missing zone or Strain never borrows it. Views never write `NO HR` or `RECONNECTING` themselves; the goop lint's `hrword` rule fails `make check` when they do.
+**The Live Reading Rule.** `NO HR` means only that no heart rate has arrived. A missing zone or Strain never borrows it. Views read `NO HR`, `RECONNECTING` and `ENDED` from `LiveReadout`. Goop lint's `hrword` rule enforces this in `make check`.
+
+### Week in Review
+
+A WEEK IN REVIEW card (`WeekReviewCard`) sits at the top of the Trends root and opens `WeekReviewSheet` (week-review-spec.md §9, direction 3, chosen by the owner on 2026-11-30). Both show only the Mac's `week` body; `WeekText` in GHealthCore builds every word.
+- **Headline** (`GoopWeekHeadline`): the answer first. The number is Sofia (`valueAverage` on the sheet, `valueHours` on the card) and its words are `unitLarge`: "1 of 3 targets met"; while the week runs, "5 days left" over "0 of 3 targets met so far" in `bodySmall` `textSoft`; "No data this week" when every target is `no_data`. On the card it is one line, with the second part after a `·`, and it stacks at large sizes.
+- **Card cells:** `GoopStatCells` with `leading: true`, SLEEP, ZONE MIN and STRENGTH, each with its count, `of` and the target, and a 4 pt `GoopCountBar`.
+- **Tiles** (`GoopWeekTile`, on the tile ground, two per `GoopPair` 11 apart): a `labelTiny` label, the rule in `rowNote`, the count in `valueVital` with `of 5` in `rowNote`, a 6 pt `GoopCountBar`, and the status word in `labelMicro`. MET is `positive` with the mint checkmark; SO FAR, NOT MET and NO DATA are `text2`, never amber. NO DATA adds the missing count. The fourth tile is WORKOUTS with one line of sports.
+- **`GoopCountBar`:** one segment per night or day the target needs (3 pt apart, radius `radiusMark`), or one bar for minutes, on `segmentOff`. Only nights or days that met the target fill, in the pillar hue: `sleep`, `strain` for zone minutes, `strainLight` for strength. Past the target it closes and stops; the number says by how much.
+- **VS strip:** two rows of three `GoopStatCells` on the card ground, split by a `cardDivider` hairline. Each cell shows the value, its triangle and the compared value under it. Equal shown values get the `neutral` level dot. A line under it names the nights or days the averages leave out.
 
 ### Buttons
-- **Shape:** gently rounded (12, `rounded.button`) and full width. Each button sits alone on its row, except the activities card's entry pair (The Entry-Pair Rule).
+- **Shape:** gently rounded (12, `rounded.button`) and full width. Use a row per action outside the activities entry pair and the Journal habit grid.
 - **Commit** (the primary action of a task): filled `strain`, 54 tall, a symbol plus an uppercase label, white. It uses `labelCommit` and is pinned to the bottom of `GoopTaskSheet` through `GoopCommit`. Use one per screen at most.
 - **Outline (secondary):** `GoopButton(role: .outline)`, transparent with a 1.5pt `outlineBorder` stroke, 50 tall, `labelCard` white. Examples are VIEW TRENDS, TRY AGAIN, BACK TO TODAY, EDIT SLEEP under the Sleep screen's night card, and RESTORE GOOGLE'S VERSION. `GoopButton(role:)` has three roles: `.outline`, `.primary` and `.destructive`.
 - **Light primary:** `GoopButton(role: .primary)`, a white fill with `backgroundHomeBase` text. It is used only for PAIR, the onboarding commit outside the strain world. Disabled is 40% opacity, and busy shows a `ProgressView` inside.
 - **In-card action:** an `activityRow` fill, 40 tall, symbol plus `labelCard`, inside the activities card. On today's card, ADD ACTIVITY (`plus`) and START ACTIVITY (`stopwatch`) share a row as the entry pair. During a live session, END ‹SPORT› replaces the pair at full width and adds a 1pt `zone5` stroke at 33%. On a past day that ADD reaches, ADD ACTIVITY sits alone at full width.
+- **Journal habit toggle:** `JournalHabitButton` is at least 70pt tall with a 22pt SF Symbol and `labelSmall`. Its 1.5pt outline uses `outlineBorder` when off. On uses a `strain` border, 15% `strain` fill and white ink. Three equal-width toggles share a row, 8pt apart. A short last row keeps its widths and starts at the left. At accessibility sizes the symbol sits beside the name in a full-width row. Chips are display-only.
 - **Text action:** `labelAction` in `insightAction` plus `arrow.right` 13pt, used only as the insight card's link to its info sheet.
 - **Hold control:** `HoldToEnd` is a long-press fill in `zone5` at 20% over 1.2s with a success haptic. It is reserved for ending a live session.
 - **Pressed / focus:** plain button style with no highlight colour and no hover. Feedback comes from navigation or a haptic.
 
-**The Entry-Pair Rule.** Two buttons share a row only as the activities card's ADD ACTIVITY and START ACTIVITY. They are two in-card actions of equal weight, neither filled, that open the two ways to log an activity. They stack, ADD first, whenever either label would not fit on one line, and END ‹SPORT› replaces them at full width while a session runs. Every other pair of actions stacks.
+**The Entry-Pair Rule.** The activities card's ADD ACTIVITY and START ACTIVITY are two in-card actions of equal weight that share a row. They stack, ADD first, whenever either label would wrap. END ‹SPORT› replaces them at full width while a session runs. Journal's habit grid holds toggles for a single task.
 
 ### Chips
 - **Style:** `GoopChip` and the vital chip use 6 radius, `chipFill` (or the status hue at 12–15%) and 11.5pt text, with an optional comparison triangle.
@@ -715,15 +792,16 @@ Heart rate, zone and pause are separate facts on every live surface: the Live Ac
 Two sheet types exist. A third presentation, the full-screen cover, is reserved for a session in progress.
 
 - **Info sheet: `GoopSheet`.** It explains or lists, and the user commits nothing.
-  - Large detent, visible grabber, flat `sheetFill`.
+  - Large detent, visible grabber, flat `sheetFill` on Classic and under Increase Contrast; on the art styles, the day's echo, starting at the sheet's top edge and moving with it (background-spec.md §15).
   - Header row 50 tall: a centred `labelNav` title and an `xmark` 13pt `iconMuted` close button on the **right** (`sheet-close`).
   - Content is padded 16. Sections are `GoopSheetSection` (an uppercase `labelCard` title 24 above, `bodyMid` `legendText` body). A section title may carry one trailing control, such as the Sleep sheet's 100% / 85% / 70% `GoopRangeSelector`. Its options are numbers, so it passes `numeric: true` and sets them in `valueSmall`. Key–value rows are `GoopSheetRow`: a `bodyMid` label with an optional `rowNote` note under it in `text2`, and a white Sofia 17 value right-aligned, with an optional `unitSmall` `text2` unit after it. They are not tappable, so they sit 7pt above and below rather than at 44pt.
   - Examples: the Recovery, Strain and Sleep info sheets and the full activities list. The approved explanation sheets are `docs/goop/mockups/sheets.html` (2026-11-16).
 - **Task sheet: `GoopTaskSheet`.** The user makes choices, then commits.
-  - Large detent, visible grabber, `radiusSheet` (26), and `Goop.Gradient.sheet` (`sheetTop → sheetMid → sheetBottom`).
+  - Large detent, visible grabber, `radiusSheet` (26), and `Goop.Gradient.sheet` (`sheetTop → sheetMid → sheetBottom`) on Classic and under Increase Contrast; on the art styles, the day's echo, as for info sheets.
   - Header: 50 tall, the same as an info sheet: a centred `labelNav` title and an `xmark` 13pt `iconMuted` close button on the **right**, which cancels and discards. A sub-step adds `chevron.left` on the left while keeping × on the right. Every sheet closes on the right, as the owner decided on 2026-11-12.
   - Content: optional status banner, then search, then uppercase section labels, then selection rows.
   - A **commit button pinned to the bottom** in a safe-area inset, with a label that names the result (START BOXING).
+  - **A one-tap choice has no commit.** The effort rating saves when the finger lifts and closes the sheet 0.25 s later, as the METRIC sheet applies its choice. Its detent fits its content (`GoopTaskSheet(fitted: true)`), and becomes large when that would pass half the screen.
   - Swipe-down dismiss acts like the close button.
 - **Full-screen cover: `LiveActivityScreen`.** Only for a running session. `chevron.down` on the left minimises it, the title is centred, and a status chip sits on the right.
 - **Never:** text buttons in a header (Cancel, Save, Back, Done), a nested navigation stack inside a sheet, or a sheet drawn to fill the screen without its grabber.
@@ -732,7 +810,7 @@ Two sheet types exist. A third presentation, the full-screen cover, is reserved 
 - **A calculation** uses `GoopBreakdown`, a `controlFill` panel on the sheet with radius 8, after WHOOP's "how optimal sleep is calculated". Inside a card the rows sit on the card (The Lighter-Inside Rule). The panel holds the parts as `GoopBreakdownRow`s with a `legend` label, an optional `rowNote` note and a Sofia 14 value. Use a `GoopSwatch` when a bar above shows the parts. A hairline divides groups and a 1.5pt `bodyText` rule sits above the result. The result is a `GoopBreakdownTotal` in `labelCard` with a `valueHours` value. A subtotal at the top uses `valueRow`. The shown parts add up to the shown total.
 - **A span between two clock times** is a `GoopWindowBar`: the times in `valueZone` above each end with a `labelTiny` caption, and a block between them in the score's colour that names the length. Its end marks are solid 2pt white lines, not dashes.
 - **Score bands** are a `GoopLevelScale`: equal 4pt segments in the band colours with their ranges under them in `valueTiny`, written as numbers only (`0–69%`, `70–84%`, `85–100%`). The band that today's value is in is lit and white; the others sit at `Goop.Opacity.otherBand` with `text2` ranges. `GoopLevelHeader` names the bands once above a group of scales. This dimming marks position on a scale; it never stands for a missing or stale value.
-- **Two to four related values**, such as breathing rate by stage, sit side by side in `GoopStatCells`, split by 1×23 `plotGrid` rules as on the Live Activity, and stack as rows at accessibility sizes.
+- **Two to four related values**, such as breathing rate by stage, sit side by side in `GoopStatCells`, split by 1×23 `plotGrid` rules as on the Live Activity, and stack as rows at accessibility sizes. A cell may add a met checkmark, a compared value with its triangle (the rules grow to 52), or a `GoopCountBar`.
 - **A detail of a row**, such as the disturbance split or where a value comes from, is that row's note, never a line of its own.
 - **Sentences** are left for the rule and the source: one `GoopFootnote` (`bodySmall`, `iconMuted`) of one or two short sentences per section. Metadata such as the score version is `GoopFinePrint`.
 - **Task sub-steps:** `GoopTaskSheet(title:back:closeIdentifier:commit:content:)` takes the caller's content and an optional `GoopCommit`. A new task uses this component. A sub-choice replaces its title, content and commit from caller state, with `chevron.left` 21pt on the left and `xmark` on the right. It stays in the same sheet.
@@ -741,7 +819,7 @@ Two sheet types exist. A third presentation, the full-screen cover, is reserved 
 ### Primary and secondary actions
 - One filled action per screen, at most. On a task sheet it is the pinned commit button. On a page it is usually absent, because the page itself is the content.
 - Secondary actions are full-width `GoopButton` outlines, stacked 12 apart, below the content they act on. They are never placed side by side.
-- The activities card's ADD ACTIVITY and START ACTIVITY are in-card actions, not secondary outlines, and are the one pair that shares a row (The Entry-Pair Rule).
+- The activities card's ADD ACTIVITY and START ACTIVITY share a row as in-card actions (The Entry-Pair Rule).
 - Navigation-like actions are whole rows or cards with `chevron.right` (push or sub-step) or `chevron.down` (opens a choice sheet).
 - A header right slot holds at most one `GoopHeaderButton`. `.info` draws `info.circle` 25pt; `.edit` draws `pencil` 21pt, `iconMuted`, in a 44×44 target labelled "Edit activity". `GoopDetailHeader` and `GoopWorkoutHeader` accept both. No screen uses the pencil yet.
 
@@ -761,12 +839,12 @@ Two sheet types exist. A third presentation, the full-screen cover, is reserved 
   - **UNSENT ACTIVITIES** follows PAIR AGAIN under MAC when the iPhone holds activities for another or unknown Mac. It shows their count and a push chevron that opens Unsent.
   - **`GoopSheetRow`:** an unfilled key–value row inside info sheets.
   - **`GoopMetricPicker`:** a `controlFill` radius-10 label with `chevron.down`. It opens a `GoopSheet` titled `METRIC` that groups `GoopChoiceRow` rows under `GoopSectionLabel` headings. Tapping a row applies it and closes the sheet.
-  - **`GoopRangeSelector`:** exclusive options, 2–4 of them.
-  - **Task controls:** `GoopSearchField` owns the search field, `GoopSectionLabel` owns its group headings. `GoopChoiceRow` is a 52pt single-select row with a symbol, an uppercase name and a trailing note. The selected row has a 1.5pt `strain` stroke, a 13% `strain` fill and `checkmark.circle.fill`. Unselected rows have a `contributorBorder` hairline. A choice between numbers, such as the effort rating, puts the number in the symbol slot in Sofia `valueRow`, `textSoft`, or `strainLight` when selected, with the number's word as the title.
+  - **`GoopRangeSelector`:** 2–4 exclusive options. Segments are 52pt wide by default. For text labels such as LAST NIGHT and TONIGHT, `fitsLabels` adds 12pt on either side of each label. `fullWidth` gives each segment an equal share of a full-width track, as in Week in Review's THIS WEEK / LAST WEEK. Segment height is 32pt.
+  - **Task controls:** `GoopSearchField` owns the search field, `GoopSectionLabel` owns its group headings. `GoopChoiceRow` is a 52pt single-select row with a symbol, an uppercase name and a trailing note. The selected row has a 1.5pt `strain` stroke, a 13% `strain` fill and `checkmark.circle.fill`. Unselected rows have a `contributorBorder` hairline. The effort rating's 0 to 10 scale is `GoopEffortMeter`, not choice rows: eleven bars 4 apart, rising from 14 to 54 pt, radius 4 (`radiusSegment`), with each step number under its bar in Sofia `axis` (`iconMuted`, white for the current step). Bars up to the chosen step are lit in the heart-rate zone ramp, two steps per colour following Foster's words (`zone1` for 0–1, `zone2` 2–3, `zone3` 4–5, `zone4` 6–8, `zone5` 9–10); the rest are `segmentOff` on Classic and white 12% (`rangeSelectedOnArt`) on art. Zone colours mean intensity here, never good or bad, so Recovery's green, yellow and red stay out. Above it sit the number in Sofia `scoreLive` (white; `—` in `text2` until touched) and Foster's word in `labelWorkoutTitle`, or the prompt in `bodyMid` `legendText`.
   - **`GoopStageRow`:** a selection disc that drives chart highlighting.
 - **Time input:** `GoopTimeRow` places a system compact `DatePicker(.hourAndMinute)` inside `GoopRow`, tinted `strain` and using the supplied date range. When a window's start and end fall on different dates, each row shows its own date (`Thu 12 Mar`, `bodySmall` `textSoft`) 8pt before the time.
 - **Notes:** `GoopNotesField` is the approved multi-line input for activity edits. It uses a `controlFill` slab, radius 10, minimum height 50, 15×12 padding, `bodyMid` text and the `strain` cursor. Its placeholder is "Add a note" in `text3`. Input stops at the Mac's `notes_max_chars` and is trimmed on save; an empty result means no note. At the limit, `Notes can hold up to <n> characters.` appears 8pt below in `bodySmall` `text2`.
-- **Not in the system:** toggles, steppers and sliders.
+- **Not in the system:** toggles, steppers and sliders. The one exception is `GoopEffortMeter`, a scrubbed control the owner chose for the effort rating on 2026-11-30 (effort-rating-spec.md §14.8, E4). Touching sets the step under the finger, sliding moves it with a selection haptic per step, and lifting saves; a plain tap on a step does the same. A finger that travels more than 44 pt up or down cancels, so a swipe to dismiss never saves. VoiceOver reads it as one adjustable element ("How hard it felt, 7, very hard"): swipe up or down changes it and double-tap saves. No other control slides.
 - **Rules:**
   - A field in a form is a **More-style row**. The former `line()` became shared `GoopRow(_, value:, disclosure:)`, with an optional trailing `chevron.right` (12pt `textSoft`) when tapping opens a choice.
   - **No system `Menu` on product screens.** Its system font, tint and glass panel do not match ghoops, and the owner rejected it on 2026-11-14. Any choice list, short or long, uses `GoopChoiceRow` rows. Inside a task, the list is a sub-step with a `USE` commit, as for sport and effort. Outside a task, it is a `GoopSheet` where tapping a row applies it, as for the Trends metric. Only the DEBUG fixture menu keeps a `Menu`.
@@ -793,10 +871,10 @@ Two roles have separate treatments. Above rows and controls, `GoopSectionLabel` 
 - **Loading:** `GoopLoading`, a `ProgressView` tinted `text2` over "Loading from your Mac" in `bodySmall`, centred in the area that is loading. Cards keep their frame.
 - **Empty or missing within a card:** `GoopPlaceholder`, one `bodyMid` `text2` sentence from spec §14.3 (for example "No heart rate recorded for this workout"). In list cards it is left-aligned ("No activities yet").
 - **Whole screen:** `GoopFullState`, which shows `GoopMark` 56pt at 40% opacity, a `heading` title, `bodyMid` `text2` text (300 wide at most) and an optional 240-wide outline button.
-- **Null value:** `—` in `text2`. A null ring shows the track only.
+- **Null value:** `—` in `text2`. A null ring shows only its track, and a null value in a coloured block shows the empty slot (The Missing-Block Rule).
 - **Stale:** values at 55% opacity plus a `clock` banner.
 - **Pending (waiting on the Mac or band):**
-  - In a row, the trailing `SAVING` label in `text2`, or `WAITING FOR MAC` in `caution`, set with `labelMicro`.
+  - In a row, the trailing `SAVING` label in `text2`, or `PENDING` in `caution`, set with `labelMicro`.
   - While saving, the workout subtitle uses the suffix ` · Saving to your Mac` in its existing style.
   - A dependent value the phone cannot compute shows `—` in `text2` with `UPDATING` in `labelMicro` in the comparison slot. This holds wherever the value appears: dials, rows, Home tiles, info-sheet totals and scales, and spoken labels. An insight about a pending score says it will update once the Mac has the change, keeps only what the phone computed (such as the new hours), and never repeats the old band (issue #32).
   - `SAVING` and `UPDATING` wait 0.6 s, then stay visible for at least 0.5 s. Waiting and refusal states appear at once.
@@ -809,12 +887,17 @@ Two roles have separate treatments. Above rows and controls, `GoopSectionLabel` 
 ### Charts with selection
 - **What exists:**
   - `Canvas` charts drawn with `GoopPlot`.
-  - Grid lines are 1pt `plotGrid` or `chartGrid`. Axis numbers are Sofia 11 in `iconMuted`, `textSoft` or `tickLabel`. Day labels are Nunito, with the current day in white at 700.
+  - Grid lines are 1pt `plotGrid` or `chartGrid`. Over the echo on the art styles they are white at 9% (`gridOnArt`), so they take the scene's hue. Axis numbers are Sofia 11 in `iconMuted`, `textSoft` or `tickLabel`. Day labels are Nunito, with the current day in white at 700.
   - Start and end times use `axisTime` white at the ends.
+  - Overnight HRV shows its high and low beside the points in a 24pt left gutter, with the first and last sample times under the ends.
   - Window edges are dashed white verticals with baseline dots.
+  - The Sleep chart shows Fitbit resting heart rate as a solid 1pt `textSoft` line at 55% across the HR strip. The gutter reads `RHR` in `labelMicro`, followed by its value in Sofia. The window edges keep the chart's dashed stroke.
   - Areas use `Gradient.hrArea` or `workoutArea`, and a null day is a gap.
   - The current day gets a white column at 5–7%.
   - Every chart has an `accessibilityChartDescriptor`.
+
+**The Outline-Is-Not-Final Rule.** Trends and weekly cards draw an open day's bar, a calibrating Recovery bar and a low-confidence Strain bar with a 1.5pt outline in the bar's colour and a 14% fill. Show one key under the chart when a bar is outlined. A missing value leaves a gap.
+
 - **Selection today is off-chart:** tapping a `GoopStageRow` under the hypnogram dims other stages to 25% (awake to 17.5%). Week charts label every point. There is no scrubbing, dragging or tooltip.
 - **Minimal extension for picking a time window (provisional):**
   - The existing dashed start and end markers **become the handles**. They get a 44pt-wide invisible hit area and a selection haptic on snap, with no visible knob, grip or time bubble.
@@ -825,6 +908,8 @@ Two roles have separate treatments. Above rows and controls, `GoopSectionLabel` 
   - On the sleep chart (`GoopSleepWindowChart`), stage blocks and the heart-rate line outside the window use `neutral` at 50%, and Google's window is a typical-range strip under the axis.
 
 **The Mac's-Limits Rule.** A task sheet offers only what the Mac accepts. Handles, pickers, merge rows and day choices stop at `status.edit_limits` without words: the graph ends where the limit is. Add a sentence only where a control stops and nothing on screen says why, as for a full notes field and a missing pencil (edit-limits-spec.md §5.4).
+
+**The Steady-Band Rule.** Show a comparison triangle when a change exceeds the Mac's steady band. Show a grey dot inside the band. A missing band leaves the mark off. On open days, accumulating metrics keep the usual value and leave the mark off.
 
 ### Signature: ScoreRing and the notched card
 `ScoreRing` is a butt-capped stroke on a `ringTrack` track. It animates in over 0.6s ease-out only when Reduce Motion is off, and the fixture and widget variants skip the animation. Detail dials put the gh○●ps wordmark (`wordmarkDial`, size 24) above the score. The notched contributor card sits 26pt under the detail dial with its notch pointing up at the dial, and is the visual link between a score and its causes.
@@ -839,8 +924,9 @@ Two roles have separate treatments. Above rows and controls, `GoopSectionLabel` 
 - **Do** build a new task as a task sheet: `xmark` on the right, a centred `labelNav` title, rows in the middle, one `strain` commit button pinned at the bottom.
 - **Do** build a new explanation as a `GoopSheet` info sheet with `GoopSheetSection` and `GoopSheetRow`, and show its numbers as rows, breakdowns and scales (The Numbers-In-Rows Rule).
 - **Do** stack secondary actions as full-width outline buttons, 12 apart, below the content.
+- **Do** stack actions outside the activities entry pair and the Journal habit grid. Keep each tap target separate from surrounding buttons.
 - **Do** put a destructive action last, as a full-width `zone5` outline, confirmed by a centred system `.alert` that says where the change applies.
-- **Do** show pending and stale states in words: a tinted banner on the page and `WAITING FOR MAC` on the row.
+- **Do** show pending and stale states in words: a tinted banner on the page and `PENDING` on the row.
 - **Do** show change as value, triangle and prior value (`GoopValue`) or as a `GoopChip` delta.
 - **Do** check every new component in `ComponentGallery` at the default size and at accessibility 5, and keep 44pt targets.
 
@@ -853,7 +939,6 @@ Two roles have separate treatments. Above rows and controls, `GoopSectionLabel` 
 - **Don't** use capsule or pill buttons. Capsules belong only to the date control.
 - **Don't** put text buttons (Cancel, Save, Back, Done, Edit) in a header. Headers hold icon buttons only.
 - **Don't** draw iOS controls (switches, steppers, action sheets, alerts). Use the system control or the existing Goop component.
-- **Don't** place two buttons side by side, except the activities card's entry pair (The Entry-Pair Rule), or put a button inside a row that is itself a button.
 - **Don't** use red (`recoveryLow`) or a hand-picked pink for delete. Destructive is `zone5`.
 - **Don't** strike through old values to show an edit.
 - **Don't** write a calculation, a threshold list or a pair of times as a sentence in an explanation sheet. Use a breakdown, a scale or a window bar.

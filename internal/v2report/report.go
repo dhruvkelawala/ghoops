@@ -2,7 +2,6 @@ package v2report
 
 import (
 	"encoding/json"
-	"math"
 	"net/url"
 	"sort"
 	"strconv"
@@ -184,10 +183,10 @@ func (b *Builder) rangeDates(params url.Values, days int) (string, string, error
 }
 func (b *Builder) envelope(kind string) Envelope {
 	e := CommandEnvelope(kind, b.engine.Now)
-	e.ScoreVersion = score.VersionFor(b.engine.Config)
+	e.ScoreVersion = score.Version
 	if kind != "brief" && kind != "week" {
 		e.Config = &b.engine.Config.Score
-		c := score.ConstantsForConfig(b.engine.Config)
+		c := score.ConstantsFor(b.engine.Config.TrimpProfile)
 		e.Constants = &c
 	}
 	e.Synthetic = b.engine.State.Synthetic
@@ -201,6 +200,9 @@ func (b *Builder) envelope(kind string) Envelope {
 }
 func (b *Builder) Day(date string) Day {
 	out := b.dayValues(date)
+	e := b.engine
+	out.StrainTarget = score.StrainTargetFor(out.Recovery, out.Strain, e.Config.StrainIntent, e.Load(date))
+	b.addWorkoutComparisons(out.Workouts)
 	out.Comparison = b.comparison(date)
 	return out
 }
@@ -214,8 +216,7 @@ func (b *Builder) dayValues(date string) Day {
 		Envelope: b.envelope("day"), Freshness: e.Freshness(),
 		Date: date, Current: cycle.Status == "open", Cycle: cycle,
 		Recovery: recovery, Strain: strain,
-		StrainTarget: score.StrainTargetFor(recovery, strain, e.Config.StrainIntent),
-		Sleep:        e.Sleep(date), SleepPlan: e.SleepPlan(date), Vitals: vitals, Activity: e.Activity(date),
+		Sleep: e.Sleep(date), SleepPlan: e.SleepPlan(date), Vitals: vitals, Activity: e.Activity(date),
 		Workouts: workouts, Strength: b.strength(date, workouts),
 		VO2: e.VO2(date), Flags: e.Flags(date, vitals),
 	}
@@ -229,6 +230,7 @@ func (b *Builder) Workouts(from, to string) Workouts {
 		out.Workouts = append(out.Workouts, b.engine.Workouts(day.Format("2006-01-02"), true)...)
 	}
 	sort.SliceStable(out.Workouts, func(i, j int) bool { return out.Workouts[i].Start.Before(out.Workouts[j].Start) })
+	b.addWorkoutComparisons(out.Workouts)
 	return out
 }
 func (b *Builder) Days(from, to string) Days {
@@ -236,8 +238,12 @@ func (b *Builder) Days(from, to string) Days {
 	for day := b.engine.Date(from); day.Format("2006-01-02") <= to; day = day.AddDate(0, 0, 1) {
 		out.Days = append(out.Days, b.row(day.Format("2006-01-02")))
 	}
-	for _, key := range []string{"recovery", "strain", "sleep_performance", "asleep_minutes", "hrv_rmssd_ms", "resting_hr_bpm", "steps"} {
+	for _, key := range []string{"recovery", "strain", "sleep_performance", "asleep_minutes", "hrv_rmssd_ms", "non_rem_hr_bpm", "steps"} {
 		summary := Summary{}
+		scale := linearScale
+		if key == "hrv_rmssd_ms" {
+			scale = ratioScale
+		}
 		sum := 0.0
 		for _, row := range out.Days {
 			var v *float64
@@ -254,15 +260,15 @@ func (b *Builder) Days(from, to string) Days {
 				}
 			case "hrv_rmssd_ms":
 				v = row.HRV
-			case "resting_hr_bpm":
-				v = row.RHR
+			case "non_rem_hr_bpm":
+				v = floatValue(row.NonREMHR)
 			case "steps":
 				v = row.Steps
 			}
-			if v == nil {
+			if !hasScaleValue(v, scale) {
 				continue
 			}
-			sum += *v
+			sum += scaleValue(*v, scale)
 			summary.Days++
 			if summary.Min == nil || *v < *summary.Min {
 				summary.Min = ptr(*v)
@@ -272,11 +278,12 @@ func (b *Builder) Days(from, to string) Days {
 			}
 		}
 		if summary.Days > 0 {
-			scale := 10.0
+			places := 1
 			if key == "steps" {
-				scale = 1
+				places = 0
 			}
-			summary.Mean = ptr(math.Round(sum/float64(summary.Days)*scale) / scale)
+			mean := unscaleValue(sum/float64(summary.Days), scale)
+			summary.Mean = ptr(roundPlaces(mean, places))
 		}
 		out.Summary[key] = summary
 	}
@@ -291,7 +298,7 @@ func (b *Builder) Status() Status {
 	if recovery.Calibrating {
 		out.Calibration.Status = "calibrating"
 	}
-	if min(recovery.Calibration.HRV, recovery.Calibration.RHR) < score.BaselineMinValues {
+	if min(recovery.Calibration.HRV, recovery.Calibration.NonREMHR) < score.BaselineMinValues {
 		out.Calibration.Status = "insufficient"
 	}
 	if n := len(e.State.Runs); n > 0 {
@@ -385,7 +392,19 @@ func invalidParameter(parameter string) *Error {
 
 func (b *Builder) row(date string) DayRow { return b.rowOf(b.dayValues(date)) }
 func (b *Builder) rowOf(d Day) DayRow {
-	row := DayRow{Date: d.Date, CycleStatus: d.Cycle.Status, Recovery: d.Recovery.Value, RecoveryBand: d.Recovery.Band, RecoveryStatus: d.Recovery.Status, RecoveryReason: d.Recovery.Reason, Strain: d.Strain.Value, StrainBand: d.Strain.Band, StrainStatus: d.Strain.Status, Coverage: d.Strain.Coverage, Performance: d.Sleep.Performance.Value, PerformanceBand: d.Sleep.Performance.Band, Asleep: d.Sleep.Asleep, Need: d.Sleep.Need.Total, InBed: d.Sleep.InBed, Efficiency: d.Sleep.Efficiency, HRV: d.Vitals.Metrics["hrv_rmssd"].Value, RHR: d.Vitals.Metrics["resting_hr"].Value, RR: d.Vitals.Metrics["respiratory_rate"].Value, SpO2: d.Vitals.Metrics["spo2"].Value, Temperature: d.Vitals.Metrics["skin_temp_deviation"].Value, Steps: d.Activity["steps"].Value, AZM: d.Activity["active_zone_minutes"].Value, Calories: d.Activity["calories_kcal"].Value, Adverse: len(d.Vitals.Adverse)}
+	row := DayRow{
+		Date: d.Date, CycleStatus: d.Cycle.Status,
+		Recovery: d.Recovery.Value, RecoveryBand: d.Recovery.Band, RecoveryStatus: d.Recovery.Status,
+		RecoveryReason: d.Recovery.Reason, RecoveryCalibrating: d.Recovery.Calibrating,
+		Strain: d.Strain.Value, StrainBand: d.Strain.Band, StrainStatus: d.Strain.Status,
+		StrainConfidence: d.Strain.Confidence, Coverage: d.Strain.Coverage,
+		Performance: d.Sleep.Performance.Value, PerformanceBand: d.Sleep.Performance.Band,
+		Asleep: d.Sleep.Asleep, Need: d.Sleep.Need.Total, InBed: d.Sleep.InBed, Efficiency: d.Sleep.Efficiency,
+		HRV: d.Recovery.Inputs.HRV, RHR: b.engine.RestingHR(d.Date), RR: d.Vitals.Metrics["respiratory_rate"].Value,
+		SpO2: d.Vitals.Metrics["spo2"].Value, Temperature: d.Recovery.Inputs.Temp,
+		Steps: d.Activity["steps"].Value, AZM: d.Activity["active_zone_minutes"].Value,
+		Calories: d.Activity["calories_kcal"].Value, Adverse: len(d.Vitals.Adverse),
+	}
 	for _, w := range d.Workouts {
 		if w.Kind == "recorded" || w.Kind == "goop" {
 			row.Workouts++
@@ -394,10 +413,9 @@ func (b *Builder) rowOf(d Day) DayRow {
 		}
 	}
 	row.Strength = d.Strength
+	row.NonREMHR = b.engine.NonREMHR(d.Date)
 	row.Consistency = intValue(d.Sleep.Consistency.Value)
-	if composite := d.Sleep.PerformanceComposite; composite != nil {
-		row.PerformanceComposite = &composite.Value
-	}
+	row.Sufficiency = d.Sleep.Sufficiency.Value
 	if zones := d.Strain.Zones; zones != nil {
 		row.Zones13, row.Zones45 = ptr(zones.Z1+zones.Z2+zones.Z3), ptr(zones.Z4+zones.Z5)
 	}

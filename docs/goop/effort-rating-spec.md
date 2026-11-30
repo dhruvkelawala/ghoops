@@ -2,6 +2,8 @@
 
 Status: final. The lead approved it on 2026-11-22 (§13). Build R1 to R4 dark; R5 waits for the owner's mockup approval, R6 for 14 rated sessions in one category. Written 2026-11-22 against `main` at `b99a4e9`. #18 (ADD and START) has landed. The build plan is [effort-rating-plan.md](effort-rating-plan.md). The mockup is [mockups/effort-rating.html](mockups/effort-rating.html), rendered per screen in `mockups/screens/effort-rating-<key>.png`.
 
+**2026-11-30: approved, owner, 2026-11-30, direction 2 with coloured bars (§14.8).** The owner saw the built sheet (R3) and said "This UI sux." §14 has four quicker sheets; the owner chose the meter with zone-coloured bars. R3b built it, R4 handed it off and R5 turned it on. §3.2 and §6 still describe the list sheet that R3 built; the shipped sheet is §14.2 direction 2 as adapted in §14.8, and DESIGN.md has its rules.
+
 The owner rates a session 0 to 10 after it ends. ghoops stores the rating on the Mac beside the session and shows it on the workout page. **Nothing uses it yet.** Strain, every score and `score_version` stay as they are. Once enough sessions are rated, a later check compares Strain with the ratings, by category (§9).
 
 [strain-model-research.md](../v2/strain-model-research.md) §4 and §7 give the reason. No public method fixes Strain for lifting or boxing from heart rate alone. The one validated check that needs no reference device is a 0 to 10 rating of the whole session (Foster's session RPE).
@@ -39,7 +41,7 @@ Rejected:
 - **`rpe` inside the activity edit.** RESTORE would wipe the rating, and a PUT from an older app build, which never sends `rpe`, would too.
 - **`rpe` in the ADD POST body.** A ghoops session would then hold its rating in two places.
 - **A rating row inside the Edit and ADD sheets.** Both need the Mac's heart rate to open (§1).
-- **A slider or a strip of 11 numbers.** DESIGN.md has no slider ("Not in the system: toggles, steppers and sliders"). Eleven cells across 358 pt are 30 pt wide, under the 44 pt minimum.
+- **A slider or a strip of 11 numbers.** DESIGN.md has no slider ("Not in the system: toggles, steppers and sliders"). Eleven cells across 358 pt are 30 pt wide, under the 44 pt minimum. (Revisited on 2026-11-30 in §14: two rows of numbers are 55 pt wide or more, and a slider-like meter is direction 2.)
 - **Borg's 6 to 20 scale.** WHOOP's Strain scale is "inspired by" it [whoop-strain], but session RPE is validated on CR-10.
 - **Garmin's second question** ("how you felt", a smiley [garmin]). The check doesn't need it.
 - **Zone colours on the rows.** They mean heart-rate zones only (The Score Owns Its Colour Rule).
@@ -91,6 +93,8 @@ A session still uploading after END can be rated: its row shows, and the change 
 - VoiceOver: "How hard it felt, 7, very hard. Button." Unrated: "How hard it felt, not rated. Button."
 
 ### 3.2 The rating sheet (`ask`, `chosen`)
+
+**Superseded 2026-11-30.** The built sheet is direction 2, the effort meter (§14.2, §14.8). The meter's rules are in `DESIGN.md`. The text below describes the first list sheet, kept for history.
 
 A `GoopTaskSheet` titled `HOW HARD IT FELT`, × on the right (`rating-close`), large detent, grabber. Container id `rating-sheet`. From the top:
 
@@ -230,6 +234,8 @@ Exactly one of `--rpe` and `--clear`, else usage exit 2. `ghoops workouts` shows
 
 ## 6. DESIGN.md changes
 
+**Superseded 2026-11-30.** The built sheet is direction 2, the effort meter (§14.2, §14.8). The meter's rules are in `DESIGN.md`. The text below describes the first list sheet, kept for history.
+
 Plan step R3 applies these word for word.
 
 1. **Components → Modal.** After `` `SleepEditSheet` (EDIT SLEEP task sheet) `` add `` `EffortRatingSheet` (HOW HARD IT FELT task sheet) ``.
@@ -279,7 +285,7 @@ The 14 and 30 are the research's power numbers (80% power, two-sided 5%), not en
 
 ## 10. Owner questions
 
-1. **Approve the mockup** ([effort-rating.html](mockups/effort-rating.html)) before the flag goes live. The build runs dark until then.
+1. **Approve the mockup** ([effort-rating.html](mockups/effort-rating.html)) before the flag goes live. The build runs dark until then. (2026-11-30: the owner turned down the built sheet. The question is now E1 in §14.8, against [effort-rating-v2.html](mockups/effort-rating-v2.html).)
 2. **Agree to rate sessions.** The check needs about 14 rated sessions per category before it says anything.
 
 ## 11. Decisions for the lead
@@ -303,9 +309,168 @@ Each is written into the spec as recommended. **(lead?)** marks the ones to chec
 
 The lead approved the spec at `1d703fe` and accepted both §11 calls marked **(lead?)**: the `HOW HARD IT FELT` row on the workout page instead of rows in the Edit and ADD sheets, and one ask after ADD as well as after END. Build R1 to R4 dark, one commit each. R5 waits for the owner's approval of the mockup; R6 waits for the rated sessions. Neither is built tonight.
 
+## 14. A quicker sheet (2026-11-30)
+
+Design delegate, 2026-11-30, against `main` at `f54e804`. Mockup: [mockups/effort-rating-v2.html](mockups/effort-rating-v2.html). Renders in `mockups/screens/`:
+- `effort-rating-v2-glance.png`: the four directions side by side, as each opens and at the tap. Start here.
+- `effort-rating-v2-grid.png`, `-meter.png`, `-words.png` and `-inline.png`: one direction each, showing the ask, the tap, the row after saving and one more state.
+- `effort-rating-v2-classic.png`: all four on Classic.
+
+The Night ridge ground is the app's own echo. `NightRidgeArt`, `GoopArtworkBlur` and `GoopEcho.make` drew it on the Mac from a synthetic night, compiled in a throwaway SwiftPM package (peak luminance 0.0338). The page behind the sheet copies `screenshots/background-inner/ridge-workout.png`. Every value is synthetic.
+
+### 14.0 In plain words
+
+- **The problem.** The owner's verdict on the built sheet was "This UI sux." Eleven rows and a SAVE RATING button fill the screen, read like a settings page and take two taps. The owner skipped WHOOP's long Journal lists for the same reason.
+- **Four directions.** Each saves in one tap or one slide and fits in under half the screen: 1, tap a number; 2, slide a meter; 3, five words; 4, rate on the page with no sheet.
+- **Recommendation: 1, tap a number.** A short sheet with the eleven numbers in two rows. Touch one and its word shows; lift and it saves.
+- **What stays.** Foster's 0 to 10 and its words. The ask comes once, after END and after ADD. × skips, and nothing reminds. No score uses the rating. HOW HARD IT FELT on the workout page changes it later.
+- **Readability.** Every text, number and selection mark passes the §2 rule of [background-spec.md](background-spec.md) in all 32 frames, on the echo and on Classic.
+
+### 14.1 What others do
+
+| App | How you rate | Taps | Lesson |
+| --- | --- | --- | --- |
+| **Apple Watch** [apple-end] | At End: "Turn the Digital Crown to indicate your effort, then tap Done." On iPhone: "tap Effort, drag the slider to change your rating, then tap Update." Bands 1–3 easy, 4–6 moderate, 7–8 hard, 9–10 all out [groovy]. | Crown, then Done; three on iPhone | Apple pre-fills its own estimate. DC Rainmaker found "in almost every workout, it rates it a '7'" [dcr]. |
+| **Garmin** [garmin-fr45] | When you save: perceived effort, then how you felt. Set to "Workouts Only" or "Always". | Two questions | One user's answer to "does anyone bother entering these ratings?" was "I just smashed in very light and neutral mood every time" [reddit]. |
+| **Strava** [strava] | "How did that activity feel?" on the save and edit screen; a slider on the web. 1 to 10, "Easy" to "Max Effort". | One question | It feeds Relative Effort when heart rate is missing. |
+| **WHOOP** | Doesn't ask (§2). | — | — |
+| **0 to 10 surveys** (Net Promoter) [nps] | All eleven numbers on screen, "without scrolling sideways", buttons "easy to tap". | One | Two rows do this on a phone. |
+
+**Borrowed:** Apple's moment and its way back, Strava's single question, and the surveys' whole scale on screen. **Left out:** a pre-filled estimate, Garmin's second question, a separate Save step, and colour per number (§14.3). A pre-fill is a guess from heart rate, so it would pull the rating toward the thing §9 checks it against.
+
+### 14.2 The four directions
+
+| | How you rate | Taps | Sheet height (874 pt screen) | Foster's words | New in DESIGN.md |
+| --- | --- | --- | --- | --- | --- |
+| **1 · Tap a number** ★ | Eleven tiles in two rows. Touch one: its word shows above. Lift: it saves and the sheet closes. | 1 | 311 pt, 36%; 434 pt, 50% at AX5 | While touching, and on the row after | A sheet with no commit that fits its content |
+| **2 · Slide the meter** | A big number and word over an 11-step meter. Slide anywhere on it; let go to save. | 1 slide | 323 pt, 37% | As you slide | As 1, plus a scrubbed control: an exception to "no sliders" |
+| **3 · Five words** | Five tiles: Easy 2, Moderate 3, Hard 5, Very hard 7, Maximal 10. OTHER NUMBERS opens 1's grid. | 1; 2 for 0, 1, 4, 6, 8, 9 | 335 pt, 38% | Always, for those five | As 1 |
+| **4 · Rate on the page** | No sheet. A card holding 1's grid takes the row's place on the workout page; a tap folds it into the row. | 1 | No sheet; the card is 194 pt | While touching | A task card on a page; it changes D6 |
+
+All four keep the sheet chrome of a `GoopTaskSheet` (grabber, 50 pt header, centred `labelNav` title, × on the right, the echo on art and `Goop.Gradient.sheet` on Classic), the footnote `Your rating stays on your Mac. It doesn't change Strain.` in `bodySmall` `text2`, and the ids `rating-sheet`, `rating-close`, `rating-0` … `rating-10` and `rating-error`. None has `rating-save`. Every one shows the built row afterwards: `HOW HARD IT FELT`, `7 · Very hard`, chevron (§3.1, unchanged).
+
+**1 · Tap a number** (positions from the sheet's top edge):
+- **Readout**, centred 80 down. Empty: `How hard was the whole session?` in `bodyMid` `legendText`. While a finger is down, or when a rating is stored, the number in Sofia `valueStat` (34) white, then Foster's word in `labelWorkoutTitle` white, 10 apart on one baseline. 6, 8 and 9 show the number alone. VoiceOver skips the readout, because the tiles say the same.
+- **Grid**, 112 down, inside the 16 pt gutters. 0 to 5 are six tiles 55 × 56 pt, 8 apart; 6 to 10 are five tiles 67.6 × 56, 8 apart; the rows are 8 apart. Radius 12 (`radiusChoice`). The number is Sofia `valueRow` in `textSoft`, centred.
+- **Tile ground.** A `cardRaise` lift on art (`controlFill` on Classic). A second `cardRaise` rises from the bottom: empty at 0, half the tile at 5, full at 10.
+- **The chosen tile** is the choice selection alone, as on a chosen `GoopChoiceRow`: `strain` at 13%, a 1.5 pt `strain` stroke and the number in `strainLight`. It has no lifts, so the stroke keeps 3:1 against the fill.
+- **Footnote** 256 down. The sheet ends 34 pt below it plus the home-indicator inset: 311 pt.
+- **Touch.** Touch-down chooses the tile under the finger and shows its word, with a selection haptic. Sliding onto another tile moves the choice, with a haptic at each change. Lifting on a tile saves it with a success haptic, and the sheet closes 0.25 s later so the choice is seen. Lifting outside the grid puts the readout back and saves nothing. Lifting on the stored number closes the sheet and sends nothing. × and a swipe down skip, as now.
+- **Dynamic Type.** Numbers cap at 1.35×. At accessibility sizes the grid goes four across (4, 4 and 3) with 56 pt tiles, and the prompt and footnote wrap. At AX5 that's 434 pt, half the screen. If the fitted height would pass half the screen (a smaller phone), the sheet uses the large detent and scrolls.
+- **VoiceOver.** Eleven buttons labelled by `EffortScale.spoken` ("7, very hard"); the stored one has the selected trait. Double-tap saves and closes; the row then reads the new value.
+
+**2 · Slide the meter:**
+- The number is Sofia `scoreLive` (68, fixed size), centred 98 down: `—` in `text2` until touched. Foster's word in `labelWorkoutTitle` sits 146 down; the prompt takes its place until touched.
+- The meter is eleven bars, 30 pt wide and 4 apart, rising from 14 to 54 pt, bottoms at 226 down, radius 4 (`radiusSegment`). Lit bars are `strain`. Unlit bars are white 12% (`rangeSelectedOnArt`) on art and `segmentOff` on Classic. The step numbers under them are Sofia `axis` (11) in `iconMuted`, and the current one is white.
+- Touching anywhere in the full-width band sets the value under the finger. Sliding changes it, with a haptic per step. Letting go saves and closes. If the finger travels more than 44 pt vertically, the gesture cancels, so a swipe down to dismiss never saves.
+- VoiceOver gets one adjustable element ("How hard it felt, 7, very hard"). Swipe up or down changes it; double-tap saves.
+- New: `GoopEffortMeter`, its gesture and haptics, and an exception to "Not in the system: toggles, steppers and sliders".
+
+**3 · Five words:**
+- Five tiles 67.6 × 104 pt, 92 down: the number in Sofia `valueStat` and the word in `labelMicro`, which wraps on its own (`VERY HARD` takes two lines). Same grounds and selection as 1.
+- OTHER NUMBERS, 208 down, is a row on the `cardRaise` lift with the value `0, 1, 4, 6, 8, 9` and a push chevron. It opens a sub-step with `chevron.left` and 1's grid.
+
+**4 · Rate on the page:**
+- After END or ADD, the workout page opens with a 194 pt card where the row goes (radius 14, the page's card ground). The card holds `HOW HARD IT FELT` in `labelCard`, × on the right, the prompt, and 1's grid. The tiles are 50.3 and 62 × 52 pt, with `activityRow` as the base on Classic (The Lighter-Inside Rule).
+- A tap saves and folds the card into the row (0.3 s; a cross-fade under Reduce Motion). ×, or leaving the page, folds it into the unrated `Rate` row. Tapping the row later opens the card again.
+- `ratingPrompt` opens the card instead of a sheet. Changing a rating later uses the same card, so the feature has no sheet.
+
+### 14.3 Colour without judgement
+
+Effort isn't good or bad, so no number gets its own hue.
+- **No green, amber or red.** They are Recovery's band colours (The Score Owns Its Colour Rule). The zone colours are out too, because they mean heart-rate zones.
+- **1, 3 and 4 show size with light.** Each tile's second lift rises from empty at 0 to full at 10. A higher number is a fuller tile, not a warmer one.
+- **2 shows size with height and length.** Every lit bar is the same `strain`.
+- **The only hue is `strain`**, the app's selection accent, on what you chose. Every choice in ghoops is marked the same way.
+
+### 14.4 Recommendation: 1 · Tap a number
+
+- **Fastest with nothing lost.** One tap reaches any of the eleven numbers. 3 is as fast for five of them only; its ratings would bunch on 2, 3, 5, 7 and 10, and ties weaken the ranks §9 compares.
+- **It asks properly.** A sheet waits for a number or a ×, as Apple's End screen does. 4's card can be scrolled past, and §9 needs about 14 rated sessions per category.
+- **It fits the system.** Tapping a choice applies it and closes the sheet, as the METRIC sheet does. It uses existing tokens and plain buttons. 2 needs ghoops's first slider-like control, a new gesture and an adjustable VoiceOver element. A tap on 2 also lands on a 30 pt step, so it leans on the readout.
+- **Accessible by construction.** Eleven buttons, each at least 55 × 56 pt. It still fits half the screen at AX5.
+- **Smallest change to what's built.** R3's sheet swaps its rows and commit for a grid. The row, the ask, the change queue and the Mac stay as they are.
+
+Runner-up: 2, if the owner wants the most tactile version and accepts the bigger build and the rule exception.
+
+### 14.5 Contrast
+
+Measured as in [background-spec.md](background-spec.md) §15.4, on the drawn pixels of every frame: each item's colour against the brightest 1% of the ground under it, with a 2 pt margin. Text needs 4.5:1; numbers, icons and the selection marks 3:1. Worst item per direction:
+
+| Direction · ground | Text (4.5) | Numbers, icons (3) | Selection mark (3) |
+| --- | --- | --- | --- |
+| 1 · Night ridge echo | 5.6 footnote (`text2`) | 5.0 chosen number (`strainLight`) | 3.4 chosen tile's stroke |
+| 1 · Classic | 7.1 footnote | 5.4 × (`iconMuted`) | 4.3 chosen tile's stroke |
+| 2 · Night ridge echo | 5.0 step numbers (`iconMuted`) | 5.8 empty `—` (`text2`) | 3.9 lit bar |
+| 2 · Classic | 6.4 step numbers | 5.4 × | 5.1 lit bar |
+| 3 · Night ridge echo | 5.6 footnote | 5.0 chosen number | 3.4 chosen tile's stroke |
+| 3 · Classic | 7.1 footnote | 5.4 × | 4.0 chosen tile's stroke |
+| 4 · Night ridge echo | 9.4 row value (`textSoft`) | 5.7 × | 4.6 chosen tile's stroke |
+| 4 · Classic | 8.1 row value | 5.1 × | 3.8 chosen tile's stroke |
+
+- **The chosen tile's stroke** is the closest item. A first draft kept the rising lift under the chosen tile, and the stroke fell to 2.5 to 2.7. Dropping the lifts from the chosen tile fixed it.
+- **Faint by design.** The edges of the empty tiles and the unlit bars are 1.0 to 1.6:1 against the sheet, like every slab edge in ghoops. The number on each tile names the control, as the white label does on an outline button (background-spec §15.4).
+- **Any scroll.** 4's card sits on the page, which scrolls over a still echo. The echo never passes 0.034, which keeps `text2` and `iconMuted` above 4.5:1 at any scroll position (background-spec §15.4).
+
+### 14.6 What changes in the built R3 and R4 (direction 1)
+
+R3 is built (`21c59b7`); R4 hasn't landed. Everything stays behind `GoopFeature.effortRating` until R5.
+
+| Where | Change |
+| --- | --- |
+| `ios/GHealth/Edit/EffortRatingSheet.swift` | Replace the eleven `GoopChoiceRow`s and the `SAVE RATING` commit with the readout and the grid. A tap builds `ChangeBuilder.rate` and calls `model.submit`, as `save()` does now. The sheet closes 0.25 s after a successful submit. Tapping the stored number closes it with no change. If the phone can't write the change, the sheet stays open with the existing `rating-error` banner above the readout. |
+| New `EffortScaleGrid` (in `ios/GHealth/Edit/`) | The tiles, the press-and-slide gesture, the haptics (`.sensoryFeedback(.selection)` on each change, `.success` on save), the reflow at accessibility sizes and the labels. |
+| `GoopTaskSheet.swift` | A fitted detent for a sheet with no commit: the content's height plus the header and the bottom inset, or `.large` when that passes half the screen. The echo, grabber and × stay. |
+| `GoopChoiceRow` | The number initializer from R3 has no caller left. Remove it and its gallery rows (E3). |
+| `ComponentGallery` | The grid empty and with 7 chosen, at the default size and AX5, on Classic and on an art style. |
+| `WorkoutScreen`, `AppModel.ratingPrompt`, GHealthCore, the Mac | No change. |
+| UI tests | `testRatingSheet`: the row opens the sheet with `rating-7` selected; tapping `rating-5` closes it and the row reads `5 · Hard`; there is no `rating-save`. New: tapping the selected `rating-7` closes the sheet and queues no change. `testRatingAsk`, `testRatingAfterEnd` and `testRatingAfterAdd` stay. `testRatingWaitingAndRefused` taps a number instead of SAVE. `testAccessibilityTour` checks the sheet at AX5. |
+| R4 (not landed) | The verify-ios feature file and `effort-rating-owner-test.md` describe tapping a number, with no SAVE. The acceptance screenshots are `rating-ask`, `rating-chosen` (the tap), `rating-rated` and `rating-ask-ax5`, next to this mockup's frames. |
+| This spec | Once E1 is decided, §3.2 becomes §14.2's text for the chosen direction, and §6 becomes §14.7. |
+
+Size: one commit plus docs, about the size of R3's sheet step. Directions 2 and 4 take about two commits each; 3 is 1's work plus the five tiles and a sub-step.
+
+### 14.7 DESIGN.md changes (direction 1)
+
+1. **Sheets and modals → Task sheet.** Add: "A one-tap choice, such as the effort rating, has no commit. Tapping a choice saves it and closes the sheet, as the METRIC sheet applies its choice. Its detent fits its content, and becomes large when that would pass half the screen."
+2. **Form rows and pickers → Task controls.** Replace the sentence "A choice between numbers, such as the effort rating, puts the number in the symbol slot…" with: "A scale of numbers, such as the effort rating, is a grid of tiles with radius 12. Each tile has the number in Sofia `valueRow` `textSoft` on a `cardRaise` lift (`controlFill` on Classic; `activityRow` inside a card), and a second `cardRaise` that rises from empty at the lowest number to full at the highest. The chosen tile is the choice selection alone: a 13% `strain` fill, a 1.5 pt `strain` stroke and a `strainLight` number."
+3. **Components → Controls.** Add `EffortScaleGrid`.
+
+No new colour, type or radius tokens. Direction 2 would also add `GoopEffortMeter` and an exception to "Not in the system: toggles, steppers and sliders". Direction 4 would add a task card on a page to Sheets and modals.
+
+### 14.8 What the owner decides
+
+1. **E1. Which effort sheet?** 1, tap a number (recommended); 2, slide the meter; 3, five words; 4, rate on the page; or keep the built list.
+
+Waiting for the lead once E1 is decided:
+- **E2.** The DESIGN.md changes in §14.7 for the chosen direction.
+- **E3.** Remove `GoopChoiceRow`'s number initializer (recommended), or keep it.
+- **E4, only for 2.** Allow one scrubbed control, `GoopEffortMeter`.
+- **E5, only for 4.** The ask becomes a card on the page, and D6 changes to match.
+
+
+**Decided, 2026-11-30:**
+- **E1 (owner): direction 2, slide the meter, with coloured bars.** The owner asked for coloured bars instead of a single blue.
+- **Colour (lead).** The 11 bars use the heart-rate zone ramp, `zone1` → `zone2` → `zone3` → `zone4` → `zone5`, from the lowest step to the highest. Bars up to the chosen value are lit in their colour, and the rest stay unlit. Zone colours mean intensity, which is what effort is, and never good or bad. Recovery's green, yellow and red stay out. Each step's colour is a fixed design mapping of the 0–10 scale, not an engine number. Every lit bar and the selected step must still meet §2's 3:1 against the echo and Classic; if one falls short, it gets a thin outline.
+- **E2 (lead): yes.** Apply §14.7's DESIGN.md changes, adapted to direction 2.
+- **E3 (lead): yes.** Remove the choice row's number initializer, which no longer has a caller.
+- **E4 (lead): yes.** Allow one scrubbed control, `GoopEffortMeter`, recorded in DESIGN.md as the only slider. A plain tap on a step also selects it and saves. Release always saves the value currently under the finger. VoiceOver uses adjustable actions.
+- **Builder (owner, 2026-11-29): Opus at high effort.**
+- **Step colours (lead, 2026-11-30):** the meter groups its 11 steps by Foster's words: `zone1` 0–1, `zone2` 2–3, `zone3` 4–5, `zone4` 6–8, `zone5` 9–10. This is the build's `GoopEffortMeter.stepColors`. The R5 approval record written by the builder is confirmed.
+
 ## Sources
 
-Retrieved 2026-11-22.
+§14's sources, retrieved 2026-11-30:
+
+- **[apple-end]** Apple Support. "End and view a summary of your workout on Apple Watch", section "Rate your effort" (watchOS 26). https://support.apple.com/en-ge/guide/watch/apd95450de2a/26/watchos/26
+- **[groovy]** groovyPost. "How to Track Your Training Load on Apple Watch". https://www.groovypost.com/howto/track-training-load-apple-watch/
+- **[dcr]** DC Rainmaker. "Apple's New Training Load & Vitals App: After 30 Days of Usage". 2024-07-16. https://www.dcrainmaker.com/2024/07/apples-training-load-vitals-watchos11.html
+- **[garmin-fr45]** Garmin. Forerunner 45/45 Plus Owner's Manual, "Enabling Self Evaluation". https://www8.garmin.com/manuals/webhelp/forerunner45/EN-US/GUID-2F32EAA2-ABC2-4D3A-8065-D5BC491160E0.html
+- **[reddit]** r/Garmin. "Does anyone bother entering these ratings? And why are they only on some activities?" Search excerpt only; the page couldn't be fetched. https://www.reddit.com/r/Garmin/comments/1i27q6w/does_anyone_bother_entering_these_ratings_and_why/
+- **[strava]** Strava Help Center. "Perceived Exertion". 2026-09-18. https://support.strava.com/en-us/articles/15401767-perceived-exertion
+- **[nps]** SurveyVista. "NPS Survey Best Practices", rule 8 "Design for mobile". https://surveyvista.com/nps-survey-best-practices/
+
+Retrieved 2026-11-22:
 
 - **[garmin]** Garmin Support. "What Is the Self Evaluation Feature on My Garmin Watch?" https://support.garmin.com/en-US/?faq=8nISJXqSZVAI3Td4IWRqsA
 - **[apple]** Apple Support. "Start a workout on Apple Watch", section "Rate your effort". https://support.apple.com/guide/watch/start-a-workout-apdd16e8761a/watchos

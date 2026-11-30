@@ -17,12 +17,6 @@ import (
 
 var ErrInvalid = errors.New("invalid configuration")
 
-// Sleep score modes (scores.md §0.1). The default, sufficiency, is stored and echoed as "".
-const (
-	SleepScoreSufficiency = "sufficiency"
-	SleepScoreComposite   = "composite"
-)
-
 type Values struct {
 	Score
 	Week WeekTargets `json:"week_targets"`
@@ -36,12 +30,7 @@ type Score struct {
 	SportAliases  map[string]string `json:"sport_aliases"`
 	StrainIntent  string            `json:"strain_intent"`
 	WakeTarget    *string           `json:"wake_target"`
-	// SleepScoreMode is "" for the default sufficiency mode, so default bodies stay byte-identical.
-	SleepScoreMode string `json:"sleep_score_mode,omitempty"`
 }
-
-// CompositeSleep reports whether Sleep Performance uses the composite (scores.md §4.5a).
-func (v Values) CompositeSleep() bool { return v.SleepScoreMode == SleepScoreComposite }
 
 type WeekTargets struct {
 	SleepMinutes    int `json:"sleep_minutes"`
@@ -86,7 +75,11 @@ func (f File) Load() (Values, error) {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(b))
 	decoder.DisallowUnknownFields()
-	if decoder.Decode(&values) != nil || decoder.Decode(new(any)) != io.EOF {
+	fileValues := struct {
+		*Values
+		RetiredSleepMode json.RawMessage `json:"sleep_score_mode"`
+	}{Values: &values}
+	if decoder.Decode(&fileValues) != nil || decoder.Decode(new(any)) != io.EOF {
 		return values, ErrInvalid
 	}
 	if bytes.Equal(bytes.TrimSpace(b), []byte("null")) {
@@ -96,17 +89,9 @@ func (f File) Load() (Values, error) {
 	if json.Unmarshal(b, &fields) != nil {
 		return values, ErrInvalid
 	}
-	for _, key := range []string{"sleep_base_need_minutes", "trimp_profile", "sport_aliases", "strain_intent", "sleep_score_mode", "week_targets"} {
+	for _, key := range []string{"sleep_base_need_minutes", "trimp_profile", "sport_aliases", "strain_intent", "week_targets"} {
 		if bytes.Equal(bytes.TrimSpace(fields[key]), []byte("null")) {
 			return values, ErrInvalid
-		}
-	}
-	if _, present := fields["sleep_score_mode"]; present {
-		if values.SleepScoreMode == "" {
-			return values, ErrInvalid
-		}
-		if values.SleepScoreMode == SleepScoreSufficiency {
-			values.SleepScoreMode = ""
 		}
 	}
 	return values, values.Validate()
@@ -120,9 +105,6 @@ func (v Values) Validate() error {
 		return ErrInvalid
 	}
 	if v.WakeTarget != nil && !wakeTime.MatchString(*v.WakeTarget) {
-		return ErrInvalid
-	}
-	if v.SleepScoreMode != "" && v.SleepScoreMode != SleepScoreComposite {
 		return ErrInvalid
 	}
 	if len(v.SportAliases) > 20 {
@@ -175,15 +157,6 @@ func (f File) Set(key, value string) (Values, error) {
 		if value != "null" {
 			values.WakeTarget = &value
 		}
-	case "sleep_score_mode":
-		switch value {
-		case SleepScoreSufficiency:
-			values.SleepScoreMode = ""
-		case SleepScoreComposite:
-			values.SleepScoreMode = value
-		default:
-			return values, ErrInvalid
-		}
 	case "week_sleep_minutes", "week_sleep_nights", "week_activity_minutes", "week_strength_days":
 		n, err := strconv.Atoi(value)
 		if err != nil {
@@ -229,8 +202,6 @@ func (f File) Unset(key string) (Values, error) {
 		return f.Set(key, "maintain")
 	case "wake_target":
 		return f.Set(key, "null")
-	case "sleep_score_mode":
-		return f.Set(key, SleepScoreSufficiency)
 	}
 	if week, ok := weekKeys[key]; ok {
 		return f.Set(key, strconv.Itoa(week.fallback))

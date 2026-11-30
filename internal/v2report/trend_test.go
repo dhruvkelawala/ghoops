@@ -31,7 +31,7 @@ func TestBriefTrendVectors(t *testing.T) {
 		t.Run(vector.Name, func(t *testing.T) {
 			rows := make([]DayRow, len(vector.Values))
 			for i, value := range vector.Values {
-				rows[i] = DayRow{CycleStatus: "closed", Recovery: value, HRV: value, RHR: value, Performance: value, Strain: value}
+				rows[i] = DayRow{CycleStatus: "closed", Recovery: value, HRV: value, NonREMHR: intValue(value), Performance: value, Strain: value}
 				if value != nil {
 					rows[i].Asleep = ptr(int(*value))
 				}
@@ -40,7 +40,7 @@ func TestBriefTrendVectors(t *testing.T) {
 				rows[len(rows)-1].CycleStatus = "open"
 			}
 			got := briefTrends(rows, true)
-			metrics := []BriefTrend{got.Recovery, got.HRV, got.RHR, got.Sleep, got.Asleep, got.Strain}
+			metrics := []BriefTrend{got.Recovery, got.HRV, got.NonREMHR, got.Sleep, got.Asleep, got.Strain}
 			if vector.LastOpen {
 				metrics = []BriefTrend{got.Strain}
 			}

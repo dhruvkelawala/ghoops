@@ -42,15 +42,10 @@ import Testing
         #expect(GoopFormat.addingDays(1, to: "2026-03-29") == "2026-03-30")
         #expect(GoopFormat.addingDays(1, to: "2026-10-25") == "2026-10-26")
     }
-    @Test func comparisonsRoundBeforeChoosingDirectionAndColor() {
-        #expect(GoopFormat.direction(56.4, mean: 56, metric: .hrv) == .equal)
-        #expect(GoopFormat.direction(56.5, mean: 56, metric: .hrv) == .up)
-        #expect(GoopFormat.direction(55.4, mean: 56, metric: .hrv) == .down)
-        #expect(GoopFormat.direction(nil, mean: 56, metric: .hrv) == nil)
-        #expect(GoopFormat.direction(56, mean: nil, metric: .hrv) == nil)
+    @Test func comparisonsUseTheMetricColor() {
         for metric in TrendMetricKey.allCases {
-            let up: GoopColorRole = metric == .restingHR ? .caution : [.respiratoryRate, .skinTemp].contains(metric) ? .neutral : .positive
-            let down: GoopColorRole = metric == .restingHR ? .positive : [.respiratoryRate, .skinTemp].contains(metric) ? .neutral : .caution
+            let up: GoopColorRole = metric == .nonREMHR ? .caution : [.respiratoryRate, .skinTemp].contains(metric) ? .neutral : .positive
+            let down: GoopColorRole = metric == .nonREMHR ? .positive : [.respiratoryRate, .skinTemp].contains(metric) ? .neutral : .caution
             #expect(ComparisonDirection.up.color(for: metric) == up)
             #expect(ComparisonDirection.down.color(for: metric) == down)
             #expect(ComparisonDirection.equal.color(for: metric) == .neutral)
@@ -64,47 +59,47 @@ import Testing
 
 struct GoopInsightTests {
     @Test(arguments: [
-        (0.5, 0.5, "Your HRV is above baseline while your resting heart rate is higher than usual."),
-        (0.5, 0.0, "Your HRV is above baseline and your resting heart rate is near baseline."),
-        (0.5, -0.5, "Your HRV is above baseline and your resting heart rate is lower than usual."),
-        (0.0, 0.5, "Your HRV is near baseline while your resting heart rate is higher than usual."),
-        (0.0, 0.0, "Your HRV and resting heart rate are both near baseline."),
-        (0.0, -0.5, "Your HRV is near baseline and your resting heart rate is lower than usual."),
-        (-0.5, 0.5, "Your HRV is below baseline and your resting heart rate is higher than usual."),
-        (-0.5, 0.0, "Your HRV is below baseline while your resting heart rate is near baseline."),
-        (-0.5, -0.5, "Your HRV is below baseline while your resting heart rate is lower than usual.")
+        (0.6, 0.6, "Your HRV is above baseline while your non-REM heart rate is higher than usual."),
+        (0.6, 0.0, "Your HRV is above baseline and your non-REM heart rate is near baseline."),
+        (0.6, -0.6, "Your HRV is above baseline and your non-REM heart rate is lower than usual."),
+        (0.0, 0.6, "Your HRV is near baseline while your non-REM heart rate is higher than usual."),
+        (0.0, 0.0, "Your HRV and non-REM heart rate are both near baseline."),
+        (0.0, -0.6, "Your HRV is near baseline and your non-REM heart rate is lower than usual."),
+        (-0.6, 0.6, "Your HRV is below baseline and your non-REM heart rate is higher than usual."),
+        (-0.6, 0.0, "Your HRV is below baseline while your non-REM heart rate is near baseline."),
+        (-0.6, -0.6, "Your HRV is below baseline while your non-REM heart rate is lower than usual.")
     ])
     func recoveryDirections(_ hrv: Double, _ rhr: Double, _ expected: String) throws {
         var day: Day = try fixture("day_full.json")
         day.recovery.components!.hrvZ = hrv
-        day.recovery.components!.restingHrZ = rhr
+        day.recovery.components!.nonRemHrZ = rhr
         day.recovery.components!.respiratoryRatePenalty = 0
         day.recovery.components!.skinTempPenalty = 0
         day.recovery.calibrating = false
         day.recovery.band = .high
-        #expect(Insights.recovery(day.recovery) == expected + " Recovery is high today.")
+        #expect(Insights.recovery(day.recovery, constants: day.scoreConstants) == expected + " Recovery is high today.")
     }
     @Test func recoveryPenaltiesBandsAndCalibration() throws {
         var day: Day = try fixture("day_full.json")
         day.recovery.components!.hrvZ = 0
-        day.recovery.components!.restingHrZ = 0
+        day.recovery.components!.nonRemHrZ = 0
         day.recovery.components!.respiratoryRatePenalty = 2.25
         day.recovery.components!.skinTempPenalty = 1.5
         day.recovery.calibrating = true
         for band: Band3 in [.high, .medium, .low] {
             day.recovery.band = band
-            #expect(Insights.recovery(day.recovery) == "Your HRV and resting heart rate are both near baseline. A raised breathing rate overnight took 2.3 points off. A raised skin temperature overnight took 1.5 points off. Recovery is \(band.rawValue) today. It is still calibrating.")
+            #expect(Insights.recovery(day.recovery, constants: day.scoreConstants) == "Your HRV and non-REM heart rate are both near baseline. A raised breathing rate overnight took 2.3 points off. A raised skin temperature overnight took 1.5 points off. Recovery is \(band.rawValue) today. It is still calibrating.")
         }
         day.recovery.value = nil
         day.recovery.reason = .insufficientBaseline
         day.recovery.calibration.hrvValues = 3
-        day.recovery.calibration.restingHrValues = 4
-        #expect(Insights.recovery(day.recovery) == "Recovery is calibrating: 3 of 7 nights so far. It starts once ghoops has 7 nights of your HRV and resting heart rate.")
+        day.recovery.calibration.nonRemHrValues = 4
+        #expect(Insights.recovery(day.recovery) == "Recovery is calibrating: 3 of 7 nights so far. It starts once ghoops has 7 nights of your HRV and non-REM heart rate.")
     }
     @Test(arguments: [
         (Reason.noSleep, "Waiting for last night's sleep."), (.sleepProcessing, "Fitbit is still processing your sleep."),
         (.noHrv, "Waiting for overnight HRV."), (.hrvConflict, "Conflicting HRV values."),
-        (.noRestingHr, "Waiting for resting heart rate."), (.rhrConflict, "Conflicting resting heart rate values."),
+        (.noNonRemHr, "Waiting for non-REM heart rate."), (.nonRemHrConflict, "Conflicting non-REM heart rate values."),
         (.cycleNotStarted, "Your day starts when you wake."), (.noHeartRate, "No heart rate yet today."),
         (.restingHrUnknown, "No resting heart rate to measure strain."),
         (.maxHrUnknown, "Set your max heart rate: ghoops config set max_hr_override_bpm N."),
@@ -157,7 +152,10 @@ struct GoopInsightTests {
     @Test(arguments: [(93, "optimal", "You got 6:55 of the 7:23 you needed."), (75, "sufficient", "You were 0:28 short of the 7:23 you needed."), (60, "poor", "You were 0:28 short of the 7:23 you needed.")])
     func sleepLevelsAndNeedAdditions(_ performance: Int, _ level: String, _ sentence: String) throws {
         var sleep: Sleep = try fixture("sleep_full.json")
-        sleep.performance.value = performance; sleep.performance.band = level == "optimal" ? .high : level == "sufficient" ? .medium : .low; sleep.asleepMinutes = 415; sleep.need.totalMinutes = 443
+        sleep.performance.value = performance
+        sleep.performance.band = level == "optimal" ? .high : level == "sufficient" ? .medium : .low
+        sleep.sufficiency.band = sleep.performance.band
+        sleep.asleepMinutes = 415; sleep.need.totalMinutes = 443
         sleep.need.debtExtraMinutes = 6; sleep.need.strainExtraMinutes = 17
         #expect(Insights.sleep(sleep) == "Your Sleep Performance is \(level). \(sentence) Recent short nights added 0:06 to your need. Yesterday's strain added 0:17.")
         sleep.need.debtExtraMinutes = 0; sleep.need.strainExtraMinutes = 0
@@ -190,10 +188,11 @@ struct GoopInsightTests {
         for (average, position) in [(50.0, "within"), (70, "above"), (30, "below"), (40, "within"), (60, "within")] {
             #expect(Insights.trend(metric: .hrv, length: 7, available: 6, average: average, range: 40...60) == "Your average HRV over these 7 days was \(position) its typical range (40 - 60). 6 of 7 days have data.")
         }
-        #expect(Insights.trend(metric: .restingHR, length: 30, available: 30, average: 56) == "Your average resting heart rate over these 30 days was 56 bpm.")
+        #expect(Insights.trend(metric: .nonREMHR, length: 30, available: 30, average: 56) == "Your average non-REM heart rate over these 30 days was 56 bpm.")
         for position in ["within", "below", "above"] {
             let week = Insights.hrvWeek(position: position, days: 7)
-            #expect(Insights.trend(metric: .hrv, length: 7, available: 6, average: 46, range: 41...61, week: week) == "Your 7-day HRV average is \(position) your usual range. 6 of 7 days have data.")
+            #expect(Insights.trend(metric: .hrv, length: 7, available: 6, average: 46, range: 41...61, week: week,
+                                   comparison: ComparisonConstants(steadySd: 0.5)) == "Your 7-day HRV average is \(position) your usual range. 6 of 7 days have data.")
         }
         for position in [nil, "no_baseline", "future"] { #expect(Insights.hrvWeek(position: position, days: 7) == nil) }
         #expect(Insights.trend(metric: .hrv, length: 7, available: 7, average: 50, range: 40...60, week: nil) == "Your average HRV over these 7 days was within its typical range (40 - 60).")

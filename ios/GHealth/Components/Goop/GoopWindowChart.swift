@@ -12,6 +12,7 @@ struct GoopWindowChart: View {
     var editable = true
     var prefix = "edit"
     var onChange: (ActivityWindow) -> Void
+    @Environment(\.goopInnerCard) private var innerCard
     @State private var visible: DateInterval?
     @State private var dragging = false
     @State private var snap: Date?
@@ -66,7 +67,7 @@ struct GoopWindowChart: View {
         let hi = ceil((minutes.map(\.avgBpm).max() ?? 180) / 10) * 10 + 10
         for k in 0..<4 {
             let y = Double(k) * h / 3
-            GoopPlot.line(context: context, from: CGPoint(x: 0, y: y), to: CGPoint(x: width, y: y), color: Goop.Color.plotGrid)
+            GoopPlot.line(context: context, from: CGPoint(x: 0, y: y), to: CGPoint(x: width, y: y), color: GoopInnerFills(innerCard).grid(Goop.Color.plotGrid))
             if k < 3 { GoopPlot.text(GoopFormat.number(hi - Double(k) * (hi - lo) / 3), context: context, x: 4, y: max(2, y - 16), size: 11, color: Goop.Color.textSoft, anchor: .topLeading) }
         }
         var runs: [[HeartRateMinute]] = []

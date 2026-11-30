@@ -66,7 +66,7 @@ func TestBriefDisclosurePartAndReview(t *testing.T) {
 			if values {
 				target := got["strain_target"].(map[string]any)
 				plan := got["sleep_plan"].(map[string]any)
-				if target["low"] != 13.3 || target["high"] != 16.3 || plan["need_minutes"] != float64(483) || plan["bedtime"] != "2026-03-10T22:25:00Z" {
+				if target["low"] != 13.7 || target["high"] != 16.7 || plan["need_minutes"] != float64(483) || plan["bedtime"] != "2026-03-10T22:25:00Z" {
 					t.Fatal("brief values", string(raw))
 				}
 			} else {
@@ -112,7 +112,7 @@ func TestBriefDisclosurePartAndReview(t *testing.T) {
 				at = next
 			}
 			at = -1
-			for _, key := range []string{"recovery", "hrv_rmssd_ms", "resting_hr_bpm", "sleep_performance", "asleep_minutes", "strain"} {
+			for _, key := range []string{"recovery", "hrv_rmssd_ms", "non_rem_hr_bpm", "sleep_performance", "asleep_minutes", "strain"} {
 				next := strings.Index(string(raw)[strings.Index(string(raw), `"trend":`):], `"`+key+`":`)
 				if next <= at {
 					t.Fatalf("trend order at %s: %s", key, raw)

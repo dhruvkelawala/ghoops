@@ -75,6 +75,33 @@ func TestEngineScoreObjectsMatchDayGoldens(t *testing.T) {
 	}
 }
 
+func TestVitalsSpO2NightRange(t *testing.T) {
+	const date, stream = "2026-03-10", "daily-oxygen-saturation"
+	for _, tc := range []struct {
+		name, duplicateFrom, duplicateTo, want string
+	}{
+		{"bounds", "", "", `{"status":"available","night_low":94.9,"night_high":97.8}`},
+		{"identical_bounds", "94.9", "94.9", `{"status":"available","night_low":94.9,"night_high":97.8}`},
+		{"disagreeing_bounds", "94.9", "94.8", `{"status":"available","night_low":null,"night_high":null}`},
+		{"disagreeing_average", "96.4", "96.5", `{"status":"conflict","night_low":null,"night_high":null}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := fixtureState(t, "full")
+			if tc.duplicateFrom != "" {
+				for _, record := range state.Records {
+					if record.Type == stream && record.Date == date {
+						record.Raw = json.RawMessage(strings.ReplaceAll(string(record.Raw), tc.duplicateFrom, tc.duplicateTo))
+						state.Records = append(state.Records, record)
+						break
+					}
+				}
+			}
+			e := engine(t, state, "2026-03-10T14:30:00Z", config.Defaults())
+			testutil.CompareJSON(t, e.Vitals(date).Metrics["spo2"], []byte(tc.want), true)
+		})
+	}
+}
+
 func TestVitalsRequireConsecutiveNights(t *testing.T) {
 	for _, mode := range []string{"same_two", "one_night", "gap", "conflict"} {
 		t.Run(mode, func(t *testing.T) {
@@ -83,7 +110,7 @@ func TestVitalsRequireConsecutiveNights(t *testing.T) {
 				if date == "2026-03-09" && mode == "one_night" {
 					continue
 				}
-				for _, id := range []string{"daily-resting-heart-rate", "daily-respiratory-rate"} {
+				for _, id := range []string{"daily-heart-rate-variability", "daily-respiratory-rate"} {
 					var row health.Record
 					for _, r := range state.Records {
 						if r.Type == id && r.Date == date {
@@ -97,15 +124,15 @@ func TestVitalsRequireConsecutiveNights(t *testing.T) {
 					}
 					var raw map[string]any
 					_ = json.Unmarshal(row.Raw, &raw)
-					if id == "daily-resting-heart-rate" {
-						raw["dailyRestingHeartRate"].(map[string]any)["beatsPerMinute"] = "100"
+					if id == "daily-heart-rate-variability" {
+						raw["dailyHeartRateVariability"].(map[string]any)["nonRemHeartRateBeatsPerMinute"] = "100"
 					} else {
 						raw["dailyRespiratoryRate"].(map[string]any)["breathsPerMinute"] = 30
 					}
 					row.Raw, _ = json.Marshal(raw)
 					state.Records = append(state.Records, row)
-					if date == "2026-03-09" && mode == "conflict" && id == "daily-resting-heart-rate" {
-						raw["dailyRestingHeartRate"].(map[string]any)["beatsPerMinute"] = "101"
+					if date == "2026-03-09" && mode == "conflict" && id == "daily-heart-rate-variability" {
+						raw["dailyHeartRateVariability"].(map[string]any)["nonRemHeartRateBeatsPerMinute"] = "101"
 						row.Raw, _ = json.Marshal(raw)
 						state.Records = append(state.Records, row)
 					}
@@ -171,7 +198,9 @@ func TestRecoveryEdgeCases(t *testing.T) {
 			rewrite(s, "sleep", "2026-03-10", `"processed": true`, `"processed": false`)
 		}, "sleep_processing", "pending"},
 		{"sleep_missing_hrv_present", func(s *store2.State2) { removeDate(s, "sleep", "2026-03-10") }, "no_sleep", "pending"},
-		{"rhr_pending", func(s *store2.State2) { removeDate(s, "daily-resting-heart-rate", "2026-03-10") }, "no_resting_hr", "pending"},
+		{"non_rem_hr_pending", func(s *store2.State2) {
+			rewrite(s, "daily-heart-rate-variability", "2026-03-10", `"nonRemHeartRateBeatsPerMinute":"54"`, `"nonRemHeartRateBeatsPerMinute":"24"`)
+		}, "no_non_rem_hr", "pending"},
 		{"hrv_conflict", func(s *store2.State2) {
 			for _, r := range s.Records {
 				if r.Type == "daily-heart-rate-variability" && r.Date == "2026-03-10" {
@@ -254,7 +283,7 @@ func TestBaselineSkipsConflictDatesAndStageZeroIsNull(t *testing.T) {
 		}
 	}
 	e := engine(t, state, "2026-03-10T14:30:00Z", config.Defaults())
-	if r := e.Recovery("2026-03-10"); r.Baseline.HRV.N != 7 || r.Baseline.RHR.N != 9 || r.Status != "calibrating" {
+	if r := e.Recovery("2026-03-10"); r.Baseline.HRV.N != 7 || r.Baseline.NonREMHR.N != 8 || r.Status != "calibrating" {
 		t.Fatal("baseline conflict was averaged or retained", r.Baseline)
 	}
 	state = fixtureState(t, "full")
@@ -358,33 +387,91 @@ func TestDayStrainContainsEveryWorkoutStrain(t *testing.T) {
 	}
 }
 
-func TestObservedMaximumUsesSecondPeakOfWorkoutsInTheYearBefore(t *testing.T) {
+func TestObservedMaximumRequiresTwoVisibleSessions(t *testing.T) {
+	const now = "2026-03-10T14:30:00Z"
+	const today = "2026-03-10"
 	state := fixtureState(t, "full")
-	boxing, _ := time.Parse(time.RFC3339, "2026-03-10T12:00:00Z")
-	for d := range state.HRMinutes {
-		for i, m := range state.HRMinutes[d].Windows {
-			switch m.Start {
-			case boxing.Add(10 * time.Minute).Unix():
-				state.HRMinutes[d].Windows[i].Max = 215
-			case boxing.Add(20 * time.Minute).Unix():
-				state.HRMinutes[d].Windows[i].Max = 198
+	first := *editTime("2026-03-09T17:30:00Z")
+	second := *editTime("2026-03-10T12:00:00Z")
+	peaks := map[int64]float64{
+		first.Add(10 * time.Minute).Unix():  214,
+		first.Add(20 * time.Minute).Unix():  192,
+		second.Add(10 * time.Minute).Unix(): 215,
+		second.Add(20 * time.Minute).Unix(): 198,
+	}
+	for date, day := range state.HRMinutes {
+		for i, minute := range day.Windows {
+			if minute.Start >= first.Unix() && minute.Start < first.Add(35*time.Minute).Unix() {
+				state.HRMinutes[date].Windows[i].Avg = 155
+				state.HRMinutes[date].Windows[i].Max = 155
+			}
+			if peak, ok := peaks[minute.Start]; ok {
+				state.HRMinutes[date].Windows[i].Max = peak
+			}
+		}
+	}
+	checkMax := func(t *testing.T, e *score.Engine, date, source string, maximum float64) {
+		t.Helper()
+		s := e.Strain(date)
+		if s.Max == nil || *s.Max != maximum || s.MaxSource == nil || *s.MaxSource != source {
+			t.Errorf("%s: got %+v, want maximum %v from %s", date, s, maximum, source)
+		}
+	}
+	e := engine(t, state, now, config.Defaults())
+	checkMax(t, e, "2026-03-09", "age_predicted_profile", 187)
+	checkMax(t, e, today, "observed", 192)
+	checkMax(t, e, "2027-03-09", "observed", 192)
+	checkMax(t, e, "2027-03-10", "age_predicted_profile", 187)
+	e.Edits = []activities.Edit{{ID: "7000000000000000001", Hidden: true}}
+	checkMax(t, e, today, "age_predicted_profile", 187)
+
+	removeDate(&state, "exercise", "2026-03-09")
+	e = engine(t, state, now, config.Defaults())
+	detected := false
+	for _, w := range e.Workouts("2026-03-09", false) {
+		detected = detected || (w.Kind == "detected" && w.Peak != nil && *w.Peak >= 192)
+	}
+	if !detected {
+		t.Fatal("the high unrecorded workout must be present as a detected effort")
+	}
+	checkMax(t, e, today, "age_predicted_profile", 187)
+	e.Activities = []activities.Record{{Upload: activities.Upload{
+		ID: "same-session", ExerciseType: "KICKBOXING",
+		Start: second, End: second.Add(time.Hour),
+	}}}
+	if w := e.Workouts(today, false); len(w) != 1 || w[0].Kind != "goop" {
+		t.Fatalf("duplicate session is still visible: %+v", w)
+	}
+	checkMax(t, e, today, "age_predicted_profile", 187)
+
+	e.Activities = append(e.Activities, activities.Record{Upload: activities.Upload{
+		ID: "previous-session", ExerciseType: "KICKBOXING",
+		Start: first, End: first.Add(35 * time.Minute),
+	}})
+	checkMax(t, e, today, "observed", 192)
+}
+
+func TestDisplayedPeakIgnoresOneSpikyMinute(t *testing.T) {
+	state := fixtureState(t, "full")
+	start := *editTime("2026-03-10T12:00:00Z")
+	for date, day := range state.HRMinutes {
+		for i, minute := range day.Windows {
+			if minute.Start == start.Add(10*time.Minute).Unix() {
+				state.HRMinutes[date].Windows[i].Max = 215
 			}
 		}
 	}
 	e := engine(t, state, "2026-03-10T14:30:00Z", config.Defaults())
-	for _, c := range []struct {
-		date, source string
-		max          float64
-	}{
-		{"2026-03-10", "observed", 198},
-		{"2026-03-09", "age_predicted_profile", 187},
-		{"2027-03-10", "observed", 198},
-		{"2027-03-11", "age_predicted_profile", 187},
-	} {
-		s := e.Strain(c.date)
-		if s.Max == nil || *s.Max != c.max || s.MaxSource == nil || *s.MaxSource != c.source {
-			t.Errorf("%s: max %v from %v, want %v from %s", c.date, s.Max, s.MaxSource, c.max, c.source)
-		}
+	day := e.Strain("2026-03-10")
+	workout := workoutByID(t, e.Workouts("2026-03-10", false), "7000000000000000002")
+	if day.Peak == nil || *day.Peak != 174 || workout.Peak == nil || *workout.Peak != 174 {
+		t.Fatalf("single-minute spike changed reported peaks: day %v, workout %v", day.Peak, workout.Peak)
+	}
+	start, end := start.Add(10*time.Minute), start.Add(11*time.Minute)
+	e.Edits = []activities.Edit{{ID: workout.ID, Start: &start, End: &end}}
+	workout = workoutByID(t, e.Workouts("2026-03-10", false), workout.ID)
+	if workout.Peak == nil || *workout.Peak != 215 {
+		t.Fatal("the only covered minute should supply the workout peak")
 	}
 }
 

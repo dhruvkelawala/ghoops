@@ -81,6 +81,14 @@ class GoopLintTests(unittest.TestCase):
                 self.assertEqual(code, int(count > 0))
                 self.assertEqual(output.count(": sofiaword:"), count)
 
+    def test_hrword_distinguishes_ended_from_day_ended(self):
+        for label, count in [("ENDED", 1), ("DAY ENDED", 0)]:
+            with self.subTest(label=label):
+                self.write("ios/GHealth/Sample.swift", f'Text("{label}")')
+                code, output = self.run_lint()
+                self.assertEqual(code, count)
+                self.assertEqual(output.count(": hrword:"), count)
+
     def test_sofia_allow_marker_and_missing_tokens(self):
         self.write("ios/GHealth/Sample.swift", 'Text("words").goop(.valueMid) // goop-lint: allow sofiaword: quoted reading')
         self.assertEqual(self.run_lint()[0], 0)

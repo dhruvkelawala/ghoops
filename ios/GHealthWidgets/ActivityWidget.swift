@@ -1,4 +1,5 @@
 import ActivityKit
+import GHealthCore
 import SwiftUI
 import WidgetKit
 
@@ -12,16 +13,18 @@ struct GoopActivityWidget: Widget {
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "ghealth://activity"))
         } dynamicIsland: { context in
-            DynamicIsland {
+            let readout = context.state.readout(isStale: context.isStale)
+            let symbol = ActivitySport.sport(context.attributes.exerciseType).symbol
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.center) {
                     GoopLiveActivityView(attributes: context.attributes, state: context.state, showZone: false, isStale: context.isStale, identifier: "live-island-expanded")
                 }
             } compactLeading: {
-                GoopIslandLeading(readout: context.state.readout(isStale: context.isStale))
+                GoopIslandLeading(readout: readout, symbol: symbol)
             } compactTrailing: {
                 GoopActivityTimer(attributes: context.attributes, state: context.state).goop(.valueLock).frame(width: 58)
             } minimal: {
-                GoopIslandMinimal(readout: context.state.readout(isStale: context.isStale))
+                GoopIslandMinimal(readout: readout, symbol: symbol)
             }.keylineTint(Goop.Color.strain).widgetURL(URL(string: "ghealth://activity"))
         }
     }

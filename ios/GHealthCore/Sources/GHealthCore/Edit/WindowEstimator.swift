@@ -28,12 +28,20 @@ public struct WindowEstimator: Sendable {
             expected += 1
             if let minute = minutes[Int(t)] { covered.append(minute) }
         }
+        let model = heartRate.scoreConstants?.strain
+        let peak: Int?
+        if let rank = model?.peakMinuteRank, rank > 0, !covered.isEmpty {
+            let maxima = covered.map(\.maxBpm).sorted(by: >)
+            peak = maxima[min(rank, maxima.count) - 1]
+        } else {
+            peak = nil
+        }
         var out = WindowEstimate(strain: nil, trimp: nil,
                                  avgHrBpm: covered.isEmpty ? nil : Int((covered.reduce(0) { $0 + $1.avgBpm } / Double(covered.count)).rounded()),
-                                 peakHrBpm: covered.map(\.maxBpm).max(), zonesMinutes: nil,
+                                 peakHrBpm: peak, zonesMinutes: nil,
                                  hrCoverage: expected > 0 ? StrainMath.rounded(Double(covered.count) / Double(expected), places: 2) : nil,
                                  elapsedMinutes: StrainMath.rounded(end.timeIntervalSince(start) / 60, places: 1), pausedMinutes: paused, expected: expected, covered: covered.count)
-        guard !covered.isEmpty, let rest = heartRate.restingHrBpm, let max = heartRate.maxHrBpm, max > rest, let model = heartRate.scoreConstants?.strain else { return out }
+        guard !covered.isEmpty, let rest = heartRate.restingHrBpm, let max = heartRate.maxHrBpm, max > rest, let model else { return out }
         var zones = Array(repeating: 0, count: 6)
         var trimp = 0.0
         for minute in covered {

@@ -6,6 +6,10 @@ enum GoopPlot {
         let font = nunito ? GoopFont.nunito(size, weight: weight) : GoopFont.sofia(size) // goop-lint: allow rawfont: Canvas chart text has fixed chart sizes
         context.draw(Text(string).font(Font(font)).foregroundStyle(color), at: CGPoint(x: x, y: y), anchor: anchor)
     }
+    @MainActor static func chartText(_ string: String, style: Goop.TextStyle) -> Text {
+        let type = style.modifier
+        return Text(string).font(Font(type.font(scale: 1))).tracking(type.tracking * type.size)
+    }
     static func line(context: GraphicsContext, from: CGPoint, to: CGPoint, color: Color, width: CGFloat = 1, dash: [CGFloat] = []) {
         var path = Path(); path.move(to: from); path.addLine(to: to)
         context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, dash: dash))
@@ -38,27 +42,72 @@ enum GoopPlot {
     }
 }
 
+enum GoopBars {
+    static let outlineWidth: CGFloat = 1.5
+    static let outlineFill = 0.14
+
+    static func notFinal(_ row: DayRow, metric: TrendMetricKey, comparison: ComparisonConstants?) -> Bool {
+        let open = row.cycleStatus == "open" && (comparison != nil || row.hasFinalityFields)
+        return open || (metric == .recovery && row.recoveryCalibrating == true) || (metric == .strain && row.strainConfidence == .low)
+    }
+
+    static func color(_ row: DayRow, metric: TrendMetricKey) -> Color {
+        metric == .recovery ? Goop.recoveryColor(row.recoveryBand) : Goop.color(metric.color)
+    }
+
+    static func draw(_ rect: CGRect, context: GraphicsContext, color: Color, rounded: Bool, outlined: Bool) {
+        if outlined {
+            let width = min(outlineWidth, rect.width)
+            let height = max(rect.height, width)
+            let bar = CGRect(x: rect.minX, y: rect.maxY - height, width: rect.width, height: height)
+            let outline = Path(roundedRect: bar.insetBy(dx: width / 2, dy: width / 2), cornerRadius: Goop.Metric.radiusBar)
+            context.fill(outline, with: .color(color.opacity(outlineFill)))
+            context.stroke(outline, with: .color(color), lineWidth: width)
+        } else {
+            let bar = rounded ? Path(roundedRect: rect, cornerRadius: Goop.Metric.radiusBar) : Path(rect)
+            context.fill(bar, with: .color(color))
+        }
+    }
+}
+
+struct GoopNotFinalKey: View {
+    let color: Color
+    var body: some View {
+        HStack(spacing: 8) {
+            let swatch = RoundedRectangle(cornerRadius: Goop.Metric.radiusMark)
+            swatch.fill(color.opacity(GoopBars.outlineFill))
+                .overlay { swatch.strokeBorder(color, lineWidth: GoopBars.outlineWidth) }
+                .frame(width: 14, height: 10).accessibilityHidden(true)
+            Text("Not final: in progress, calibrating or low data").goop(.bodySmall).foregroundStyle(Goop.Color.textSoft)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct GoopWeeklyCard: View {
+    @Environment(\.goopInnerCard) private var innerCard
     var rows: [DayRow]
     var metric: TrendMetricKey
     var end: String
     var dimmed = false
+    var comparison: ComparisonConstants?
     var action: () -> Void
     private var dates: [String] { GoopFormat.dates(from: GoopFormat.addingDays(-6, to: end), to: end) }
     var body: some View {
+        let outlined = rows.filter { dates.contains($0.date) && metric.value($0) != nil && GoopBars.notFinal($0, metric: metric, comparison: comparison) }
         Button(action: action) {
             GoopCard {
                 HStack { Text(metric == .recovery ? "RECOVERY" : "STRAIN").goop(.labelCard); Spacer(); GoopSymbol(name: "chevron.right", size: 12, color: Goop.Color.textSoft) }
                 Canvas { context, size in
                     let step = size.width / 7
                     context.fill(Path(roundedRect: CGRect(x: step * 6.5 - 17, y: 0, width: 34, height: 244), cornerRadius: Goop.Metric.radiusHighlight), with: .color(Goop.Color.highlightColumn))
-                    for k in 0..<4 { GoopPlot.line(context: context, from: CGPoint(x: 0, y: 10 + Double(k) * 190 / 3), to: CGPoint(x: size.width, y: 10 + Double(k) * 190 / 3), color: Goop.Color.chartGrid) }
+                    for k in 0..<4 { GoopPlot.line(context: context, from: CGPoint(x: 0, y: 10 + Double(k) * 190 / 3), to: CGPoint(x: size.width, y: 10 + Double(k) * 190 / 3), color: GoopInnerFills(innerCard).grid(Goop.Color.chartGrid)) }
                     for (index, date) in dates.enumerated() {
                         let cx = (CGFloat(index) + 0.5) * step
                         if let row = rows.first(where: { $0.date == date }), let value = metric.value(row) {
                             let height = value / (metric == .recovery ? 100 : 21) * 170
-                            let color = metric == .recovery ? Goop.recoveryColor(row.recoveryBand) : Goop.Color.strain
-                            context.fill(Path(CGRect(x: cx - 11, y: 200 - height, width: 22, height: height)), with: .color(color))
+                            let color = GoopBars.color(row, metric: metric)
+                            GoopBars.draw(CGRect(x: cx - 11, y: 200 - height, width: 22, height: height), context: context, color: color,
+                                          rounded: comparison != nil || row.hasFinalityFields, outlined: GoopBars.notFinal(row, metric: metric, comparison: comparison))
                             GoopPlot.text(metric.display(value), context: context, x: cx, y: 193 - height, size: 14, color: color, anchor: .bottom)
                         }
                         GoopPlot.text(GoopFormat.dateLabel(date, format: "EEE"), context: context, x: cx, y: 220, size: 12, color: index == 6 ? .white : Goop.Color.iconMuted, anchor: .bottom, nunito: true, weight: index == 6 ? 700 : 500)
@@ -66,6 +115,7 @@ struct GoopWeeklyCard: View {
                     }
                 }.frame(height: 246).padding(.top, 14).opacity(dimmed ? Goop.Opacity.stale : 1)
                     .accessibilityChartDescriptor(ChartAccessibility(title: "Weekly \(metric.name)", unit: metric.unit, categories: dates, series: [.init(name: metric.name, values: dates.compactMap { date in rows.first { $0.date == date }.flatMap { row in metric.value(row).map { (date, $0) } } })]))
+                if let first = outlined.first { GoopNotFinalKey(color: GoopBars.color(first, metric: metric)).padding(.top, 6) }
             }
         }.buttonStyle(.plain).accessibilityIdentifier("weekly-trend-\(metric.rawValue)")
     }
@@ -79,6 +129,7 @@ struct GoopSleepChart: View {
     var heartRate: [HeartRatePoint]? = nil
     var heartRateMessage: String? = nil
     var dimmed = false
+    var restingHrBpm: Int? = nil
     static let classicStages: Set<String> = ["asleep", "restless"]
     /// Google's classic sleep has no stages. Its categories are never drawn as stages (oss-data-audit row 4).
     private var classic: Bool { sleep.session?.type == "CLASSIC" || sleep.hypnogram?.segments.contains { Self.classicStages.contains($0.stage) } == true }
@@ -87,10 +138,17 @@ struct GoopSleepChart: View {
             if let hypnogram = sleep.hypnogram, (!hypnogram.segments.isEmpty && !classic) || visibleRange != nil {
                 Canvas { context, size in draw(context: context, width: max(1, size.width - 60), hypnogram: hypnogram) }.frame(height: googleWindow == nil ? 246 : 268)
                     .accessibilityChartDescriptor(descriptor(hypnogram))
-                    .accessibilityValue((unstagedSpans(hypnogram) + unknownSpans(hypnogram)).map { "\($0.0), \(GoopFormat.number($0.1)) minutes" }.joined(separator: "; "))
+                    .accessibilityValue(chartValue(hypnogram))
                 if classic { Text("Classic sleep (no stages)").goop(.bodySmall).foregroundStyle(Goop.Color.text2).padding(.top, 4) }
             } else { GoopPlaceholder(text: classic ? "Classic sleep: no sleep stages for this night" : "No sleep stages for this night").frame(height: 246) }
         }.opacity(dimmed ? Goop.Opacity.stale : 1).accessibilityIdentifier("hypnogram")
+    }
+    private var restingReference: Int? { sleep.overnightHr.count >= 2 ? restingHrBpm : nil }
+
+    private func chartValue(_ hypnogram: Hypnogram) -> String {
+        var notes = (unstagedSpans(hypnogram) + unknownSpans(hypnogram)).map { "\($0.0), \(GoopFormat.number($0.1)) minutes" }
+        if let restingReference { notes.append("Fitbit resting heart rate, \(restingReference) beats per minute") }
+        return notes.joined(separator: "; ")
     }
     private func draw(context: GraphicsContext, width: CGFloat, hypnogram: Hypnogram) {
         var plot = context
@@ -163,10 +221,19 @@ struct GoopSleepChart: View {
             GoopPlot.text(heartRateMessage, context: plot, x: 0, y: 186, size: 12.5, color: Goop.Color.text2, anchor: .leading, nunito: true)
         }
         guard series.count >= 2, let low = series.map(\.bpm).min(), let high = series.map(\.bpm).max() else { return }
-        func point(_ item: HeartRatePoint) -> CGPoint { CGPoint(x: x(item.t.addingTimeInterval(150)), y: 220 - Double(item.bpm - low + 4) / Double(high - low + 8) * 60) }
+        let floor = min(low, restingReference ?? low), ceiling = max(high, restingReference ?? high)
+        func y(_ bpm: Int) -> CGFloat { 220 - Double(bpm - floor + 4) / Double(ceiling - floor + 8) * 60 }
+        func point(_ item: HeartRatePoint) -> CGPoint { CGPoint(x: x(item.t.addingTimeInterval(150)), y: y(item.bpm)) }
         GoopPlot.text("HR", context: context, x: 0, y: 176, size: 10.5, color: Goop.Color.laneLabel, anchor: .topLeading, nunito: true, weight: 750)
         GoopPlot.text("\(low)–\(high)", context: context, x: 0, y: 191, size: 12, color: Goop.Color.hrLine, anchor: .topLeading)
-        GoopPlot.line(context: plot, from: CGPoint(x: 0, y: 220), to: CGPoint(x: x(visibleRange?.end ?? sleep.hypnogram!.end), y: 220), color: .white.opacity(0.063))
+        let right = x(visibleRange?.end ?? sleep.hypnogram!.end)
+        GoopPlot.line(context: plot, from: CGPoint(x: 0, y: 220), to: CGPoint(x: right, y: 220), color: .white.opacity(0.063))
+        if let restingReference {
+            let label = GoopPlot.chartText("RHR", style: .labelMicro)
+            let value = GoopPlot.chartText(String(restingReference), style: .compareRow)
+            context.draw(Text("\(label) \(value)").foregroundStyle(Goop.Color.textSoft), at: CGPoint(x: 0, y: 215), anchor: .leading)
+            GoopPlot.line(context: plot, from: CGPoint(x: 0, y: y(restingReference)), to: CGPoint(x: right, y: y(restingReference)), color: Goop.Color.textSoft.opacity(0.55))
+        }
         for run in GoopPlot.runs(series, gap: 300) where run.count >= 2 {
             let points = run.map(point), path = GoopPlot.path(points, smooth: true)
             if visibleRange != nil, let window = sleep.hypnogram {
@@ -201,6 +268,7 @@ struct GoopSleepChart: View {
 }
 
 struct GoopWorkoutChart: View {
+    @Environment(\.goopInnerCard) private var innerCard
     var workout: Workout
     var dimmed = false
     var body: some View {
@@ -213,7 +281,7 @@ struct GoopWorkoutChart: View {
                     let hi = ceil(Double(workout.hrSeries.map(\.bpm).max()!) / 10) * 10 + 10
                     for k in 0..<4 {
                         let y = Double(k) * h / 3
-                        GoopPlot.line(context: context, from: CGPoint(x: 0, y: y), to: CGPoint(x: width, y: y), color: Goop.Color.plotGrid)
+                        GoopPlot.line(context: context, from: CGPoint(x: 0, y: y), to: CGPoint(x: width, y: y), color: GoopInnerFills(innerCard).grid(Goop.Color.plotGrid))
                         if k < 3 { GoopPlot.text(GoopFormat.number(hi - Double(k) * (hi - lo) / 3), context: context, x: 4, y: max(2, y - 16), size: 11, color: Goop.Color.textSoft, anchor: .topLeading) }
                     }
                     let duration = max(1, workout.end.timeIntervalSince(workout.start))

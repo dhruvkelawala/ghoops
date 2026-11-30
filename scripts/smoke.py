@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix="ghealth-smoke-") as state:
     assert not list(pathlib.Path(state).iterdir()), "offline commands wrote state"
     for command in ("day", "sleep", "days", "workouts", "status", "snapshot", "brief"):
         body = json.loads(run(command, "--json").stdout)
-        assert body["schema_version"] == 2 and body["kind"] == command
+        assert body["schema_version"] == 3 and body["kind"] == command
         if command != "brief":
             assert body["freshness"]["last_collect_status"] == "never"
         if command == "day":

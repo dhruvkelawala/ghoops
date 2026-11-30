@@ -12,6 +12,7 @@ private struct ReadoutCase: Sendable {
     var zone: Int?
     var hr: ActivityHRState
     var stale: Bool
+    var ended = false
     var heart: LiveReadout.Heart
     var status: LiveReadout.Status
     var value: String
@@ -37,13 +38,19 @@ private let readoutCases: [ReadoutCase] = [
     .init(bpm: nil, zone: nil, hr: .none, stale: true, heart: .none, status: .noHeartRate, value: "—", unit: false, dimmed: false, statusText: "NO HR", statusSpoken: "No heart rate", zoneText: "ZONE —", zoneSpoken: "Zone unknown", chipText: "NO HR", chipSpoken: "No heart rate", spoken: "No heart rate"),
     .init(bpm: 158, zone: 4, hr: .live, stale: true, heart: .lost, status: .reconnecting, value: "158", unit: true, dimmed: true, statusText: "RECONNECTING", statusSpoken: "Reconnecting", zoneText: "ZONE 4", zoneSpoken: "Zone 4", chipText: "RECONNECTING", chipSpoken: "Reconnecting", spoken: "158 bpm, reconnecting"),
     .init(bpm: 158, zone: 4, hr: .none, stale: false, heart: .none, status: .noHeartRate, value: "—", unit: false, dimmed: false, statusText: "NO HR", statusSpoken: "No heart rate", zoneText: "ZONE —", zoneSpoken: "Zone unknown", chipText: "NO HR", chipSpoken: "No heart rate", spoken: "No heart rate")
-]
+] + [
+    (158, 4, ActivityHRState.live, false),
+    (158, nil, .reconnecting, true),
+    (nil, nil, .none, false)
+].map { (bpm: Int?, zone: Int?, hr: ActivityHRState, stale: Bool) in
+    ReadoutCase(bpm: bpm, zone: zone, hr: hr, stale: stale, ended: true, heart: .ended, status: .ended, value: "—", unit: false, dimmed: false, statusText: "ENDED", statusSpoken: "Ended", zoneText: "ZONE —", zoneSpoken: "Zone unknown", chipText: "ENDED", chipSpoken: "Ended", spoken: "Ended")
+}
 
 @Test(arguments: readoutCases) private func readoutKeepsHeartRateApartFromZone(_ c: ReadoutCase) {
-    let readout = LiveReadout(bpm: c.bpm, zone: c.zone, hr: c.hr, isStale: c.stale)
+    let readout = LiveReadout(bpm: c.bpm, zone: c.zone, hr: c.hr, isStale: c.stale, ended: c.ended)
     #expect(readout.heart == c.heart && readout.status == c.status)
-    #expect(readout.bpm == (c.heart == .none ? nil : c.bpm))
-    #expect(readout.zone == (c.heart == .none ? nil : c.zone))
+    #expect(readout.bpm == (c.unit ? c.bpm : nil))
+    #expect(readout.zone == (c.unit ? c.zone : nil))
     #expect(readout.value == c.value && readout.showsUnit == c.unit && readout.dimmed == c.dimmed)
     #expect(readout.statusText == c.statusText && readout.statusSpoken == c.statusSpoken)
     #expect(readout.zoneText == c.zoneText && readout.zoneSpoken == c.zoneSpoken)
@@ -51,7 +58,7 @@ private let readoutCases: [ReadoutCase] = [
     if c.bpm != nil, c.hr != .none {
         #expect(readout.statusText != "NO HR" && readout.chipText != "NO HR")
     }
-    if c.stale, c.bpm != nil {
+    if c.stale, c.bpm != nil, !c.ended {
         #expect(readout == LiveReadout(bpm: c.bpm, zone: c.zone, hr: .reconnecting))
     }
 }
@@ -103,6 +110,22 @@ private let readoutCases: [ReadoutCase] = [
     #expect(decoded.readout(isStale: false).heart == .none)
 }
 
+@Test func endedContentReadsAsASummary() throws {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    var state = LivePreview.live.make(now: now).state
+    #expect(state.endedNote == nil)
+    let oldData = try JSONCoding.encoder().encode(state)
+    let oldContent = try #require(JSONSerialization.jsonObject(with: oldData) as? [String: Any])
+    #expect(oldContent["ended_at"] == nil)
+    let restored = try JSONCoding.decoder().decode(ActivityContentState.self, from: oldData)
+    #expect(restored.endedAt == nil && restored.readout(isStale: false).heart == .live)
+
+    state.endedAt = now
+    #expect(state.endedNote == "Saved on your phone. Final Strain comes from your Mac.")
+    state.strainEstimate = nil
+    #expect(state.endedNote == "Saved on your phone. Strain needs your Mac.")
+}
+
 @Test func estimatorAvailabilityAndZoneTime() throws {
     let t = Date(timeIntervalSince1970: 1_800_000_000)
     let model = try engineConstants().strain
@@ -142,22 +165,27 @@ private let readoutCases: [ReadoutCase] = [
             #expect(target == projected)
         }
     }
-    for (preview, bpm, zone, strain, average, paused, stale, status): (LivePreview, Int?, Int?, Double?, Int?, Bool, Bool, String) in [
-        (.live, 158, 4, 7.9, 146, false, false, "ZONE 4"),
-        (.liveTarget, 161, 4, 10.8, 152, false, false, "ZONE 4"),
-        (.liveNoZone, 158, nil, nil, 146, false, false, "ZONE —"),
-        (.liveNoHeartRate, nil, nil, nil, nil, false, false, "NO HR"),
-        (.liveLost, 159, 4, 7.9, 146, false, true, "RECONNECTING"),
-        (.livePaused, 158, 4, 5.6, 145, true, false, "ZONE 4")
+    for (preview, bpm, zone, strain, average, paused, stale, status, note): (LivePreview, Int?, Int?, Double?, Int?, Bool, Bool, String, String?) in [
+        (.live, 158, 4, 7.9, 146, false, false, "ZONE 4", nil),
+        (.liveTarget, 161, 4, 10.8, 152, false, false, "ZONE 4", nil),
+        (.liveNoZone, 158, nil, nil, 146, false, false, "ZONE —", nil),
+        (.liveNoHeartRate, nil, nil, nil, nil, false, false, "NO HR", nil),
+        (.liveLost, 159, 4, 7.9, 146, false, true, "RECONNECTING", nil),
+        (.livePaused, 158, 4, 5.6, 145, true, false, "ZONE 4", nil),
+        (.liveEnded, 158, 4, 7.9, 146, false, false, "ENDED", "Saved on your phone. Final Strain comes from your Mac."),
+        (.liveEndedNoStrain, 158, nil, nil, 146, false, false, "ENDED", "Saved on your phone. Strain needs your Mac.")
     ] {
         let result = preview.make(now: now)
         #expect(result.state.bpm == bpm && result.state.zone == zone && result.state.strainEstimate == strain)
         #expect(result.state.avgHR == average && result.state.isPaused == paused && result.isStale == stale)
         #expect(result.state.readout(isStale: result.isStale).statusText == status)
+        #expect(result.state.endedNote == note)
+        if note != nil {
+            #expect(result.state.endedAt == now && result.state.elapsed == 1394)
+        }
         if preview == .liveTarget {
             #expect(result.state.dayStrain == 12.0 && result.state.targetLow == 11.6 && result.state.targetHigh == 14.6)
             #expect(result.state.targetWithin == true && result.state.elapsed == 48 * 60 + 10)
         }
     }
-    #expect(LivePreview.allCases.map { $0.make(now: now).state.readout(isStale: $0 == .liveLost).statusText } == ["ZONE 4", "ZONE 4", "ZONE —", "NO HR", "RECONNECTING", "ZONE 4"])
 }

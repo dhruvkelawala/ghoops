@@ -248,7 +248,9 @@ func activityLaunchReadRecoversWithoutLosingSession(_ name: String) async throws
     let engine = LiveEstimator(restingHR: 56, maximumHR: 187, model: try engineConstants().strain)
     #expect((0...5).map { engine.range(zone: $0) } == ["<96", "96–121", "122–134", "135–147", "148–167", "168+"])
     var s = ActivitySession(sport: .all[0], now: start)
-    s.append(.init(t: start, bpm: 158))
+    for second in 0..<5 {
+        s.append(.init(t: start.addingTimeInterval(Double(second)), bpm: 158))
+    }
     let half = engine.estimate(s, now: start.addingTimeInterval(30))
     #expect(half.zones[4] == 0.5)
     s.pause(at: start.addingTimeInterval(30))
@@ -259,6 +261,19 @@ func activityLaunchReadRecoversWithoutLosingSession(_ name: String) async throws
     let missing = LiveEstimator(restingHR: nil, maximumHR: nil, model: nil).estimate(s, now: start.addingTimeInterval(50))
     #expect(missing.strain == nil && missing.zone == nil)
     #expect(missing.average == 158)
+}
+
+@Test func liveMaximumIgnoresAnOpticalSpikeAndKeepsASustainedPeak() {
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let engine = LiveEstimator(restingHR: nil, maximumHR: nil, model: nil)
+    var session = ActivitySession(sport: .all[0], now: start)
+    let samples = [128.0, 128, 230, 128, 128, 145, 145, 145]
+    for (second, bpm) in samples.enumerated() {
+        session.append(.init(t: start.addingTimeInterval(Double(second)), bpm: bpm))
+    }
+    #expect(engine.estimate(session, now: start.addingTimeInterval(2)).maximum == nil)
+    #expect(engine.estimate(session, now: start.addingTimeInterval(4)).maximum == 128)
+    #expect(engine.estimate(session, now: start.addingTimeInterval(7)).maximum == 145)
 }
 
 private actor ActivityAPIStub: ActivityAPI {

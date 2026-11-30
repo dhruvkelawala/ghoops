@@ -5,6 +5,7 @@ public enum WorkoutProjection {
         var result = base
         let originalType = base.original?.exerciseType ?? base.exerciseType
         let type = body.exerciseType ?? originalType.map { base.kind == "recorded" ? aliases[$0] ?? $0 : $0 }
+        if type != base.exerciseType || window.start != base.start || !body.mergeWith.isEmpty { result.comparison = nil }
         result.exerciseType = type
         if let sport = ActivitySport.all.first(where: { $0.id == type }) { result.displayName = sport.name }
         else if type != base.exerciseType { result.displayName = base.original?.displayName ?? base.displayName }
@@ -46,6 +47,7 @@ public enum WorkoutProjection {
         result.exerciseType = type; result.displayName = original.displayName
         result.category = ActivitySport.category(for: type ?? "OTHER")
         result.edit = nil; result.edited = false; result.notes = nil; result.merged = []
+        result.comparison = nil
         if original.id != nil { result.provider = nil; result.source = result.kind == "goop" ? .goop : base.source }
         result = project(result, body: EditBody(), window: ActivityWindow(start: original.start, end: original.end), heartRate: heartRate, aliases: aliases, now: now)
         return result

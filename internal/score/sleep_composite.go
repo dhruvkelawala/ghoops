@@ -1,19 +1,6 @@
 package score
 
-import (
-	"math"
-
-	"github.com/dhruvkelawala/ghoops/internal/config"
-)
-
-// VersionFor is the score_version of bodies built with cfg. Composite mode adds its revision,
-// so default bodies keep Version (composite-sleep-spec D7).
-func VersionFor(cfg config.Values) string {
-	if cfg.CompositeSleep() {
-		return Version + "+" + CompositeRevision
-	}
-	return Version
-}
+import "math"
 
 type CompositeWeights struct {
 	Sufficiency float64 `json:"sufficiency"`
@@ -37,9 +24,9 @@ type SleepComposite struct {
 // ComputeSleepComposite blends the reported hours vs. needed, consistency and efficiency, so a
 // reader can recompute it from JSON. A missing consistency or efficiency gives its weight to
 // hours vs. needed.
-func ComputeSleepComposite(performance Rating, consistency *float64, efficiency *int) SleepComposite {
-	if performance.Value == nil {
-		return SleepComposite{Rating: Rating{Status: performance.Status, Reason: performance.Reason}}
+func ComputeSleepComposite(hours Rating, consistency *float64, efficiency *int) SleepComposite {
+	if hours.Value == nil {
+		return SleepComposite{Rating: Rating{Status: hours.Status, Reason: hours.Reason}}
 	}
 	var part *float64
 	if efficiency != nil {
@@ -60,12 +47,12 @@ func ComputeSleepComposite(performance Rating, consistency *float64, efficiency 
 	} else {
 		total += efficient * *part
 	}
-	total += sufficiency * *performance.Value
+	total += sufficiency * *hours.Value
 	value := math.Round(total / 100)
 	return SleepComposite{
 		Rating:  Rating{Value: &value, Band: band(value, SleepPerformanceHighMin, SleepPerformanceMediumMin), Status: "ok"},
 		Weights: &CompositeWeights{Sufficiency: sufficiency / 100, Consistency: regular / 100, Efficiency: efficient / 100},
-		Parts:   &CompositeParts{Sufficiency: *performance.Value, Consistency: consistency, Efficiency: rounded(part, 1)},
+		Parts:   &CompositeParts{Sufficiency: *hours.Value, Consistency: consistency, Efficiency: rounded(part, 1)},
 	}
 }
 

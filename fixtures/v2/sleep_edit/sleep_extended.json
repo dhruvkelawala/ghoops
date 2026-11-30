@@ -1,8 +1,8 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "kind": "sleep",
   "source": "google_health_v4",
-  "score_version": "2.4.1",
+  "score_version": "3.1.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "score_config": {
@@ -19,7 +19,16 @@
         "medium": 34,
         "high": 67
       },
-      "penalty_max": 10
+      "penalty_max": 10,
+      "penalty_onset_sd": 1.5
+    },
+    "baseline": {
+      "winsor_k": 2.5,
+      "mad_normal_scale": 1.4826,
+      "winsor_min_values": 3,
+      "non_rem_hr_sd_floor": 2,
+      "non_rem_hr_min_bpm": 25,
+      "non_rem_hr_max_bpm": 200
     },
     "strain": {
       "bands": {
@@ -45,6 +54,16 @@
       "coverage": {
         "medium": 0.5,
         "high": 0.8
+      },
+      "peak_minute_rank": 2
+    },
+    "strain_target": {
+      "load": {
+        "chronic_days": 42,
+        "acute_days": 7,
+        "min_loads": 28,
+        "recovery_gain": 0.5,
+        "fatigue_gain": 0.5
       }
     },
     "sleep": {
@@ -60,11 +79,36 @@
       "efficiency_bands": {
         "medium": 85,
         "high": 90
+      },
+      "composite": {
+        "weights": {
+          "sufficiency": 0.7,
+          "consistency": 0.15,
+          "efficiency": 0.15
+        },
+        "efficiency_zero_pct": 70,
+        "efficiency_full_pct": 90
+      },
+      "debt": {
+        "nights": 3,
+        "factor": 0.25,
+        "repay_factor": 0.5,
+        "max_minutes": 60
+      },
+      "consistency": {
+        "days": 4,
+        "min_pairs": 2
+      },
+      "sleeping_hr": {
+        "min_asleep_minutes": 180,
+        "min_daytime_minutes": 360
       }
     },
     "workouts": {
       "recorded_hidden_overlap": 0.5,
-      "effort_hidden_overlap": 0.5
+      "effort_hidden_overlap": 0.5,
+      "comparison_days": 90,
+      "comparison_min": 3
     },
     "vitals": {
       "range_sd": 1.25,
@@ -79,7 +123,11 @@
     },
     "journal": {
       "window_days": 90,
-      "min_answers": 5
+      "min_answers": 10,
+      "se_factor": 2
+    },
+    "comparison": {
+      "steady_sd": 0.5
     }
   },
   "synthetic_fixture": true,
@@ -127,6 +175,22 @@
     }
   },
   "performance": {
+    "value": 99,
+    "band": "high",
+    "status": "ok",
+    "reason": null,
+    "weights": {
+      "sufficiency": 0.7,
+      "consistency": 0.15,
+      "efficiency": 0.15
+    },
+    "parts": {
+      "sufficiency": 100,
+      "consistency": 93,
+      "efficiency": 100
+    }
+  },
+  "sufficiency": {
     "value": 100,
     "band": "high",
     "status": "ok",
@@ -138,6 +202,7 @@
     "total_minutes": 443,
     "baseline_minutes": 450,
     "strain_extra_minutes": 5,
+    "debt_minutes": 63,
     "debt_extra_minutes": 16,
     "nap_credit_minutes": 28,
     "previous_cycle_strain": 11.2,
@@ -146,13 +211,13 @@
   "efficiency_pct": 96,
   "efficiency_band": "high",
   "consistency": {
-    "value": 88,
+    "value": 93,
     "band": "high",
     "status": "ok",
     "reason": null,
-    "nights_used": 6,
-    "bedtime_sd_minutes": 13.5,
-    "wake_sd_minutes": 16.4
+    "nights_used": 4,
+    "pairs_used": 3,
+    "sri": 93.1
   },
   "stages": {
     "awake": {
@@ -186,10 +251,29 @@
     "awake_segments": 4,
     "short_awakenings": 6
   },
-  "minutes_to_fall_asleep": 4,
+  "minutes_to_fall_asleep": null,
   "bedtime": "2026-03-09T23:12:00Z",
   "wake_time": "2026-03-10T07:41:00Z",
   "naps": [],
+  "sleeping_hr": {
+    "status": "ok",
+    "reason": null,
+    "mean_bpm": 54,
+    "lowest_bpm": 49,
+    "lowest_at": "2026-03-10T00:22:00Z",
+    "asleep_after_lowest_minutes": 416,
+    "resting_hr_bpm": 56,
+    "below_resting_pct": 85,
+    "daytime_mean_bpm": 75,
+    "drop_from_daytime_pct": 27,
+    "asleep_covered_minutes": 487,
+    "daytime_covered_minutes": 866
+  },
+  "hrv_detail": {
+    "average_ms": 56,
+    "deep_sleep_ms": 63,
+    "entropy": 2.9
+  },
   "session": {
     "google": {
       "start": "2026-03-09T23:12:00Z",
@@ -207,7 +291,7 @@
         "light": 9,
         "rem": 5
       },
-      "minutes_to_fall_asleep": 4
+      "minutes_to_fall_asleep": null
     },
     "edit": {
       "start": "2026-03-09T23:12:00Z",

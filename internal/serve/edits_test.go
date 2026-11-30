@@ -31,7 +31,7 @@ type editServer struct {
 	logs    bytes.Buffer
 }
 
-func newEditServer(t *testing.T) *editServer {
+func newEditServer(t testing.TB) *editServer {
 	t.Helper()
 	s := &editServer{now: time.Date(2026, 3, 12, 20, 30, 0, 0, time.UTC)}
 	dir, vault := testutil.Dir(t), &testutil.Vault{}

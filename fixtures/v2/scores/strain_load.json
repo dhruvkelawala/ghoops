@@ -1,0 +1,48 @@
+{
+  "kind": "score_vectors",
+  "score_version": "3.1.0",
+  "synthetic_fixture": true,
+  "cases": [
+    {
+      "name": "60_constant_loads",
+      "now_day": 60,
+      "target_day": 60,
+      "runs": [
+        {"start_day": 0, "days": 60, "covered_minutes": 720, "active_minutes": 60}
+      ],
+      "expected": {"chronic_trimp": 50.1000, "acute_trimp": 50.1000, "loads_counted": 60}
+    },
+    {
+      "name": "7_day_spike",
+      "now_day": 22,
+      "target_day": 21,
+      "runs": [
+        {"start_day": 0, "days": 14, "covered_minutes": 720, "active_minutes": 60},
+        {"start_day": 14, "days": 7, "covered_minutes": 720, "active_minutes": 180},
+        {"start_day": 21, "days": 1, "covered_minutes": 720, "active_minutes": 360}
+      ],
+      "expected": {"chronic_trimp": 65.6689, "acute_trimp": 116.3064, "loads_counted": 21}
+    },
+    {
+      "name": "missing_sparse_and_open_cycles_hold_load",
+      "now_day": 23,
+      "target_day": 24,
+      "runs": [
+        {"start_day": 0, "days": 14, "covered_minutes": 720, "active_minutes": 60},
+        {"start_day": 14, "days": 7, "covered_minutes": 720, "active_minutes": 180},
+        {"start_day": 22, "days": 1, "covered_minutes": 120, "active_minutes": 120},
+        {"start_day": 23, "days": 1, "covered_minutes": 720, "active_minutes": 360}
+      ],
+      "expected": {"chronic_trimp": 65.6689, "acute_trimp": 116.3064, "loads_counted": 21}
+    },
+    {
+      "name": "covered_zero_load_counts",
+      "now_day": 1,
+      "target_day": 1,
+      "runs": [
+        {"start_day": 0, "days": 1, "covered_minutes": 720, "active_minutes": 0}
+      ],
+      "expected": {"chronic_trimp": 0, "acute_trimp": 0, "loads_counted": 1}
+    }
+  ]
+}

@@ -9637,7 +9637,7 @@
             "minutesAsleep": "415",
             "minutesAwake": "94",
             "minutesInSleepPeriod": "509",
-            "minutesToFallAsleep": "4",
+            "minutesToFallAsleep": "0",
             "minutesAfterWakeUp": "6",
             "stagesSummary": [
               {

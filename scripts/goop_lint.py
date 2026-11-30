@@ -13,7 +13,7 @@ RULES = {
     "stale": re.compile(r"\?\s*0\.55\s*:"),
     "symbol": re.compile(r"Image\(systemName:"),
     "dialog": re.compile(r"\.confirmationDialog\("),
-    "hrword": re.compile(r'"(?:NO HR|RECONNECTING)"'),
+    "hrword": re.compile(r'"(?:NO HR|RECONNECTING|ENDED)"'),
     "rawerror": re.compile(r"\blocalizedDescription\b"),
     "sofiaword": None,
     "enginenumber": None,

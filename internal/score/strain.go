@@ -62,7 +62,7 @@ func ComputeMinutes(in MinuteInput, profile string) MinuteScore {
 }
 
 func (e *Engine) rates(date string) (*float64, *string, *float64, *string) {
-	rest, _ := e.metric(date, "daily-resting-heart-rate")
+	rest := e.RestingHR(date)
 	source := ptr("daily_resting_heart_rate")
 	if rest == nil {
 		sample := stats(e.baseline(date, "daily-resting-heart-rate"), SDFloorRestingHR, false)
@@ -98,50 +98,33 @@ func (e *Engine) rates(date string) (*float64, *string, *float64, *string) {
 		}
 	}
 	if maximum != nil {
-		from := e.add(date, -365)
-		for _, w := range e.workoutPeaks() {
-			if w.date >= from && w.date <= date && w.peak >= 120 && w.peak <= 220 && w.peak > *maximum {
-				maximum, maxSource = ptr(w.peak), ptr("observed")
-			}
+		var peaks twoHighest
+		for _, peak := range e.workoutPeaks(e.add(date, -365), date) {
+			peaks.add(peak)
+		}
+		if peaks.second > 0 && peaks.second > *maximum {
+			maximum, maxSource = ptr(peaks.second), ptr("observed")
 		}
 	}
 	return rest, source, maximum, maxSource
 }
 
-type workoutPeak struct {
-	date string
-	peak float64
-}
-
-// workoutPeaks returns, once per engine, the second-highest minute maximum of each
-// recorded workout with at least two covered minutes (scores.md §3.3).
-func (e *Engine) workoutPeaks() []workoutPeak {
-	if e.peaks != nil {
-		return e.peaks
-	}
-	e.peaks = []workoutPeak{}
-	for day, rows := range e.points["exercise"] {
-		for _, p := range rows {
-			if p.point.Exercise == nil {
-				continue
-			}
-			x := p.point.Exercise
-			minutes, _ := e.window(x.Interval.Start.Truncate(time.Minute), x.Interval.End)
-			if len(minutes) < 2 {
-				continue
-			}
-			first, second := math.Inf(-1), math.Inf(-1)
-			for _, m := range minutes {
-				if m.Max > first {
-					first, second = m.Max, first
-				} else if m.Max > second {
-					second = m.Max
-				}
-			}
-			e.peaks = append(e.peaks, workoutPeak{day, second})
+func (e *Engine) workoutPeaks(from, to string) []float64 {
+	var peaks []float64
+	for _, workout := range e.effectiveWorkouts() {
+		date := workout.Start.In(e.loc).Format(time.DateOnly)
+		if workout.hidden || date < from || date > to {
+			continue
+		}
+		minutes, _, _ := e.workoutMinutes(workout)
+		if len(minutes) < PeakMinuteRank {
+			continue
+		}
+		if peak := minutePeak(minutes); peak >= 120 && peak <= 220 {
+			peaks = append(peaks, peak)
 		}
 	}
-	return e.peaks
+	return peaks
 }
 func (e *Engine) window(start, end time.Time) ([]store2.Minute, int) {
 	first := start.Truncate(time.Minute)
@@ -164,7 +147,10 @@ func (e *Engine) window(start, end time.Time) ([]store2.Minute, int) {
 	return out, expected
 }
 func (e *Engine) Strain(date string) Strain {
-	c := e.Cycle(date)
+	return e.strain(date, e.Cycle(date))
+}
+
+func (e *Engine) strain(date string, c Cycle) Strain {
 	rest, rs, maximum, ms := e.rates(date)
 	out := Strain{Rating: Rating{Status: "unavailable"}, Rest: rest, RestSource: rs, Max: maximum, MaxSource: ms}
 	if c.Status == "not_started" {
@@ -222,10 +208,32 @@ func minuteStats(minutes []store2.Minute) (*float64, *float64) {
 	if len(minutes) == 0 {
 		return nil, nil
 	}
-	sum, peak := 0.0, 0.0
+	sum := 0.0
 	for _, m := range minutes {
 		sum += m.Avg
-		peak = math.Max(peak, m.Max)
 	}
-	return ptr(math.Round(sum / float64(len(minutes)))), ptr(math.Round(peak))
+	return ptr(math.Round(sum / float64(len(minutes)))), ptr(math.Round(minutePeak(minutes)))
+}
+
+func minutePeak(minutes []store2.Minute) float64 {
+	var peaks twoHighest
+	for _, minute := range minutes {
+		peaks.add(minute.Max)
+	}
+	if len(minutes) < PeakMinuteRank {
+		return peaks.first
+	}
+	return peaks.second
+}
+
+type twoHighest struct {
+	first, second float64
+}
+
+func (p *twoHighest) add(value float64) {
+	if value >= p.first {
+		p.first, p.second = value, p.first
+	} else if value > p.second {
+		p.second = value
+	}
 }

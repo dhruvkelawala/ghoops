@@ -27,7 +27,7 @@ struct WorkoutScreen: View {
                     }
                     HStack(alignment: .top, spacing: 16) {
                         stat("ACTIVITY STRAIN", value: workout.strain, metric: .strain, workout: workout, color: Goop.Color.strain)
-                        stat("AVERAGE HR", value: workout.avgHrBpm.map(Double.init), metric: .restingHR, workout: workout, color: .white)
+                        stat("AVERAGE HR", value: workout.avgHrBpm.map(Double.init), metric: .nonREMHR, workout: workout, color: .white)
                     }.padding(.top, 18).padding(.horizontal, 16).padding(.bottom, 4)
                     GoopWorkoutChart(workout: workout, dimmed: valuesOpacity < 1).padding(.top, 14).padding(.horizontal, 16)
                     HStack {
@@ -37,6 +37,11 @@ struct WorkoutScreen: View {
                         Text("DURATION").goop(.labelSmall).foregroundStyle(Goop.Color.textSoft)
                         Text(GoopFormat.duration(Int(workout.elapsedMinutes.rounded()))).goop(.valueSmall).opacity(valuesOpacity)
                     }.padding(.top, 14).padding(.horizontal, 18).padding(.bottom, 4)
+                    if let note = WorkoutComparisonText.footnote(workout.comparison) {
+                        Text(note).goop(.bodySmall).foregroundStyle(Goop.Color.iconMuted)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12).padding(.horizontal, 18)
+                            .accessibilityIdentifier("workout-comparison-note")
+                    }
                     ratingRow(workout)
                     VStack(spacing: 0) { GoopZoneRows(zones: workout.zonesMinutes, resting: bundle?.day.strain.restingHrBpm, maximum: bundle?.day.strain.maxHrBpm, floors: bundle?.day.scoreConstants?.strain.zonesHrr, dimmed: valuesOpacity < 1) }.padding(.horizontal, 16)
                     if let notes = workout.notes {
@@ -61,7 +66,7 @@ struct WorkoutScreen: View {
             .sheet(isPresented: $rating) {
                 if let workout { EffortRatingSheet(workout: workout).environment(model) }
             }
-        }.background(Goop.Gradient.detailBackground.ignoresSafeArea()).foregroundStyle(.white)
+        }.goopInnerScene { Goop.Gradient.detailBackground.ignoresSafeArea() }.foregroundStyle(.white)
             .accessibilityElement(children: .contain).accessibilityIdentifier("workout-screen")
             .toolbarVisibility(.hidden, for: .navigationBar, .tabBar).background(InteractivePopEnabler())
             .goopDestructiveAlert("Delete this activity?", isPresented: $deleting, verb: "Delete", message: "This removes it from ghoops on your phone and your Mac.") {
@@ -111,18 +116,42 @@ struct WorkoutScreen: View {
                           back: { dismiss() }, trailing: canEdit(workout) ? .edit { editing = true } : nil)
     }
     private func stat(_ title: String, value: Double?, metric: TrendMetricKey, workout: Workout, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let isStrain = metric == .strain
+        let comparison = workout.comparison
+        let constants = bundle?.day.scoreConstants?.workouts ?? model.cached?.snapshot.day.scoreConstants?.workouts
+        let mean = if let comparison {
+            isStrain ? comparison.strainMean : comparison.avgHrMean
+        } else if constants?.comparisonMin == nil && constants?.comparisonDays == nil {
+            cachedMean(workout, metric: metric)
+        } else {
+            nil as Double?
+        }
+        let steady = isStrain ? comparison?.strainSteady : comparison?.avgHrSteady
+        return VStack(alignment: .leading, spacing: 6) {
             Text(title).goop(.labelSmall).foregroundStyle(color)
             HStack(spacing: 8) {
-                let text = metric == .strain ? GoopFormat.number(value, decimals: 1) : GoopFormat.number(value)
+                let text = GoopFormat.number(value, decimals: metric.decimals)
                 Text(text).goop(.valueStat).foregroundStyle(Goop.missing(text) ? Goop.Color.text2 : color)
-                if let value, let mean = mean(workout, metric: metric) {
-                    GoopChip(text: GoopFormat.number(abs(value - mean), decimals: metric == .strain ? 1 : 0), direction: GoopFormat.direction(value, mean: mean, metric: metric), metric: .strain)
+                if let value, let mean {
+                    let direction = Steady.direction(value: value, reference: mean, steady: steady, scale: "linear")
+                    let difference = GoopFormat.number(abs(value - mean), decimals: metric.decimals)
+                    GoopChip(text: difference, direction: direction, metric: .strain, markColor: isStrain ? nil : .neutral)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(comparisonLabel(difference: difference + (isStrain ? "" : " bpm"), direction: direction))
+                        .accessibilityIdentifier(isStrain ? "workout-comparison-strain" : "workout-comparison-hr")
                 }
             }.opacity(valuesOpacity)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
-    private func mean(_ workout: Workout, metric: TrendMetricKey) -> Double? {
+    private func comparisonLabel(difference: String, direction: ComparisonDirection?) -> String {
+        switch direction {
+        case .up: "\(difference) above usual"
+        case .down: "\(difference) below usual"
+        case .equal: "About the same as usual, \(difference) difference"
+        case nil: "\(difference) from usual"
+        }
+    }
+    private func cachedMean(_ workout: Workout, metric: TrendMetricKey) -> Double? {
         let fetched = model.bundles.values.flatMap { state -> [Workout] in
             if case .loaded(let bundle) = state { return bundle.workouts }
             return []
@@ -150,7 +179,7 @@ struct WorkoutScreen: View {
         }
     }
     private func showsRating(_ workout: Workout) -> Bool {
-        GoopFeature.effortRating && EffortScale.supported(model.editLimits) && workout.kind != "detected"
+        EffortScale.supported(model.editLimits) && workout.kind != "detected"
             && model.activity.localEntry(workout.id)?.uploadState != .rejected
     }
     private func canRate(_ workout: Workout) -> Bool {

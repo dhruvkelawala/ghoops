@@ -29,7 +29,7 @@ struct UnsentScreen: View {
                 .padding(.bottom, 30)
             }
         }
-        .background(Goop.Gradient.detailBackground.ignoresSafeArea())
+        .goopInnerScene { Goop.Gradient.detailBackground.ignoresSafeArea() }
         .foregroundStyle(.white)
         .accessibilityElement(children: .contain).accessibilityIdentifier("unsent-screen")
         .toolbarVisibility(.hidden, for: .navigationBar, .tabBar)

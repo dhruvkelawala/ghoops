@@ -73,12 +73,12 @@ struct GoopActivityRow: View {
             GoopValueBlock(symbol: activity.icon, value: activity.value, fill: activity.color, dashed: activity.dashed, valueOpacity: dimmed && !activity.projected ? Goop.Opacity.stale : 1)
             Text(activity.name).goop(.labelActivity).lineLimit(1).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 17)
             if let status = activity.status {
-                Text(status == .saving ? "SAVING" : "WAITING FOR MAC").goop(.labelMicro).foregroundStyle(status == .saving ? Goop.Color.text2 : Goop.Color.caution).frame(maxWidth: 76).padding(.horizontal, 4)
+                Text(status == .saving ? "SAVING" : "PENDING").goop(.labelMicro).foregroundStyle(status == .saving ? Goop.Color.text2 : Goop.Color.caution).frame(maxWidth: 76).padding(.horizontal, 4)
             } else if !typeSize.isAccessibilitySize {
                 VStack(alignment: .trailing, spacing: 0) { Text(GoopFormat.time(activity.start)); Text(GoopFormat.time(activity.end)) }.goop(.time).foregroundStyle(Goop.Color.text2).padding(.horizontal, 8)
             }
             RoundedRectangle(cornerRadius: Goop.Metric.radiusHairline).fill(activity.color).frame(width: 2, height: 26).accessibilityHidden(true)
-        }.padding(.horizontal, 9).frame(minHeight: 58).background(Goop.Color.activityRow, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusActivities))
+        }.padding(.horizontal, 9).frame(minHeight: 58).background { GoopCardRaisedGround(radius: Goop.Metric.radiusActivities) }
     }
 }
 
@@ -121,7 +121,7 @@ struct GoopActivitiesCard: View {
             } else if let start {
                 startButton(start).padding(.top, 12)
             }
-        }.padding(.top, 16).padding(.horizontal, 13).padding(.bottom, 13).background(Goop.Color.activitiesFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusActivities)).buttonStyle(.plain)
+        }.padding(.top, 16).padding(.horizontal, 13).padding(.bottom, 13).background { GoopCardGround(kind: .activities, radius: Goop.Metric.radiusActivities) }.buttonStyle(.plain)
     }
     private func entryPair(add: @escaping () -> Void, start: @escaping () -> Void) -> some View {
         Group { addButton(add); startButton(start) }
@@ -138,7 +138,7 @@ struct GoopActivitiesCard: View {
                 GoopSymbol(name: symbol, size: ending ? 12 : 15, color: ending ? Goop.Color.zone5 : .white)
                 Text(title).goop(.labelCard).lineLimit(1)
             }.frame(maxWidth: .infinity, minHeight: 40)
-                .background(Goop.Color.activityRow, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusButton))
+                .background { GoopCardRaisedGround(radius: Goop.Metric.radiusButton) }
                 .overlay { if ending { RoundedRectangle(cornerRadius: Goop.Metric.radiusButton).strokeBorder(Goop.Color.zone5.opacity(0.33), lineWidth: 1) } }
         }.accessibilityIdentifier(identifier).accessibilityLabel(spoken)
     }

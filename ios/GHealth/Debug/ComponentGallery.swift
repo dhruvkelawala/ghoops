@@ -15,6 +15,7 @@ struct ComponentGallery: View {
     @State private var galleryWindow: ActivityWindow?
     @State private var galleryGoal = "100%"
     @State private var galleryDay = "WED"
+    @State private var journalDay: JournalText.HomeDay = .lastNight
     @State private var galleryLive = ActivityController(directory: FileManager.default.temporaryDirectory.appendingPathComponent("gallery-live-\(UUID())"))
     @State private var galleryTime = Date.distantPast
     var body: some View {
@@ -31,6 +32,13 @@ struct ComponentGallery: View {
             rings(snapshot)
             dials(snapshot)
             controls(snapshot)
+            if let journal = model.journal {
+                ForEach([DynamicTypeSize.large, .accessibility5], id: \.self) { size in
+                    section(size.isAccessibilitySize ? "Journal accessibility 5" : "Journal") {
+                        JournalCard(journal: journal, day: $journalDay, status: model.journalStatus(on:), tap: model.tapJournal(_:key:))
+                    }.dynamicTypeSize(size)
+                }
+            }
             cards(snapshot)
             ForEach([false, true], id: \.self) { large in
                 section(large ? "Instant saves accessibility 5" : "Instant saves") {
@@ -77,13 +85,16 @@ struct ComponentGallery: View {
             healthComponents(snapshot)
             editComponents
             ForEach([false, true], id: \.self) { large in
-                section(large ? "Rating rows accessibility 5" : "Rating rows") {
-                    ForEach([0, 6, 7], id: \.self) { rpe in
-                        GoopChoiceRow(number: "\(rpe)", title: EffortScale.word(rpe)?.uppercased() ?? "", selected: rpe == 7, identifier: "gallery-rating-\(rpe)\(large ? "-ax5" : "")") {}
-                            .accessibilityLabel(EffortScale.spoken(rpe))
-                    }
+                section(large ? "Effort meter accessibility 5" : "Effort meter") {
+                    GoopEffortMeter(value: .constant(nil), stored: nil) { _ in }.accessibilityIdentifier("gallery-effort-meter-empty\(large ? "-ax5" : "")")
+                    GoopEffortMeter(value: .constant(7), stored: 7) { _ in }.accessibilityIdentifier("gallery-effort-meter-7\(large ? "-ax5" : "")")
+                    GoopEffortMeter(value: .constant(10), stored: 10) { _ in }
                     GoopRow("HOW HARD IT FELT", value: EffortScale.rowValue(7), disclosure: .push)
                 }.dynamicTypeSize(large ? .accessibility5 : .large)
+            }
+            ForEach([false, true], id: \.self) { large in
+                section(large ? "Week in Review accessibility 5" : "Week in Review") { weekReview }
+                    .dynamicTypeSize(large ? .accessibility5 : .large)
             }
             states
             section("LiveTargetRow") {
@@ -164,6 +175,18 @@ struct ComponentGallery: View {
             }
         }
     }
+    /// Week in Review tiles in each status (met, no data, not met), a null count, the card cells with a met check, and both headline forms.
+    @ViewBuilder private var weekReview: some View {
+        if let url = Bundle.main.url(forResource: "week_last", withExtension: "json", subdirectory: "Fixtures"),
+           let last = try? JSONCoding.decoder().decode(Week.self, from: Data(contentsOf: url)) {
+            let empty = WeekPreview.empty(last)
+            GoopPair(spacing: 11) { GoopWeekTile(.sleep, week: last) } trailing: { GoopWeekTile(.activity, week: last) }
+            GoopPair(spacing: 11) { GoopWeekTile(.strength, week: last) } trailing: { GoopWeekTile(.activity, week: empty) }
+            GoopStatCells(cells: WeekText.Target.allCases.map { .init($0, week: last) }, leading: true)
+            GoopWeekHeadline(headline: WeekText.headline(last), spoken: WeekText.headlineSpoken(last))
+            GoopWeekHeadline(headline: WeekText.headline(empty), spoken: WeekText.headlineSpoken(empty))
+        }
+    }
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(title).goop(.heading).accessibilityIdentifier("gallery-heading-\(title)")
@@ -229,18 +252,18 @@ struct ComponentGallery: View {
                 }
             }
             section("Dashboard comparisons") {
-                GoopMetricRow(metric: .hrv, value: 56, mean: 52, windowDays: 30, tile: true, action: {})
-                GoopMetricRow(metric: .hrv, value: 50, mean: 52, windowDays: 30, tile: true, action: {})
-                GoopMetricRow(metric: .hrv, value: 52, mean: 52, windowDays: 30, tile: true, action: {})
+                GoopMetricRow(metric: .hrv, value: 56, reference: .init(mean: 52), windowDays: 30, tile: true, action: {})
+                GoopMetricRow(metric: .hrv, value: 50, reference: .init(mean: 52), windowDays: 30, tile: true, action: {})
+                GoopMetricRow(metric: .hrv, value: 52, reference: .init(mean: 52), windowDays: 30, tile: true, action: {})
                 GoopMetricRow(metric: .hrv, value: nil, windowDays: 30, tile: true, action: {})
             }
             section("Notched Recovery contributors") {
                 GoopNotchedCard {
-                    GoopMetricRow(metric: .hrv, value: 56, mean: 52, windowDays: 30, action: {})
+                    GoopMetricRow(metric: .hrv, value: 56, reference: .init(mean: 52), windowDays: 30, action: {})
                     GoopDivider()
-                    GoopMetricRow(metric: .restingHR, value: 56, mean: 55, windowDays: 30, action: {})
+                    GoopMetricRow(metric: .nonREMHR, value: 56, reference: .init(mean: 55), windowDays: 30, action: {})
                     GoopDivider()
-                    GoopMetricRow(metric: .respiratoryRate, value: 15.2, mean: 14.6, windowDays: 30, action: {})
+                    GoopMetricRow(metric: .respiratoryRate, value: 15.2, reference: .init(mean: 14.6), windowDays: 30, action: {})
                     GoopDivider()
                     GoopMetricRow(metric: .sleepPerformance, value: nil, windowDays: 30, action: {})
                     GoopLegend(windowDays: 30)
@@ -275,8 +298,8 @@ struct ComponentGallery: View {
                     GoopStageRow(stage: stage, minutes: stage.data(snapshot.sleep.stages)?.minutes, percent: stage.percent(snapshot.sleep), typical: stage.typical(snapshot.sleep.stageTypical), scale: 300, selected: selectedStage == stage) { selectedStage = selectedStage == stage ? nil : stage }
                 }
                 GoopStageRow(stage: .light, minutes: nil, percent: nil, scale: 300, selected: false, action: {})
-                GoopRestorativeRow(minutes: 201, mean: 178)
-                GoopRestorativeRow(minutes: nil, mean: nil)
+                GoopRestorativeRow(minutes: 201, reference: .init(mean: 178))
+                GoopRestorativeRow(minutes: nil, reference: .init(mean: nil))
             }
             section("E1 sleep chart") {
                 GoopCard(padding: 14) { GoopSleepChart(sleep: snapshot.sleep) }
@@ -284,9 +307,9 @@ struct ComponentGallery: View {
                 GoopCard { GoopSleepChart(sleep: noSleep(snapshot.sleep)) }
             }
             section("Need card") {
-                GoopNeedCard(sleep: withoutNapCredit(snapshot.sleep), comparison: snapshot.day.comparison, info: {})
-                GoopNeedCard(sleep: snapshot.sleep, comparison: snapshot.day.comparison, info: {})
-                GoopNeedCard(sleep: noSleep(snapshot.sleep), comparison: nil, info: {})
+                GoopNeedCard(sleep: withoutNapCredit(snapshot.sleep), reference: .init(mean: snapshot.day.comparison?.metrics["sleep_sufficiency"]?.mean), info: {})
+                GoopNeedCard(sleep: snapshot.sleep, reference: .init(mean: snapshot.day.comparison?.metrics["sleep_sufficiency"]?.mean), info: {})
+                GoopNeedCard(sleep: noSleep(snapshot.sleep), reference: .init(mean: nil), info: {})
             }
             section("Workout zones and HR") {
                 if let workout = snapshot.workouts.workouts.last {
@@ -301,7 +324,7 @@ struct ComponentGallery: View {
         Group {
             section("Trend controls") {
                 GoopMetricPicker(metric: $metric)
-                GoopAverage(metric: metric, mean: 56, prior: 52, range: range)
+                GoopAverage(metric: metric, mean: 56, comparison: .init(mean: 52), range: range)
                 GoopRangeSelector(range: $range)
                 GoopRangeNavigation(window: TrendWindow(end: snapshot.defaultDate), oldestDate: snapshot.status.store.oldestDate, defaultDate: snapshot.defaultDate, previous: {}, next: {})
             }
@@ -322,6 +345,11 @@ struct ComponentGallery: View {
             section("Vital chip states") {
                 ForEach(0..<6) { index in
                     GoopVitalTile(key: "gallery-\(index)", metric: .respiratoryRate, title: "Respiratory Rate", vital: galleryVital(snapshot, index: index), attention: index == 1, constants: snapshot.day.scoreConstants, action: {})
+                }
+            }
+            section("HRV average states") {
+                ForEach(Array(galleryHRVTrends().enumerated()), id: \.offset) { _, trend in
+                    GoopVitalTile(hrvTrend: trend, constants: snapshot.day.scoreConstants, action: {})
                 }
             }
             section("Health status") {
@@ -437,7 +465,7 @@ struct ComponentGallery: View {
         var vitals = snapshot.day.vitals
         vitals.metricsWithRange = index == 0 ? 0 : 5
         vitals.monitorState = ["building", "attention", "outside", "within"][index]
-        vitals.persistent = index == 1 ? ["resting_hr", "respiratory_rate"] : []
+        vitals.persistent = index == 1 ? ["non_rem_hr", "respiratory_rate"] : []
         vitals.adverse = index == 1 ? vitals.persistent : index == 2 ? ["respiratory_rate"] : []
         vitals.outsideRange = vitals.adverse
         return HealthState(vitals)
@@ -447,6 +475,16 @@ struct ComponentGallery: View {
         vital.position = ["within", "above", "below", "no_baseline", "no_baseline", "above"][index]
         if index == 4 { vital.status = .permissionMissing; vital.value = nil }
         return vital
+    }
+    private func galleryHRVTrends() -> [HRVTrend] {
+        let examples: [FixtureSet] = [.fresh, .hrvTrendBelow, .hrvTrendBuilding, .hrvTrendFewNights]
+        var trends = examples.compactMap { try? FixtureLoader.load($0).cached?.snapshot.day.vitals.hrvTrend }
+        if var above = trends.first {
+            above.position = "above"
+            above.value = 68.2
+            trends.insert(above, at: 1)
+        }
+        return trends
     }
     private func galleryActivities(_ snapshot: Snapshot) -> [GoopActivity] {
         var rows = GoopActivity.rows(day: snapshot.day)

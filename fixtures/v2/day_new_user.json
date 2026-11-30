@@ -1,8 +1,8 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "kind": "day",
   "source": "google_health_v4",
-  "score_version": "2.4.1",
+  "score_version": "3.1.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "score_config": {
@@ -19,7 +19,16 @@
         "medium": 34,
         "high": 67
       },
-      "penalty_max": 10
+      "penalty_max": 10,
+      "penalty_onset_sd": 1.5
+    },
+    "baseline": {
+      "winsor_k": 2.5,
+      "mad_normal_scale": 1.4826,
+      "winsor_min_values": 3,
+      "non_rem_hr_sd_floor": 2,
+      "non_rem_hr_min_bpm": 25,
+      "non_rem_hr_max_bpm": 200
     },
     "strain": {
       "bands": {
@@ -45,6 +54,16 @@
       "coverage": {
         "medium": 0.5,
         "high": 0.8
+      },
+      "peak_minute_rank": 2
+    },
+    "strain_target": {
+      "load": {
+        "chronic_days": 42,
+        "acute_days": 7,
+        "min_loads": 28,
+        "recovery_gain": 0.5,
+        "fatigue_gain": 0.5
       }
     },
     "sleep": {
@@ -60,11 +79,36 @@
       "efficiency_bands": {
         "medium": 85,
         "high": 90
+      },
+      "composite": {
+        "weights": {
+          "sufficiency": 0.7,
+          "consistency": 0.15,
+          "efficiency": 0.15
+        },
+        "efficiency_zero_pct": 70,
+        "efficiency_full_pct": 90
+      },
+      "debt": {
+        "nights": 3,
+        "factor": 0.25,
+        "repay_factor": 0.5,
+        "max_minutes": 60
+      },
+      "consistency": {
+        "days": 4,
+        "min_pairs": 2
+      },
+      "sleeping_hr": {
+        "min_asleep_minutes": 180,
+        "min_daytime_minutes": 360
       }
     },
     "workouts": {
       "recorded_hidden_overlap": 0.5,
-      "effort_hidden_overlap": 0.5
+      "effort_hidden_overlap": 0.5,
+      "comparison_days": 90,
+      "comparison_min": 3
     },
     "vitals": {
       "range_sd": 1.25,
@@ -79,7 +123,11 @@
     },
     "journal": {
       "window_days": 90,
-      "min_answers": 5
+      "min_answers": 10,
+      "se_factor": 2
+    },
+    "comparison": {
+      "steady_sd": 0.5
     }
   },
   "synthetic_fixture": true,
@@ -116,33 +164,36 @@
       "values_needed": 7,
       "values_for_full_confidence": 14,
       "hrv_values": 3,
-      "resting_hr_values": 3
+      "non_rem_hr_values": 3
     },
     "inputs": {
       "hrv_rmssd_ms": 56,
-      "resting_hr_bpm": 56,
+      "non_rem_hr_bpm": 54,
       "respiratory_rate_bpm": 15.2,
       "skin_temp_deviation_c": 0.15,
-      "sleep_performance": 94
+      "sleep_performance": 95
     },
     "baseline": {
       "window_days": 42,
       "hrv": {
         "values_used": 3,
+        "winsorized_values": 0,
         "ln_mean": 3.9838,
         "ln_sd": 0.1327,
         "sd_floor_applied": false,
         "mean_ms": 53.7
       },
-      "resting_hr": {
+      "non_rem_hr": {
         "values_used": 3,
-        "mean": 57.67,
+        "winsorized_values": 0,
+        "mean": 55.67,
         "sd": 2,
         "sd_floor_applied": true
       },
       "respiratory_rate": {
         "values_used": 3,
-        "mean": 14.8,
+        "winsorized_values": 1,
+        "mean": 14.81,
         "sd": 0.4,
         "sd_floor_applied": true
       }
@@ -181,7 +232,10 @@
     "intent": "maintain",
     "position": null,
     "status": "unavailable",
-    "reason": "insufficient_baseline"
+    "reason": "insufficient_baseline",
+    "basis": "recovery",
+    "chronic_trimp": 83.3,
+    "acute_trimp": 83.3
   },
   "sleep": {
     "stage_typical": {
@@ -217,6 +271,22 @@
       }
     },
     "performance": {
+      "value": 95,
+      "band": "high",
+      "status": "ok",
+      "reason": null,
+      "weights": {
+        "sufficiency": 0.7,
+        "consistency": 0.15,
+        "efficiency": 0.15
+      },
+      "parts": {
+        "sufficiency": 94,
+        "consistency": 93,
+        "efficiency": 100
+      }
+    },
+    "sufficiency": {
       "value": 94,
       "band": "high",
       "status": "ok",
@@ -228,6 +298,7 @@
       "total_minutes": 442,
       "baseline_minutes": 450,
       "strain_extra_minutes": 4,
+      "debt_minutes": 63,
       "debt_extra_minutes": 16,
       "nap_credit_minutes": 28,
       "previous_cycle_strain": 11,
@@ -236,13 +307,13 @@
     "efficiency_pct": 95,
     "efficiency_band": "high",
     "consistency": {
-      "value": 86,
+      "value": 93,
       "band": "high",
       "status": "ok",
       "reason": null,
       "nights_used": 4,
-      "bedtime_sd_minutes": 14.9,
-      "wake_sd_minutes": 19.7
+      "pairs_used": 3,
+      "sri": 93
     },
     "stages": {
       "awake": {
@@ -279,7 +350,26 @@
     "minutes_to_fall_asleep": 4,
     "bedtime": "2026-03-09T23:12:00Z",
     "wake_time": "2026-03-10T06:29:00Z",
-    "naps": []
+    "naps": [],
+    "sleeping_hr": {
+      "status": "ok",
+      "reason": null,
+      "mean_bpm": 52,
+      "lowest_bpm": 49,
+      "lowest_at": "2026-03-10T00:22:00Z",
+      "asleep_after_lowest_minutes": 344,
+      "resting_hr_bpm": 56,
+      "below_resting_pct": 100,
+      "daytime_mean_bpm": 75,
+      "drop_from_daytime_pct": 30,
+      "asleep_covered_minutes": 415,
+      "daytime_covered_minutes": 866
+    },
+    "hrv_detail": {
+      "average_ms": 56,
+      "deep_sleep_ms": 63,
+      "entropy": 2.9
+    }
   },
   "sleep_plan": {
     "status": "ok",
@@ -329,6 +419,15 @@
         "baseline_values": 3,
         "position": "no_baseline"
       },
+      "non_rem_hr": {
+        "value": 54,
+        "unit": "bpm",
+        "status": "available",
+        "range_low": null,
+        "range_high": null,
+        "baseline_values": 3,
+        "position": "no_baseline"
+      },
       "respiratory_rate": {
         "value": 15.2,
         "unit": "breaths_per_minute",
@@ -338,21 +437,12 @@
         "baseline_values": 3,
         "position": "no_baseline"
       },
-      "resting_hr": {
-        "value": 56,
-        "unit": "bpm",
-        "status": "available",
-        "range_low": null,
-        "range_high": null,
-        "baseline_values": 3,
-        "position": "no_baseline"
-      },
       "skin_temp_deviation": {
-        "value": 0.15,
+        "value": 0.2,
         "unit": "celsius_deviation",
         "status": "available",
-        "range_low": -0.25,
-        "range_high": 0.25,
+        "range_low": -0.3,
+        "range_high": 0.3,
         "baseline_values": null,
         "position": "within"
       },
@@ -363,7 +453,9 @@
         "range_low": null,
         "range_high": null,
         "baseline_values": 3,
-        "position": "no_baseline"
+        "position": "no_baseline",
+        "night_low": 94.9,
+        "night_high": 97.8
       }
     },
     "outside_range": [],
@@ -460,7 +552,8 @@
         "platform": "FITBIT",
         "form_factor": "FITNESS_BAND"
       },
-      "has_gps": false
+      "has_gps": false,
+      "comparison": null
     }
   ],
   "strength_minutes": 0,
@@ -482,63 +575,99 @@
     "metrics": {
       "recovery": {
         "mean": null,
-        "available_days": 0
+        "available_days": 0,
+        "steady": null,
+        "scale": "linear"
       },
       "strain": {
         "mean": null,
-        "available_days": 2
+        "available_days": 2,
+        "steady": null,
+        "scale": "linear"
       },
       "sleep_performance": {
         "mean": null,
-        "available_days": 3
+        "available_days": 3,
+        "steady": null,
+        "scale": "linear"
       },
       "asleep_minutes": {
         "mean": null,
-        "available_days": 3
+        "available_days": 3,
+        "steady": null,
+        "scale": "linear"
       },
       "efficiency_pct": {
         "mean": null,
-        "available_days": 3
+        "available_days": 3,
+        "steady": null,
+        "scale": "linear"
       },
       "restorative_minutes": {
         "mean": null,
-        "available_days": 3
+        "available_days": 3,
+        "steady": null,
+        "scale": "linear"
       },
       "hrv_rmssd_ms": {
         "mean": null,
-        "available_days": 3
+        "available_days": 3,
+        "steady": null,
+        "scale": "ratio"
       },
-      "resting_hr_bpm": {
+      "non_rem_hr_bpm": {
         "mean": null,
-        "available_days": 3
+        "available_days": 3,
+        "steady": null,
+        "scale": "linear"
       },
       "respiratory_rate_bpm": {
         "mean": null,
-        "available_days": 3
+        "available_days": 3,
+        "steady": null,
+        "scale": "linear"
       },
       "spo2_pct": {
         "mean": null,
-        "available_days": 3
+        "available_days": 3,
+        "steady": null,
+        "scale": "linear"
       },
       "skin_temp_deviation_c": {
         "mean": null,
-        "available_days": 3
+        "available_days": 3,
+        "steady": null,
+        "scale": "linear"
       },
       "steps": {
         "mean": null,
-        "available_days": 1
+        "available_days": 1,
+        "steady": null,
+        "scale": "linear"
       },
       "zones_1_3_minutes": {
         "mean": null,
-        "available_days": 2
+        "available_days": 2,
+        "steady": null,
+        "scale": "linear"
       },
       "zones_4_5_minutes": {
         "mean": null,
-        "available_days": 2
+        "available_days": 2,
+        "steady": null,
+        "scale": "linear"
       },
       "strength_minutes": {
         "mean": null,
-        "available_days": 3
+        "available_days": 3,
+        "steady": null,
+        "scale": "linear"
+      },
+      "sleep_sufficiency": {
+        "mean": null,
+        "available_days": 3,
+        "steady": null,
+        "scale": "linear"
       }
     }
   }

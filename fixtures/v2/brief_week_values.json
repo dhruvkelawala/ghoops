@@ -1,8 +1,8 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "kind": "brief",
   "source": "google_health_v4",
-  "score_version": "2.4.1",
+  "score_version": "3.1.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "synthetic_fixture": true,
@@ -19,7 +19,7 @@
     "reason": null,
     "band": "high",
     "calibrating": false,
-    "value": 69
+    "value": 70
   },
   "strain": {
     "status": "ok",
@@ -34,14 +34,14 @@
     "reason": "low_coverage",
     "intent": "maintain",
     "position": null,
-    "low": 12.8,
-    "high": 15.8
+    "low": 12.9,
+    "high": 15.9
   },
   "sleep": {
     "status": "ok",
     "reason": null,
     "band": "high",
-    "performance": 91,
+    "performance": 93,
     "asleep_minutes": 419,
     "need_minutes": 460
   },
@@ -51,8 +51,8 @@
       "direction": "near",
       "days_7": 6,
       "days_30": 28,
-      "mean_7": 57.8,
-      "mean_30": 61.6
+      "mean_7": 58.5,
+      "mean_30": 62.2
     },
     "hrv_rmssd_ms": {
       "direction": "near",
@@ -61,19 +61,19 @@
       "mean_7": 51.1,
       "mean_30": 52.1
     },
-    "resting_hr_bpm": {
+    "non_rem_hr_bpm": {
       "direction": "near",
-      "days_7": 7,
-      "days_30": 30,
-      "mean_7": 56,
-      "mean_30": 56.1
+      "days_7": 6,
+      "days_30": 28,
+      "mean_7": 54.3,
+      "mean_30": 54.3
     },
     "sleep_performance": {
       "direction": "near",
       "days_7": 6,
       "days_30": 28,
-      "mean_7": 93.5,
-      "mean_30": 93.3
+      "mean_7": 95,
+      "mean_30": 94.8
     },
     "asleep_minutes": {
       "direction": "near",
@@ -135,11 +135,11 @@
     },
     "metrics": {
       "recovery": {
-        "value": 57.8,
+        "value": 58.5,
         "available_days": 6,
-        "last_week": 59.5,
-        "change": -1.7,
-        "usual": 62.5
+        "last_week": 59.8,
+        "change": -1.3,
+        "usual": 63
       },
       "strain": {
         "value": 0,
@@ -149,11 +149,11 @@
         "usual": null
       },
       "sleep_performance": {
-        "value": 93.5,
+        "value": 95,
         "available_days": 6,
-        "last_week": 94,
-        "change": -0.5,
-        "usual": 93.3
+        "last_week": 95.2,
+        "change": -0.2,
+        "usual": 94.8
       },
       "asleep_minutes": {
         "value": 431.8,
@@ -163,11 +163,11 @@
         "usual": 433
       },
       "sleep_consistency": {
-        "value": 90.3,
-        "available_days": 7,
-        "last_week": 90.3,
-        "change": 0,
-        "usual": 90
+        "value": 96.3,
+        "available_days": 4,
+        "last_week": 96,
+        "change": 0.3,
+        "usual": 96.2
       },
       "hrv_rmssd_ms": {
         "value": 51.1,
@@ -176,12 +176,12 @@
         "change": -0.4,
         "usual": 52.3
       },
-      "resting_hr_bpm": {
-        "value": 56,
-        "available_days": 7,
-        "last_week": 56,
+      "non_rem_hr_bpm": {
+        "value": 54.3,
+        "available_days": 6,
+        "last_week": 54.3,
         "change": 0,
-        "usual": 56.1
+        "usual": 54.1
       },
       "zones_1_3_minutes": {
         "value": 0,

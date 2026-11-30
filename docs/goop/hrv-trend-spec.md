@@ -1,6 +1,6 @@
 # ghoops: weekly HRV trend (issue #30)
 
-Status: draft, for lead review and the owner's approval of the mockup. Written 2026-11-22 against `main` at `b99a4e9` (`score_version` 2.3.0). The mockup is [mockups/hrv-trend.html](mockups/hrv-trend.html), rendered in `mockups/screens/hrv-trend-<key>.png`. No product code, golden, fixture or `score_version` changes with this document. The build plan is [hrv-trend-plan.md](hrv-trend-plan.md).
+Status: approved. The lead approved the spec on 2026-11-30 and the owner approved the mockup the same day: the HRV 7-DAY AVERAGE tile on Health and one sentence on Trends. Build it on today's Health screen and the current background look (background-spec §14 and §15). The mockup predates them. Written 2026-11-22 against `main` at `b99a4e9` (`score_version` 2.3.0). The mockup is [mockups/hrv-trend.html](mockups/hrv-trend.html), rendered in `mockups/screens/hrv-trend-<key>.png`. No product code, golden, fixture or `score_version` changes with this document. The build plan is [hrv-trend-plan.md](hrv-trend-plan.md).
 
 ## 0. The rule in plain words
 

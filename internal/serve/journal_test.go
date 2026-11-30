@@ -23,6 +23,7 @@ func TestJournalHTTPRequestCases(t *testing.T) {
 			Name, Date, Body string
 			Status           int
 			Field            *string
+			StartedOn        json.RawMessage `json:"started_on"`
 		}
 	}
 	if err = json.Unmarshal(raw, &file); err != nil || len(file.Cases) == 0 {
@@ -37,6 +38,15 @@ func TestJournalHTTPRequestCases(t *testing.T) {
 			}
 			if c.Field != nil && !strings.Contains(w.Body.String(), "Invalid journal field: "+*c.Field+".") {
 				t.Fatalf("want field %s: %s", *c.Field, w.Body)
+			}
+			if c.StartedOn != nil {
+				read := s.request("GET", "/v2/journal", "", "", true)
+				var got struct {
+					StartedOn json.RawMessage `json:"started_on"`
+				}
+				if read.Code != 200 || json.Unmarshal(read.Body.Bytes(), &got) != nil || !bytes.Equal(got.StartedOn, c.StartedOn) {
+					t.Fatalf("GET /v2/journal: want started_on %s, got %s (HTTP %d)", c.StartedOn, got.StartedOn, read.Code)
+				}
 			}
 		})
 	}
@@ -94,8 +104,41 @@ func TestJournalHTTPRoundTripReplayConflictAndSnapshot(t *testing.T) {
 	if w := s.request("PUT", path, `{"answers":{}}`, "application/json", true); w.Code != 200 || !strings.Contains(w.Body.String(), `"entry":null`) {
 		t.Fatal("empty answers must remove the entry", w.Body)
 	}
+	if w := s.request("GET", "/v2/journal", "", "", true); w.Code != 200 || !strings.Contains(w.Body.String(), `"started_on":"2026-03-09"`) {
+		t.Fatal("removing the last entry must keep started_on")
+	}
 	if strings.Contains(s.logs.String(), "alcohol") || strings.Contains(s.logs.String(), "sauna") {
 		t.Fatal("body in logs")
+	}
+}
+
+func BenchmarkJournalSnapshot(b *testing.B) {
+	for _, withBook := range []bool{false, true} {
+		name := "no_book"
+		if withBook {
+			name = "started_90_days_back"
+		}
+		b.Run(name, func(b *testing.B) {
+			s := newSleepServer(b, "full", "")
+			if withBook {
+				start := s.now.AddDate(0, 0, -90)
+				store := journal.Store{Dir: s.store.Dir, Vault: s.store.Vault}
+				if _, err := store.Put(b.Context(), start.Format(time.DateOnly), start, journal.Precondition{}, func(map[string]bool) (map[string]bool, error) {
+					return map[string]bool{"alcohol": true}, nil
+				}); err != nil {
+					b.Fatal(err)
+				}
+			}
+			if w := s.request("GET", "/v2/snapshot", "", "", true); w.Code != 200 {
+				b.Fatal("warmup snapshot", w.Code)
+			}
+			b.ResetTimer()
+			for b.Loop() {
+				if w := s.request("GET", "/v2/snapshot", "", "", true); w.Code != 200 {
+					b.Fatal("snapshot", w.Code)
+				}
+			}
+		})
 	}
 }
 

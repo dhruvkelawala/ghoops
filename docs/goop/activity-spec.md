@@ -67,7 +67,7 @@ ghoops gains a WHOOP-style **Start Activity** flow. The owner picks a sport and 
    - **Otherwise:**
      1. The phone stores the session locally (§6.3) and sends it to the Mac (§8).
      2. It pushes the workout screen for the new entry (F).
-     3. It ends the Live Activity, showing the final state for 15 minutes.
+     3. It ends the Live Activity. The Lock Screen shows the sport, frozen timer and final values for 15 minutes (§7).
 7. **Saved workout (F).** This is the existing workout screen (spec.md §8.5) with these changes:
    - **Subtitle:** `<start> to <end> · Started in ghoops`.
    - **Banner** under the nav, with a blue tint and `arrow.triangle.2.circlepath`. Its text depends on state:
@@ -208,12 +208,12 @@ The ended session goes into `activities-local.json` in the App Group. It holds:
 
 **Clean-up:** entries are removed 7 days after `end` once uploaded.
 
-**Pending on Home:** Home rows for pending entries come from this file, with the chip `WAITING FOR MAC` (`labelSmall` `warn`) in place of the times.
+**Pending on Home.** Home rows for pending entries come from this file, with `PENDING` (`labelMicro`, `caution`) in place of the times.
 
 ## 7. Live Activity (widget extension, ActivityKit)
 
 - **Attributes:** `id`, `exerciseType`, `displayName`, `start`.
-- **Content state:** `bpm?`, `zone?` (0–5), `strainEstimate?`, `avgHR?`, `pausedTotal` (seconds), `isPaused` and `hrState`, plus optional `dayStrain`, `targetLow`, `targetHigh` and `targetWithin` (nil without a target; parity1-spec §8.4).
+- **Content state:** `bpm?`, `zone?` (0–5), `strainEstimate?`, `avgHR?`, `pausedTotal` (seconds), `isPaused`, `hrState` and `endedAt?`. The optional target fields are `dayStrain`, `targetLow`, `targetHigh` and `targetWithin` (parity1-spec §8.4).
 - **Lock Screen (D):**
   - **Top row:** heart (Zone 5 orange) and bpm in S 40 with `bpm`; at the right, a capsule with a stopwatch and the elapsed time. The time is `Text(timerInterval:)` from `start + pausedTotal`, so it counts without updates. While paused it shows a fixed elapsed time with the label `PAUSED`.
   - **Middle:** a zone meter with a white marker at the current zone, and the zone name below it. The label reads `ZONE —` without a zone, `NO HR` without heart rate and `RECONNECTING` when the signal is lost (live-hr-spec §4.1).
@@ -226,7 +226,8 @@ The ended session goes into `activities-local.json` in the App Group. It holds:
   - expanded: the Lock Screen's top and bottom rows, plus the status line when heart rate is lost or absent (live-hr-spec §4.2).
 - **Updates:** local `activity.update` at most once every 2 s, and only when a field or the stale date changes. The stale date is 10 s after the last reading (live-hr-spec D6).
 - **Target crossing:** once per session, entering the target from below sends the Live Activity alert immediately, outside the 2s throttle, and plays a success haptic when the app is active. No notification permission prompt. Crossing rules and exact alert copy: parity1-spec §5.2 and §2.3.
-- **On End:** the final state is shown, with `dismissalPolicy` set to `.after(end + 15 min)`.
+- **On End.** A saved session shows the sport symbol and name, its active time with `ENDED` under it, and the final values in the bottom row. The note takes the meter's place at the same height. It reads `Saved on your phone. Final Strain comes from your Mac.` With no estimate, it reads `Saved on your phone. Strain needs your Mac.` The compact leading view shows the sport symbol and `ENDED`, and the trailing view shows the frozen time. See [live-polish-spec.md](live-polish-spec.md) §2.
+  - A saved session uses `.after(end + 15 min)`. A session too short to save dismisses immediately.
 - **No Live Activities:** if the owner has turned Live Activities off, the session still runs; only the Lock Screen view is missing.
 
 ## 8. Mac side: contract additions (schema 2, additive)
@@ -349,6 +350,6 @@ They are for testing and for assistants.
 4. A ghoops activity hides overlapping recorded workouts and detected efforts (overlap ≥ 50 % of the shorter one), so a session the band also auto-logs appears once, with the owner's label.
 5. Sessions shorter than the Mac's minimum are discarded, and sessions end automatically at its maximum or at the 12-hour recording span ([live-polish-spec.md](live-polish-spec.md) §3).
 6. Activities are stored in a separate encrypted file, so writes never contend with the collector.
-7. **Not mocked, using existing components:** DELETE ACTIVITY on the workout screen, the `WAITING FOR MAC` chip, the `Too short to save.` banner and the banner states in §4.3. These use existing styles.
+7. **Not mocked, using existing components:** DELETE ACTIVITY on the workout screen, the `PENDING` chip, the `Too short to save.` banner and the banner states in §4.3. These use existing styles.
 8. Recent sports come from the last 30 days of workouts.
 9. Adding an activity after the fact and editing times are specified in [edit-spec.md](edit-spec.md). Writing to Google, GPS distance and pace, calories, Apple Watch and audio cues remain out of scope.

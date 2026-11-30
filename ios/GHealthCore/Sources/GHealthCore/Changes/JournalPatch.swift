@@ -1,20 +1,12 @@
 import Foundation
 
-/// The JOURNAL sheet's working answers for one journal date (journal-spec §8.3).
-public struct JournalDraft: Sendable, Equatable {
-    public let date: String
-    public let behaviours: [JournalBehaviour]
-    public let stored: JournalEntry?
-    /// Starts from every stored answer, including behaviours the sheet does not show, so a PUT keeps them.
-    public private(set) var answers: [String: Bool]
-
-    public init(journal: Journal, date: String) {
-        self.date = date; behaviours = journal.behaviours; stored = journal.entry(on: date)
-        answers = stored?.answers ?? [:]
+public enum JournalTap {
+    /// A tap replaces the entire date's answers, retaining answers for hidden behaviours.
+    public static func body(for date: String, stored: JournalEntry?, pending: [JournalPatch], key: String, isOn: Bool) -> JournalBody {
+        var answers = pending.last { $0.date == date }?.answers ?? stored?.answers ?? [:]
+        answers[key] = isOn ? true : nil
+        return JournalBody(answers: answers)
     }
-    public mutating func answer(_ key: String, _ value: Bool) { answers[key] = value }
-    public var changed: Bool { answers != (stored?.answers ?? [:]) }
-    public var body: JournalBody { JournalBody(answers: answers, ifUpdatedAt: stored?.updatedAt) }
 }
 
 /// The phone's answers for one date, shown over `snapshot.journal` until the Mac's copy arrives.
@@ -33,9 +25,9 @@ public struct JournalPatch: Codable, Sendable, Equatable {
 }
 
 extension ChangeBuilder {
-    public static func journal(_ draft: JournalDraft, serverURL: String, now: Date) -> PendingChange {
-        PendingChange(kind: .journal, request: .putJournal(draft.date, draft.body), targets: ["journal-\(draft.date)"], cycleDates: [],
-                      name: GoopFormat.dateLabel(draft.date, format: "EEE d MMM"),
-                      journalPatch: JournalPatch(date: draft.date, answers: draft.answers, updatedAt: now), serverURL: serverURL, createdAt: now)
+    public static func journal(date: String, body: JournalBody, serverURL: String, now: Date) -> PendingChange {
+        PendingChange(kind: .journal, request: .putJournal(date, body), targets: ["journal-\(date)"], cycleDates: [],
+                      name: JournalText.dateLabel(date),
+                      journalPatch: JournalPatch(date: date, answers: body.answers, updatedAt: now), serverURL: serverURL, createdAt: now)
     }
 }

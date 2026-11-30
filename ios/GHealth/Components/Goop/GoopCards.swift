@@ -7,16 +7,17 @@ struct GoopHomeDials: View {
     var day: Day?
     var fixture = false
     var dimmed = false
+    var wells = false
     var action: (GoopScore) -> Void
     var body: some View {
-        let sleep = day.map { SleepScore($0).performance }
+        let sleep = day?.sleep.performance
         HStack(alignment: .top, spacing: 0) {
             dial(.sleep, value: sleep?.value.map(Double.init), caption: sleep.flatMap { $0.value == nil ? ReasonText.score($0.reason, status: $0.status) : nil })
             Spacer(minLength: 0)
             dial(.recovery, value: day?.recovery.value.map(Double.init), caption: recoveryCaption)
             Spacer(minLength: 0)
             dial(.strain, value: day?.strain.value, caption: day.flatMap { $0.strain.value == nil ? ReasonText.score($0.strain.reason, status: $0.strain.status) : $0.strain.confidence == .low ? "Low data" : nil })
-        }.padding(.horizontal, 29)
+        }.padding(.horizontal, GoopHomeDialLayout.endInset)
     }
     private var recoveryCaption: String? {
         guard let recovery = day?.recovery else { return nil }
@@ -29,19 +30,66 @@ struct GoopHomeDials: View {
         let caption = updating.contains(score.rawValue.lowercased()) ? "UPDATING" : pending ? nil : caption
         return Button { action(score) } label: {
             VStack(spacing: 0) {
-                ZStack {
-                    ScoreRing(value: value, maximum: score.maximum, color: score.color(band: day?.recovery.band), fixture: fixture)
-                    ScoreText(value: value, percent: score != .strain)
-                }.opacity(dimmed ? Goop.Opacity.stale : 1)
-                HStack(spacing: 4) {
-                    Text(score.rawValue.uppercased()).goop(.labelDial).lineLimit(1).minimumScaleFactor(0.7)
-                    GoopSymbol(name: "chevron.right", size: 11, color: Goop.Color.chevronDial)
-                }.padding(.top, 12)
-                if let caption { Text(caption).goop(.captionDial).foregroundStyle(Goop.Color.text2).multilineTextAlignment(.center).frame(width: 110).lineLimit(2).padding(.top, 4) }
-            }.frame(width: 92)
+                face(score, value: value)
+                VStack(spacing: 0) {
+                    HStack(spacing: 4) {
+                        Text(score.rawValue.uppercased()).goop(.labelDial).lineLimit(1).minimumScaleFactor(0.7)
+                        GoopSymbol(name: "chevron.right", size: 11, color: Goop.Color.chevronDial)
+                    }
+                    if let caption {
+                        Text(caption).goop(.captionDial).foregroundStyle(Goop.Color.text2).multilineTextAlignment(.center)
+                            .frame(width: 110).lineLimit(2).padding(.top, 4)
+                    }
+                }.background { if wells { GoopDialWell.pill } }.padding(.top, 12)
+            }.frame(width: ScoreRing.Variant.home.diameter)
+                .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("\(score.rawValue.lowercased())-link")
             .accessibilityLabel(score.label(value: value, band: day?.recovery.band, strainBand: day?.strain.band, inProgress: day?.strain.status == .inProgress))
             .accessibilityHint(caption ?? "")
+    }
+
+    @ViewBuilder private func face(_ score: GoopScore, value: Double?) -> some View {
+        let ring = ZStack {
+            ScoreRing(value: value, maximum: score.maximum, color: score.color(band: day?.recovery.band), fixture: fixture)
+            ScoreText(value: value, percent: score != .strain)
+        }.opacity(dimmed ? Goop.Opacity.stale : 1)
+
+        if wells && dimmed {
+            let diameter = ScoreRing.Variant.home.diameter
+            GoopDialWell.disc.overlay { ring }
+                .drawingGroup(colorMode: .linear)
+                .frame(width: diameter, height: diameter)
+        } else {
+            ring.background { if wells { GoopDialWell.disc } }
+        }
+    }
+}
+
+private enum GoopDialWell {
+    static let pillCorner: CGFloat = 10
+    static let pillOpacity: Double = 0.90
+    static let pillOutset = CGSize(width: 9, height: 5)
+    static let pillBlur: CGFloat = 5
+    static let discStops: [(outset: CGFloat, opacity: Double)] = [(4, 0.95), (9, 0.80), (15, 0.45), (20, 0.15), (24, 0)]
+
+    static var disc: some View {
+        let ringRadius = ScoreRing.Variant.home.diameter / 2
+        let radius = ringRadius + (discStops.last?.outset ?? 0)
+        let stops = discStops.map { stop in
+            Gradient.Stop(color: Goop.Color.dialWell.opacity(stop.opacity), location: (ringRadius + stop.outset) / radius)
+        }
+        return RadialGradient(stops: stops, center: .center, startRadius: 0, endRadius: radius)
+            .frame(width: radius * 2, height: radius * 2)
+            .accessibilityHidden(true)
+    }
+
+    static var pill: some View {
+        RoundedRectangle(cornerRadius: pillCorner)
+            .fill(Goop.Color.dialWell.opacity(pillOpacity))
+            .padding(.horizontal, -pillOutset.width)
+            .padding(.vertical, -pillOutset.height)
+            .blur(radius: pillBlur)
+            .accessibilityHidden(true)
     }
 }
 
@@ -79,7 +127,7 @@ struct GoopMonitorCard: View {
     var loading = false
     var action: () -> Void
     var body: some View {
-        let tint = health.map { Goop.color($0.color) } ?? Goop.Color.dayHR
+        let tint = health.map { $0.color == .neutral ? Goop.Color.text2 : Goop.color($0.color) } ?? Goop.Color.dayHR
         Button(action: action) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 8) {
@@ -102,7 +150,7 @@ struct GoopMonitorCard: View {
                     }.fixedSize(horizontal: false, vertical: true)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.top, 15).padding(.horizontal, 16).padding(.bottom, 16)
-                .background(Goop.Gradient.monitor, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusMonitor))
+                .background { GoopCardGround(kind: .monitor, radius: Goop.Metric.radiusMonitor) }
         }.buttonStyle(.plain).accessibilityIdentifier(health == nil ? "monitor-dayhr-link" : "monitor-health-link")
             .accessibilityLabel(accessible)
     }
@@ -132,27 +180,42 @@ struct GoopPair<Leading: View, Trailing: View>: View {
 struct GoopComparison: View {
     var direction: ComparisonDirection
     var metric: TrendMetricKey
+    var markColor: GoopColorRole? = nil
     var body: some View {
-        GoopSymbol(name: direction == .equal ? "circle.fill" : direction == .up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill", size: direction == .equal ? 6 : 8, color: Goop.color(direction.color(for: metric)), weight: .regular)
+        GoopSymbol(name: direction == .equal ? "circle.fill" : direction == .up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill", size: direction == .equal ? 6 : 8, color: Goop.color(markColor ?? direction.color(for: metric)), weight: .regular)
+    }
+}
+
+struct GoopComparisonReference {
+    var mean: Double?
+    var band: ComparisonMetric? = nil
+    var constants: ComparisonConstants? = nil
+    var openCycle = false
+
+    func direction(for value: Double?, metric: TrendMetricKey) -> ComparisonDirection? {
+        if openCycle && metric.group == .strain { return nil }
+        return Steady.direction(value: value, reference: mean, steady: band?.steady, scale: band?.scale)
     }
 }
 
 struct GoopValue: View {
     var metric: TrendMetricKey
     var value: Double?
-    var mean: Double?
+    var reference: GoopComparisonReference
     var style: Goop.TextStyle = .valueRow
     var compareStyle: Goop.TextStyle = .compareRow
     var gap: CGFloat = 8
     var dimmed = false
     var body: some View {
+        let direction = reference.direction(for: value, metric: metric)
         VStack(alignment: .trailing, spacing: 0) {
             HStack(spacing: gap) {
-                Text(metric.display(value)).goop(style)
-                if let direction = GoopFormat.direction(value, mean: mean, metric: metric) { GoopComparison(direction: direction, metric: metric) }
+                Text(metric.display(value, decimals: metric.decimals(comparison: reference.constants))).goop(style)
+                if let direction { GoopComparison(direction: direction, metric: metric) }
             }
-            if GoopFormat.direction(value, mean: mean, metric: metric) != nil {
-                Text(metric.display(mean)).goop(compareStyle).foregroundStyle(Goop.Color.text2).padding(.trailing, gap == 6 ? 14 : 17)
+            if value != nil, let mean = reference.mean {
+                Text(metric.display(mean, decimals: metric.decimals(comparison: reference.constants))).goop(compareStyle).foregroundStyle(Goop.Color.text2)
+                    .padding(.trailing, direction == nil ? 0 : gap == 6 ? 14 : 17)
             }
         }.opacity(dimmed ? Goop.Opacity.stale : 1)
     }
@@ -162,11 +225,12 @@ struct GoopMetricRow: View {
     var metric: TrendMetricKey
     var title: String? = nil
     var value: Double?
-    var mean: Double? = nil
+    var reference = GoopComparisonReference(mean: nil)
     let windowDays: Int?
     var level: SleepLevel? = nil
     var sleep = false
     var tile = false
+    var note: String? = nil
     var hint = ""
     var status: String? = nil
     var dimmed = false
@@ -180,14 +244,17 @@ struct GoopMetricRow: View {
                 } else { HStack(spacing: tile ? 12 : 11) { label; Spacer(minLength: 0); values } }
             }.frame(maxWidth: .infinity, minHeight: tile ? 62 : 57, alignment: .leading)
                 .padding(.horizontal, tile ? 16 : 0).padding(.vertical, typeSize.isAccessibilitySize ? 12 : 0)
-                .background { if tile { RoundedRectangle(cornerRadius: Goop.Metric.radiusTile).fill(Goop.Gradient.tile) } }
+                .background { if tile { GoopCardGround(kind: .tile, radius: Goop.Metric.radiusTile) } }
         }.buttonStyle(.plain).accessibilityIdentifier("\(tile ? "tile" : "contributor")-\(metric.rawValue)")
             .accessibilityLabel(accessible).accessibilityHint(hint)
     }
     private var label: some View {
         HStack(spacing: tile ? 12 : 11) {
             GoopSymbol(name: metric.icon, size: metric == .steps ? 13 : metric == .strength ? 14 : metric == .hrv || metric == .sleepPerformance || metric == .consistency ? 17 : 16).frame(width: 18)
-            Text((title ?? metric.name).uppercased()).goop(.labelCard).lineLimit(2).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text((title ?? metric.name).uppercased()).goop(.labelCard).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                if let note { Text(note).goop(.rowNote).foregroundStyle(Goop.Color.text2) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
     private var values: some View {
@@ -199,15 +266,21 @@ struct GoopMetricRow: View {
                     Text(status).goop(.labelMicro)
                 }.foregroundStyle(Goop.Color.text2)
             } else {
-                GoopValue(metric: metric, value: value, mean: sleep ? nil : mean, compareStyle: tile ? .compareTile : .compareRow, gap: tile ? 6 : 8, dimmed: dimmed)
+                GoopValue(metric: metric, value: value, reference: sleep ? .init(mean: nil) : reference, compareStyle: tile ? .compareTile : .compareRow, gap: tile ? 6 : 8, dimmed: dimmed)
             }
         }
     }
     private var accessible: String {
         if let status { return "\(metric == .strength ? "Strength" : title ?? metric.name), \(status.lowercased())" }
-        var label = "\(title ?? metric.name), \(metric.display(value, includeUnit: true))"
+        var label = "\(title ?? metric.name), \(metric.display(value, includeUnit: true, decimals: metric.decimals(comparison: reference.constants)))"
         if sleep { if let level { label += ", \(level.rawValue.lowercased())" } }
-        else if let direction = GoopFormat.direction(value, mean: mean, metric: metric) { label += ", \(direction == .equal ? "same" : direction == .up ? "up" : "down") \(EngineText.comparisonSpoken(windowDays)) \(metric.display(mean, includeUnit: true))" }
+        else if value != nil, let mean = reference.mean {
+            if let direction = reference.direction(for: value, metric: metric) {
+                label += ", \(direction == .equal ? "same" : direction == .up ? "up" : "down") "
+            } else { label += ", " }
+            label += "\(EngineText.comparisonSpoken(windowDays)) \(metric.display(mean, includeUnit: true, decimals: metric.decimals(comparison: reference.constants)))"
+        }
+        if let note { label += ", \(note.lowercased())" }
         return label
     }
 }
@@ -226,18 +299,22 @@ struct GoopLevelSegments: View {
 
 struct GoopNotchedCard<Content: View>: View {
     @ViewBuilder var content: () -> Content
+    @Environment(\.goopInnerCard) private var innerCard
     var body: some View {
         VStack(spacing: 0, content: content).padding(.top, 4).padding(.horizontal, 14).padding(.bottom, 14)
-            .background(GoopNotchShape().fill(Goop.Gradient.contributorFill))
+            .background { GoopCardGround(kind: .contributor, radius: Goop.Metric.radiusCard) }
             .overlay {
-                GoopNotchShape().stroke(Goop.Color.contributorBorder, lineWidth: 1)
-                GeometryReader { geometry in
-                    Path { path in
-                        path.move(to: CGPoint(x: geometry.size.width / 2 - 9, y: 0))
-                        path.addLine(to: CGPoint(x: geometry.size.width / 2, y: -9))
-                        path.addLine(to: CGPoint(x: geometry.size.width / 2 + 9, y: 0))
-                    }.stroke(Goop.Color.notchBorder, lineWidth: 1)
-                }.accessibilityHidden(true)
+                // Over the echo the rim light replaces the border; Classic and Reduce Transparency keep it.
+                if innerCard.map(\.reduceTransparency) ?? true {
+                    GoopNotchShape().stroke(Goop.Color.contributorBorder, lineWidth: 1)
+                    GeometryReader { geometry in
+                        Path { path in
+                            path.move(to: CGPoint(x: geometry.size.width / 2 - 9, y: 0))
+                            path.addLine(to: CGPoint(x: geometry.size.width / 2, y: -9))
+                            path.addLine(to: CGPoint(x: geometry.size.width / 2 + 9, y: 0))
+                        }.stroke(Goop.Color.notchBorder, lineWidth: 1)
+                    }.accessibilityHidden(true)
+                }
             }
     }
 }
@@ -294,7 +371,7 @@ struct GoopInsightCard: View {
             Text(text).goop(.body).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("insight-text")
             Button(action: action) { HStack(spacing: 8) { Text(actionTitle).goop(.labelAction); GoopSymbol(name: "arrow.right", size: 13, color: Goop.Color.insightAction) }.foregroundStyle(Goop.Color.insightAction).contentShape(Rectangle().inset(by: -14)) }.accessibilityIdentifier("insight-action").accessibilityLabel(actionTitle.lowercased().capitalized)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 15).padding(.horizontal, 16)
-            .background(Goop.Gradient.insightFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusInsight))
+            .background { GoopCardGround(kind: .insight, radius: Goop.Metric.radiusInsight) }
             .overlay { RoundedRectangle(cornerRadius: Goop.Metric.radiusInsight).strokeBorder(Goop.Gradient.insightBorder, lineWidth: 1.5) }.buttonStyle(.plain)
     }
 }
@@ -303,7 +380,7 @@ struct GoopCard<Content: View>: View {
     var padding: CGFloat = 16
     var bottomPadding: CGFloat? = nil
     @ViewBuilder var content: () -> Content
-    var body: some View { VStack(alignment: .leading, spacing: 0, content: content).frame(maxWidth: .infinity, alignment: .leading).padding(.top, padding).padding(.horizontal, padding).padding(.bottom, bottomPadding ?? padding).background(Goop.Gradient.card, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusCard)) }
+    var body: some View { VStack(alignment: .leading, spacing: 0, content: content).frame(maxWidth: .infinity, alignment: .leading).padding(.top, padding).padding(.horizontal, padding).padding(.bottom, bottomPadding ?? padding).background { GoopCardGround(kind: .card, radius: Goop.Metric.radiusCard) } }
 }
 
 struct GoopDivider: View {

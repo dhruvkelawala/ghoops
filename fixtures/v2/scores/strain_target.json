@@ -1,8 +1,99 @@
 {
   "kind": "score_vectors",
-  "score_version": "2.4.1",
+  "score_version": "3.1.0",
   "synthetic_fixture": true,
   "cases": [
+    {
+      "name": "load_below_threshold",
+      "input": {
+        "recovery": {"value": 50, "status": "ok"},
+        "strain_value": 12,
+        "intent": "maintain",
+        "load": {"chronic_trimp": 100, "acute_trimp": 100, "loads_counted": 27}
+      },
+      "expected": {
+        "low": 10.5, "high": 13.5, "intent": "maintain", "position": "within", "status": "ok",
+        "basis": "recovery", "chronic_trimp": 100, "acute_trimp": 100
+      }
+    },
+    {
+      "name": "load_at_threshold",
+      "input": {
+        "recovery": {"value": 50, "status": "ok"},
+        "strain_value": 13.4,
+        "intent": "maintain",
+        "load": {"chronic_trimp": 100, "acute_trimp": 100, "loads_counted": 28}
+      },
+      "expected": {
+        "low": 10.3, "high": 13.3, "intent": "maintain", "position": "above", "status": "ok",
+        "basis": "load", "chronic_trimp": 100, "acute_trimp": 100
+      }
+    },
+    {
+      "name": "load_adjusts_for_recovery_and_fatigue",
+      "input": {
+        "recovery": {"value": 80, "status": "ok"},
+        "strain_value": 12.8,
+        "intent": "maintain",
+        "load": {"chronic_trimp": 100, "acute_trimp": 180, "loads_counted": 38}
+      },
+      "expected": {
+        "low": 9.8, "high": 12.8, "intent": "maintain", "position": "within", "status": "ok",
+        "basis": "load", "chronic_trimp": 100, "acute_trimp": 180
+      }
+    },
+    {
+      "name": "load_caps_fatigue_at_zero_and_applies_intent",
+      "input": {
+        "recovery": {"value": 80, "status": "ok"},
+        "strain_value": 11.2,
+        "intent": "overreach",
+        "load": {"chronic_trimp": 100, "acute_trimp": 80, "loads_counted": 28}
+      },
+      "expected": {
+        "low": 13.5, "high": 16.5, "intent": "overreach", "position": "below", "status": "ok",
+        "basis": "load", "chronic_trimp": 100, "acute_trimp": 80
+      }
+    },
+    {
+      "name": "load_clamps_negative_trimp_and_strain",
+      "input": {
+        "recovery": {"value": 10, "status": "ok"},
+        "strain_value": 5.0,
+        "strain_confidence": "low",
+        "intent": "restore",
+        "load": {"chronic_trimp": 20, "acute_trimp": 100, "loads_counted": 28}
+      },
+      "expected": {
+        "low": 0, "high": 0, "intent": "restore", "status": "ok", "reason": "low_coverage",
+        "basis": "load", "chronic_trimp": 20, "acute_trimp": 100
+      }
+    },
+    {
+      "name": "load_clamps_high_strain_at_21",
+      "input": {
+        "recovery": {"value": 100, "status": "ok"},
+        "strain_value": 21,
+        "intent": "overreach",
+        "load": {"chronic_trimp": 700, "acute_trimp": 700, "loads_counted": 28}
+      },
+      "expected": {
+        "low": 21, "high": 21, "intent": "overreach", "position": "within", "status": "ok",
+        "basis": "load", "chronic_trimp": 700, "acute_trimp": 700
+      }
+    },
+    {
+      "name": "load_keeps_basis_when_recovery_is_pending",
+      "input": {
+        "recovery": {"status": "pending", "reason": "no_sleep"},
+        "intent": "maintain",
+        "load": {"chronic_trimp": 100, "acute_trimp": 80, "loads_counted": 28}
+      },
+      "expected": {
+        "intent": "maintain", "status": "pending", "reason": "no_sleep",
+        "basis": "load", "chronic_trimp": 100, "acute_trimp": 80
+      }
+    },
     {
       "name": "medium_maintain",
       "input": {
@@ -20,7 +111,8 @@
         "intent": "maintain",
         "position": "within",
         "status": "ok",
-        "reason": null
+        "reason": null,
+        "basis": "recovery"
       }
     },
     {
@@ -40,7 +132,8 @@
         "intent": "restore",
         "position": "above",
         "status": "ok",
-        "reason": null
+        "reason": null,
+        "basis": "recovery"
       }
     },
     {
@@ -60,7 +153,8 @@
         "intent": "overreach",
         "position": "below",
         "status": "ok",
-        "reason": null
+        "reason": null,
+        "basis": "recovery"
       }
     },
     {
@@ -80,7 +174,8 @@
         "intent": "maintain",
         "position": "within",
         "status": "ok",
-        "reason": null
+        "reason": null,
+        "basis": "recovery"
       }
     },
     {
@@ -100,7 +195,8 @@
         "intent": "maintain",
         "position": "within",
         "status": "ok",
-        "reason": null
+        "reason": null,
+        "basis": "recovery"
       }
     },
     {
@@ -120,7 +216,8 @@
         "intent": "maintain",
         "position": "above",
         "status": "ok",
-        "reason": null
+        "reason": null,
+        "basis": "recovery"
       }
     },
     {
@@ -140,7 +237,8 @@
         "intent": "overreach",
         "position": "within",
         "status": "ok",
-        "reason": null
+        "reason": null,
+        "basis": "recovery"
       }
     },
     {
@@ -160,7 +258,8 @@
         "intent": "restore",
         "position": null,
         "status": "ok",
-        "reason": null
+        "reason": null,
+        "basis": "recovery"
       }
     },
     {
@@ -180,7 +279,8 @@
         "intent": "maintain",
         "position": "below",
         "status": "ok",
-        "reason": null
+        "reason": null,
+        "basis": "recovery"
       }
     },
     {
@@ -200,7 +300,8 @@
         "intent": "maintain",
         "position": null,
         "status": "pending",
-        "reason": "no_sleep"
+        "reason": "no_sleep",
+        "basis": "recovery"
       }
     },
     {
@@ -220,7 +321,8 @@
         "intent": "maintain",
         "position": null,
         "status": "unavailable",
-        "reason": "insufficient_baseline"
+        "reason": "insufficient_baseline",
+        "basis": "recovery"
       }
     },
     {
@@ -241,7 +343,8 @@
         "intent": "maintain",
         "position": null,
         "status": "ok",
-        "reason": "low_coverage"
+        "reason": "low_coverage",
+        "basis": "recovery"
       }
     },
     {
@@ -262,7 +365,8 @@
         "intent": "maintain",
         "position": null,
         "status": "pending",
-        "reason": "low_coverage"
+        "reason": "low_coverage",
+        "basis": "recovery"
       }
     }
   ]

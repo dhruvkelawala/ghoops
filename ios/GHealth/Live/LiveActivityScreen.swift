@@ -7,27 +7,28 @@ struct LiveActivityScreen: View {
     var body: some View {
         ScrollView {
             if let session = activity.session {
-                let readout = LiveReadout(session: session, estimate: activity.estimate, now: activity.now)
-                let caption = session.state == .paused ? "Paused" : activity.estimator.isAvailable ? "Activity Strain" : "Strain needs your Mac"
+                let estimate = activity.estimate
+                let readout = LiveReadout(session: session, estimate: estimate, now: activity.now)
+                let caption = session.state == .paused ? "Paused" : activity.estimator.isAvailable ? "Est. Activity Strain" : "Strain needs your Mac"
                 VStack(spacing: 0) {
                     navigation(session, readout: readout)
                     Text(activity.elapsed).monospacedDigit().goop(.valueTimer).padding(.top, 4).accessibilityIdentifier("activity-timer")
                     ZStack {
-                        ScoreRing(value: activity.estimate?.strain, maximum: 21, color: Goop.Color.strain, variant: .detail, diameter: 232, strokeWidth: 15, fixture: model.isFixture)
+                        ScoreRing(value: estimate?.strain, maximum: 21, color: Goop.Color.strain, variant: .detail, diameter: 232, strokeWidth: 15, fixture: model.isFixture)
                         VStack(spacing: 0) {
                             GoopWordmark(size: 24, color: Goop.Color.chevronDial).frame(width: 60, height: 60 / 3.75).padding(.bottom, 8)
-                            Text(GoopFormat.number(activity.estimate?.strain, decimals: 1)).goop(.scoreLive)
-                                .foregroundStyle(activity.estimate?.strain == nil ? Goop.Color.text2 : Goop.Color.text1)
+                            Text(GoopFormat.number(estimate?.strain, decimals: 1)).goop(.scoreLive)
+                                .foregroundStyle(estimate?.strain == nil ? Goop.Color.text2 : Goop.Color.text1)
                                 .accessibilityIdentifier("activity-strain")
                             Text(caption.uppercased()).goop(.labelRing).multilineTextAlignment(.center).padding(.top, 10).frame(maxWidth: 194)
                                 .accessibilityLabel(caption).accessibilityIdentifier("activity-ring-caption")
                         }
                     }.padding(.top, 6)
                     if let target = session.target {
-                        LiveTargetRow(projected: target.projected(liveTrimp: activity.estimate?.trimp, scale: activity.estimate?.scale), low: target.low, high: target.high)
+                        LiveTargetRow(projected: target.projected(liveTrimp: estimate?.trimp, scale: estimate?.scale), low: target.low, high: target.high)
                             .padding(.horizontal, 16).padding(.top, 14)
                     }
-                    heartCard(session, readout: readout).padding(.horizontal, 16).padding(.top, 22)
+                    heartCard(session, readout: readout, estimate: estimate).padding(.horizontal, 16).padding(.top, 22)
                     HStack(spacing: 12) {
                         Button { Task { await activity.togglePause() } } label: { GoopSymbol(name: session.state == .paused ? "play.fill" : "pause.fill", size: 18, color: .white).frame(width: 64, height: 58).background(Goop.Color.controlFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusButton)) }.accessibilityIdentifier("activity-pause").accessibilityLabel(session.state == .paused ? "Resume" : "Pause")
                         HoldToEnd(highlighted: activity.highlightEnd) { Task { await activity.finish() } }
@@ -50,7 +51,7 @@ struct LiveActivityScreen: View {
             }
         }.frame(height: 50).padding(.horizontal, 16)
     }
-    private func heartCard(_ session: ActivitySession, readout: LiveReadout) -> some View {
+    private func heartCard(_ session: ActivitySession, readout: LiveReadout, estimate: LiveEstimate?) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 HStack(spacing: 10) {
@@ -74,11 +75,11 @@ struct LiveActivityScreen: View {
             ActivityZoneMeter(zone: readout.zone).opacity(readout.opacity).padding(.top, 14)
             LiveHRChart(samples: session.samples, now: activity.now).frame(height: 114).padding(.top, 16)
             HStack(spacing: 0) {
-                stat("AVG HR", value: activity.estimate?.average.map(String.init) ?? "—")
+                stat("AVG HR", value: estimate?.average.map(String.init) ?? "—")
                 Rectangle().fill(Goop.Color.cardDivider).frame(width: 1, height: 40)
-                stat("MAX HR", value: activity.estimate?.maximum.map(String.init) ?? "—")
+                stat("MAX HR", value: estimate?.maximum.map(String.init) ?? "—")
                 Rectangle().fill(Goop.Color.cardDivider).frame(width: 1, height: 40)
-                stat("ZONES 4–5", value: GoopFormat.duration(activity.estimate?.zones45Minutes), identifier: "activity-zones45") // goop-lint: allow enginenumber: zone names, contract §5.10
+                stat("ZONES 4–5", value: GoopFormat.duration(estimate?.zones45Minutes), identifier: "activity-zones45") // goop-lint: allow enginenumber: zone names, contract §5.10
             }.padding(.top, 14)
         }.padding(16).background(Goop.Gradient.card, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusCard))
     }

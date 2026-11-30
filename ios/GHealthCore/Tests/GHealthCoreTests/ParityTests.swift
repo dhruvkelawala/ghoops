@@ -15,13 +15,13 @@ func liveContentStateProjectsTargetAndDecodesOlderStates(_ timestamp: String) th
     #expect(session.target?.cycleDate == "2026-03-10")
     let targeted = ActivityContentState(session: session, estimate: estimate, now: now)
     #expect(targeted.strainEstimate == 6.4 && targeted.avgHR == 146 && targeted.zone == 4)
-    #expect(targeted.dayStrain == 13.7 && targeted.targetLow == 13.3 && targeted.targetHigh == 16.3 && targeted.targetWithin == true)
+    #expect(targeted.dayStrain == 13.7 && targeted.targetLow == day.strainTarget?.low && targeted.targetHigh == day.strainTarget?.high && targeted.targetWithin == true)
     #expect(targeted != original)
     #expect(try JSONDecoder().decode(ActivityContentState.self, from: JSONEncoder().encode(targeted)) == targeted)
     var unavailable = estimate
     unavailable.trimp = nil
     let missing = ActivityContentState(session: session, estimate: unavailable, now: now)
-    #expect(missing.dayStrain == nil && missing.targetWithin == nil && missing.targetLow == 13.3)
+    #expect(missing.dayStrain == nil && missing.targetWithin == nil && missing.targetLow == day.strainTarget?.low)
     let older = Data(#"{"bpm":158,"zone":4,"strainEstimate":6.4,"avgHR":146,"pausedTotal":0,"isPaused":false,"hrState":"live"}"#.utf8)
     let decoded = try JSONDecoder().decode(ActivityContentState.self, from: older)
     #expect(decoded.bpm == 158 && decoded.dayStrain == nil && decoded.targetLow == nil && decoded.targetHigh == nil && decoded.targetWithin == nil)
@@ -35,8 +35,18 @@ func liveContentStateProjectsTargetAndDecodesOlderStates(_ timestamp: String) th
 
 @Test func parityModelsDecodeValuesAndOlderBodies() throws {
     let day: Day = try fixture("day_full.json")
-    #expect(day.strainTarget?.low == 13.3 && day.strainTarget?.high == 16.3)
+    #expect(day.strainTarget?.low == 13.7 && day.strainTarget?.high == 16.7)
     #expect(day.strainTarget?.intent == "maintain" && day.strainTarget?.position == "below")
+    #expect(day.strainTarget?.basis == "recovery")
+    #expect(day.strainTarget?.chronicTrimp == 87.6 && day.strainTarget?.acuteTrimp == 87.6)
+    let load = try #require(day.scoreConstants?.strainTarget?.load)
+    #expect(load.chronicDays == 42 && load.acuteDays == 7 && load.minLoads == 28)
+    #expect(load.recoveryGain == 0.5 && load.fatigueGain == 0.5)
+    let oldSnapshot: Snapshot = try fixture("preview/snapshot_fresh.json")
+    let oldTarget = try #require(oldSnapshot.day.strainTarget)
+    #expect(oldTarget.low == 13.3 && oldTarget.high == 16.3)
+    #expect(oldTarget.basis == nil && oldTarget.chronicTrimp == nil && oldTarget.acuteTrimp == nil)
+    #expect(oldSnapshot.day.scoreConstants?.strainTarget == nil)
     #expect(day.sleepPlan?.needMinutes == 483 && day.sleepPlan?.goals.first?.inBedMinutes == 522)
     // Since 2.3.3 the Mac's efficiency already holds the time to fall asleep, so it sends no separate latency.
     let plan = try #require(day.sleepPlan)
@@ -48,7 +58,7 @@ func liveContentStateProjectsTargetAndDecodesOlderStates(_ timestamp: String) th
     #expect(suggestion.exerciseType == "BOXING" && suggestion.displayName == "Boxing")
     #expect(suggestion.matches == 3 && suggestion.windowDays == 56)
     let brief: Brief = try fixture("brief_full_evening_values.json")
-    #expect(brief.part == "evening" && brief.strainTarget?.low == 13.3)
+    #expect(brief.part == "evening" && brief.strainTarget?.low == 13.7)
     #expect(brief.sleepPlan?.needMinutes == 483 && GoopFormat.time(brief.sleepPlan?.bedtime) == "22:25")
     #expect(brief.trend?["hrv_rmssd_ms"]?.mean7 == 53.1 && brief.trend?["hrv_rmssd_ms"]?.days30 == 28)
     #expect(brief.review?.workouts == 1 && brief.review?.zones13Minutes == 27 && brief.review?.zones45Minutes == 33)
@@ -83,21 +93,21 @@ func liveContentStateProjectsTargetAndDecodesOlderStates(_ timestamp: String) th
                 target.intent = intent; target.position = position
                 let start = today ? "Today's target is" : "The target was"
                 let extra = intent == "restore" ? " on a restore day" : intent == "overreach" ? " on an overreach day" : ""
-                var prefix = "\(start) 13.3 to 16.3 for high recovery\(extra). The target is ghoops' own rule of thumb, not a published method."
+                var prefix = "\(start) 13.7 to 16.7 for high recovery\(extra). The target is ghoops' own rule of thumb, not a published method."
                 if let position { prefix += " \(today ? "You are" : "You finished") \(position) it." }
                 let text = Insights.strain(day.strain, workouts: day.workouts, isToday: today, target: target, recoveryBand: .high, constants: try engineConstants())
                 #expect(text.hasPrefix(prefix + " Strain between 10.0 and 13.9 is considered moderate."))
             }
         }
     }
-    #expect(Insights.strain(day.strain, workouts: day.workouts, isToday: true, target: day.strainTarget, recoveryBand: .high, constants: try engineConstants()) == "Today's target is 13.3 to 16.3 for high recovery. The target is ghoops' own rule of thumb, not a published method. You are below it. " + existing)
+    #expect(Insights.strain(day.strain, workouts: day.workouts, isToday: true, target: day.strainTarget, recoveryBand: .high, constants: try engineConstants()) == "Today's target is 13.7 to 16.7 for high recovery. The target is ghoops' own rule of thumb, not a published method. You are below it. " + existing)
     for (status, prefix) in [(ScoreStatus.pending, "Today's target appears when Recovery is ready."), (.unavailable, "There is no target without a Recovery score.")] {
         var target = try #require(day.strainTarget); target.status = status
         #expect(Insights.strain(day.strain, workouts: [], isToday: true, target: target, constants: try engineConstants()).hasPrefix(prefix))
     }
     var strain = day.strain; strain.value = nil; strain.reason = .noHeartRate
     var target = try #require(day.strainTarget); target.position = nil
-    #expect(Insights.strain(strain, workouts: [], isToday: true, target: target, recoveryBand: .high, constants: try engineConstants()) == "Today's target is 13.3 to 16.3 for high recovery. The target is ghoops' own rule of thumb, not a published method. " + Insights.strain(strain, workouts: [], isToday: true, constants: try engineConstants()))
+    #expect(Insights.strain(strain, workouts: [], isToday: true, target: target, recoveryBand: .high, constants: try engineConstants()) == "Today's target is 13.7 to 16.7 for high recovery. The target is ghoops' own rule of thumb, not a published method. " + Insights.strain(strain, workouts: [], isToday: true, constants: try engineConstants()))
 }
 
 @Test func sparseStrainDoesNotRepeatALegacyTargetVerdict() throws {
@@ -136,7 +146,7 @@ func liveContentStateProjectsTargetAndDecodesOlderStates(_ timestamp: String) th
     var recovery = snapshot.day.recovery
     #expect(RecoveryExplain.base(recovery) == [
         BreakdownLine(id: "recovery-hrv", label: "HRV", note: "56 ms · usual 52 · 55% weight", value: "+42.1"),
-        BreakdownLine(id: "recovery-resting-hr", label: "Resting heart rate", note: "56 bpm · usual 56 · 20% weight", value: "+10.1"),
+        BreakdownLine(id: "recovery-non-rem-hr", label: "Non-REM heart rate", note: "56 bpm · usual 56 · 20% weight", value: "+10.1"),
         BreakdownLine(id: "recovery-sleep", label: "Sleep performance", note: "93% · 25% weight", value: "+23.3")
     ])
     #expect(RecoveryExplain.penalties(recovery) == [
@@ -148,7 +158,7 @@ func liveContentStateProjectsTargetAndDecodesOlderStates(_ timestamp: String) th
     let older = RecoveryExplain.base(recovery)
     #expect(older.count == 4)
     #expect(older.prefix(3).allSatisfy { $0.value == "—" && $0.note?.contains("weight") == false })
-    #expect(older.last == BreakdownLine(id: "recovery-inputs", label: "HRV, resting HR and sleep", note: "Update ghoops on your Mac to see each part", value: "+75.5"))
+    #expect(older.last == BreakdownLine(id: "recovery-inputs", label: "HRV, non-REM heart rate and sleep", note: "Update ghoops on your Mac to see each part", value: "+75.5"))
     recovery.inputs.skinTempDeviationC = nil; recovery.components = nil
     #expect(RecoveryExplain.penalties(recovery)[1] == BreakdownLine(id: "recovery-skin", label: "Skin temperature", note: "Not available", value: "—"))
     #expect(RecoveryExplain.base(recovery).map(\.value) == ["—", "—", "—"])
@@ -158,7 +168,7 @@ func liveContentStateProjectsTargetAndDecodesOlderStates(_ timestamp: String) th
     let recovery: Recovery = try fixture("recovery/weights_40_30_30.json")
     #expect(RecoveryExplain.base(recovery) == [
         BreakdownLine(id: "recovery-hrv", label: "HRV", note: "56 ms · usual 52 · 40% weight", value: "+30.6"),
-        BreakdownLine(id: "recovery-resting-hr", label: "Resting heart rate", note: "56 bpm · usual 56 · 30% weight", value: "+15.2"),
+        BreakdownLine(id: "recovery-non-rem-hr", label: "Non-REM heart rate", note: "56 bpm · usual 56 · 30% weight", value: "+15.2"),
         BreakdownLine(id: "recovery-sleep", label: "Sleep performance", note: "93% · 30% weight", value: "+27.9")
     ])
     #expect(Int(try recoveryPoints(recovery).rounded()) == recovery.value)

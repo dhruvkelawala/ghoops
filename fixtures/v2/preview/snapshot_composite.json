@@ -1,8 +1,8 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "kind": "snapshot",
   "source": "google_health_v4",
-  "score_version": "2.4.1+composite.1",
+  "score_version": "3.0.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "score_config": {
@@ -10,8 +10,7 @@
     "sleep_base_need_minutes": 450,
     "trimp_profile": "banister_b192",
     "strain_intent": "maintain",
-    "wake_target": null,
-    "sleep_score_mode": "composite"
+    "wake_target": null
   },
   "score_constants": {
     "recovery": {
@@ -19,7 +18,16 @@
         "medium": 34,
         "high": 67
       },
-      "penalty_max": 10
+      "penalty_max": 10,
+      "penalty_onset_sd": 1.5
+    },
+    "baseline": {
+      "winsor_k": 2.5,
+      "mad_normal_scale": 1.4826,
+      "winsor_min_values": 3,
+      "non_rem_hr_sd_floor": 2,
+      "non_rem_hr_min_bpm": 25,
+      "non_rem_hr_max_bpm": 200
     },
     "strain": {
       "bands": {
@@ -45,7 +53,8 @@
       "coverage": {
         "medium": 0.5,
         "high": 0.8
-      }
+      },
+      "peak_minute_rank": 2
     },
     "sleep": {
       "performance_bands": {
@@ -69,6 +78,16 @@
         },
         "efficiency_zero_pct": 70,
         "efficiency_full_pct": 90
+      },
+      "debt": {
+        "nights": 3,
+        "factor": 0.25,
+        "repay_factor": 0.5,
+        "max_minutes": 60
+      },
+      "consistency": {
+        "days": 4,
+        "min_pairs": 2
       }
     },
     "workouts": {
@@ -104,10 +123,10 @@
   },
   "default_date": "2026-03-10",
   "status": {
-    "schema_version": 2,
+    "schema_version": 3,
     "kind": "status",
     "source": "google_health_v4",
-    "score_version": "2.4.1+composite.1",
+    "score_version": "3.0.0",
     "generated_at": "2026-03-10T14:30:00Z",
     "timezone": "Europe/London",
     "score_config": {
@@ -115,8 +134,7 @@
       "sleep_base_need_minutes": 450,
       "trimp_profile": "banister_b192",
       "strain_intent": "maintain",
-      "wake_target": null,
-      "sleep_score_mode": "composite"
+      "wake_target": null
     },
     "score_constants": {
       "recovery": {
@@ -124,7 +142,16 @@
           "medium": 34,
           "high": 67
         },
-        "penalty_max": 10
+        "penalty_max": 10,
+        "penalty_onset_sd": 1.5
+      },
+      "baseline": {
+        "winsor_k": 2.5,
+        "mad_normal_scale": 1.4826,
+        "winsor_min_values": 3,
+        "non_rem_hr_sd_floor": 2,
+        "non_rem_hr_min_bpm": 25,
+        "non_rem_hr_max_bpm": 200
       },
       "strain": {
         "bands": {
@@ -150,7 +177,8 @@
         "coverage": {
           "medium": 0.5,
           "high": 0.8
-        }
+        },
+        "peak_minute_rank": 2
       },
       "sleep": {
         "performance_bands": {
@@ -174,6 +202,16 @@
           },
           "efficiency_zero_pct": 70,
           "efficiency_full_pct": 90
+        },
+        "debt": {
+          "nights": 3,
+          "factor": 0.25,
+          "repay_factor": 0.5,
+          "max_minutes": 60
+        },
+        "consistency": {
+          "days": 4,
+          "min_pairs": 2
         }
       },
       "workouts": {
@@ -365,7 +403,7 @@
     "calibration": {
       "status": "ready",
       "hrv_values": 28,
-      "resting_hr_values": 28,
+      "non_rem_hr_values": 28,
       "values_needed": 7,
       "values_for_full_confidence": 14
     },
@@ -409,10 +447,10 @@
     }
   },
   "day": {
-    "schema_version": 2,
+    "schema_version": 3,
     "kind": "day",
     "source": "google_health_v4",
-    "score_version": "2.4.1+composite.1",
+    "score_version": "3.0.0",
     "generated_at": "2026-03-10T14:30:00Z",
     "timezone": "Europe/London",
     "score_config": {
@@ -420,8 +458,7 @@
       "sleep_base_need_minutes": 450,
       "trimp_profile": "banister_b192",
       "strain_intent": "maintain",
-      "wake_target": null,
-      "sleep_score_mode": "composite"
+      "wake_target": null
     },
     "score_constants": {
       "recovery": {
@@ -429,7 +466,16 @@
           "medium": 34,
           "high": 67
         },
-        "penalty_max": 10
+        "penalty_max": 10,
+        "penalty_onset_sd": 1.5
+      },
+      "baseline": {
+        "winsor_k": 2.5,
+        "mad_normal_scale": 1.4826,
+        "winsor_min_values": 3,
+        "non_rem_hr_sd_floor": 2,
+        "non_rem_hr_min_bpm": 25,
+        "non_rem_hr_max_bpm": 200
       },
       "strain": {
         "bands": {
@@ -455,7 +501,8 @@
         "coverage": {
           "medium": 0.5,
           "high": 0.8
-        }
+        },
+        "peak_minute_rank": 2
       },
       "sleep": {
         "performance_bands": {
@@ -479,6 +526,16 @@
           },
           "efficiency_zero_pct": 70,
           "efficiency_full_pct": 90
+        },
+        "debt": {
+          "nights": 3,
+          "factor": 0.25,
+          "repay_factor": 0.5,
+          "max_minutes": 60
+        },
+        "consistency": {
+          "days": 4,
+          "min_pairs": 2
         }
       },
       "workouts": {
@@ -533,11 +590,11 @@
         "values_needed": 7,
         "values_for_full_confidence": 14,
         "hrv_values": 28,
-        "resting_hr_values": 28
+        "non_rem_hr_values": 28
       },
       "inputs": {
         "hrv_rmssd_ms": 56.0,
-        "resting_hr_bpm": 56,
+        "non_rem_hr_bpm": 56,
         "respiratory_rate_bpm": 15.2,
         "skin_temp_deviation_c": 0.15,
         "sleep_performance": 84
@@ -546,19 +603,22 @@
         "window_days": 42,
         "hrv": {
           "values_used": 28,
+          "winsorized_values": 0,
           "ln_mean": 3.9531,
           "ln_sd": 0.1,
           "sd_floor_applied": true,
           "mean_ms": 52.1
         },
-        "resting_hr": {
+        "non_rem_hr": {
           "values_used": 28,
+          "winsorized_values": 0,
           "mean": 56.04,
           "sd": 2.0,
           "sd_floor_applied": true
         },
         "respiratory_rate": {
           "values_used": 28,
+          "winsorized_values": 0,
           "mean": 14.62,
           "sd": 0.4,
           "sd_floor_applied": true
@@ -567,13 +627,13 @@
       "components": {
         "hrv_z": 0.72,
         "hrv_score": 76.5,
-        "resting_hr_z": -0.02,
-        "resting_hr_score": 50.7,
+        "non_rem_hr_z": -0.02,
+        "non_rem_hr_score": 50.7,
         "sleep_score": 84,
         "weighted_base": 73.2,
         "weights": {
           "hrv": 0.55,
-          "resting_hr": 0.2,
+          "non_rem_hr": 0.2,
           "sleep": 0.25
         },
         "respiratory_rate_z": 1.46,
@@ -619,10 +679,20 @@
     },
     "sleep": {
       "performance": {
-        "value": 94,
-        "band": "high",
+        "value": 84,
+        "band": "medium",
         "status": "ok",
-        "reason": null
+        "reason": null,
+        "weights": {
+          "sufficiency": 0.7,
+          "consistency": 0.15,
+          "efficiency": 0.15
+        },
+        "parts": {
+          "sufficiency": 94,
+          "consistency": 52,
+          "efficiency": 70.0
+        }
       },
       "asleep_minutes": 444,
       "time_in_bed_minutes": 529,
@@ -630,6 +700,7 @@
         "total_minutes": 472,
         "baseline_minutes": 472,
         "strain_extra_minutes": 0,
+        "debt_minutes": 0,
         "debt_extra_minutes": 0,
         "nap_credit_minutes": 0,
         "previous_cycle_strain": 11.6,
@@ -641,10 +712,10 @@
         "value": 52,
         "status": "ok",
         "reason": null,
-        "nights_used": 6,
-        "bedtime_sd_minutes": 13.5,
-        "wake_sd_minutes": 18.9,
-        "band": "low"
+        "nights_used": 4,
+        "band": "low",
+        "pairs_used": 3,
+        "sri": 52
       },
       "stage_typical": {
         "window_nights": 30,
@@ -714,21 +785,11 @@
       "bedtime": "2026-03-09T21:40:00Z",
       "wake_time": "2026-03-10T06:29:00Z",
       "naps": [],
-      "performance_composite": {
-        "value": 84,
-        "band": "medium",
+      "sufficiency": {
+        "value": 94,
+        "band": "high",
         "status": "ok",
-        "reason": null,
-        "weights": {
-          "sufficiency": 0.7,
-          "consistency": 0.15,
-          "efficiency": 0.15
-        },
-        "parts": {
-          "sufficiency": 94,
-          "consistency": 52,
-          "efficiency": 70.0
-        }
+        "reason": null
       }
     },
     "sleep_plan": {
@@ -779,7 +840,7 @@
           "baseline_values": 28,
           "position": "within"
         },
-        "resting_hr": {
+        "non_rem_hr": {
           "value": 56,
           "unit": "bpm",
           "status": "available",
@@ -930,7 +991,7 @@
           "available_days": 29
         },
         "sleep_performance": {
-          "mean": 91,
+          "mean": 86,
           "available_days": 27
         },
         "asleep_minutes": {
@@ -949,9 +1010,9 @@
           "mean": 52.2,
           "available_days": 27
         },
-        "resting_hr_bpm": {
-          "mean": 56.1,
-          "available_days": 29
+        "non_rem_hr_bpm": {
+          "mean": null,
+          "available_days": 5
         },
         "respiratory_rate_bpm": {
           "mean": 14.6,
@@ -981,18 +1042,18 @@
           "mean": 3.1,
           "available_days": 29
         },
-        "sleep_performance_composite": {
-          "mean": 86,
+        "sleep_sufficiency": {
+          "mean": 91,
           "available_days": 27
         }
       }
     }
   },
   "sleep": {
-    "schema_version": 2,
+    "schema_version": 3,
     "kind": "sleep",
     "source": "google_health_v4",
-    "score_version": "2.4.1+composite.1",
+    "score_version": "3.0.0",
     "generated_at": "2026-03-10T14:30:00Z",
     "timezone": "Europe/London",
     "score_config": {
@@ -1000,8 +1061,7 @@
       "sleep_base_need_minutes": 450,
       "trimp_profile": "banister_b192",
       "strain_intent": "maintain",
-      "wake_target": null,
-      "sleep_score_mode": "composite"
+      "wake_target": null
     },
     "score_constants": {
       "recovery": {
@@ -1009,7 +1069,16 @@
           "medium": 34,
           "high": 67
         },
-        "penalty_max": 10
+        "penalty_max": 10,
+        "penalty_onset_sd": 1.5
+      },
+      "baseline": {
+        "winsor_k": 2.5,
+        "mad_normal_scale": 1.4826,
+        "winsor_min_values": 3,
+        "non_rem_hr_sd_floor": 2,
+        "non_rem_hr_min_bpm": 25,
+        "non_rem_hr_max_bpm": 200
       },
       "strain": {
         "bands": {
@@ -1035,7 +1104,8 @@
         "coverage": {
           "medium": 0.5,
           "high": 0.8
-        }
+        },
+        "peak_minute_rank": 2
       },
       "sleep": {
         "performance_bands": {
@@ -1059,6 +1129,16 @@
           },
           "efficiency_zero_pct": 70,
           "efficiency_full_pct": 90
+        },
+        "debt": {
+          "nights": 3,
+          "factor": 0.25,
+          "repay_factor": 0.5,
+          "max_minutes": 60
+        },
+        "consistency": {
+          "days": 4,
+          "min_pairs": 2
         }
       },
       "workouts": {
@@ -1094,10 +1174,20 @@
     },
     "date": "2026-03-10",
     "performance": {
-      "value": 94,
-      "band": "high",
+      "value": 84,
+      "band": "medium",
       "status": "ok",
-      "reason": null
+      "reason": null,
+      "weights": {
+        "sufficiency": 0.7,
+        "consistency": 0.15,
+        "efficiency": 0.15
+      },
+      "parts": {
+        "sufficiency": 94,
+        "consistency": 52,
+        "efficiency": 70.0
+      }
     },
     "asleep_minutes": 444,
     "time_in_bed_minutes": 529,
@@ -1105,6 +1195,7 @@
       "total_minutes": 472,
       "baseline_minutes": 472,
       "strain_extra_minutes": 0,
+      "debt_minutes": 0,
       "debt_extra_minutes": 0,
       "nap_credit_minutes": 0,
       "previous_cycle_strain": 11.6,
@@ -1116,10 +1207,10 @@
       "value": 52,
       "status": "ok",
       "reason": null,
-      "nights_used": 6,
-      "bedtime_sd_minutes": 13.5,
-      "wake_sd_minutes": 18.9,
-      "band": "low"
+      "nights_used": 4,
+      "band": "low",
+      "pairs_used": 3,
+      "sri": 52
     },
     "stage_typical": {
       "window_nights": 30,
@@ -2079,28 +2170,18 @@
         "rmssd_ms": 52.3
       }
     ],
-    "performance_composite": {
-      "value": 84,
-      "band": "medium",
+    "sufficiency": {
+      "value": 94,
+      "band": "high",
       "status": "ok",
-      "reason": null,
-      "weights": {
-        "sufficiency": 0.7,
-        "consistency": 0.15,
-        "efficiency": 0.15
-      },
-      "parts": {
-        "sufficiency": 94,
-        "consistency": 52,
-        "efficiency": 70.0
-      }
+      "reason": null
     }
   },
   "days": {
-    "schema_version": 2,
+    "schema_version": 3,
     "kind": "days",
     "source": "google_health_v4",
-    "score_version": "2.4.1+composite.1",
+    "score_version": "3.0.0",
     "generated_at": "2026-03-10T14:30:00Z",
     "timezone": "Europe/London",
     "score_config": {
@@ -2108,8 +2189,7 @@
       "sleep_base_need_minutes": 450,
       "trimp_profile": "banister_b192",
       "strain_intent": "maintain",
-      "wake_target": null,
-      "sleep_score_mode": "composite"
+      "wake_target": null
     },
     "score_constants": {
       "recovery": {
@@ -2117,7 +2197,16 @@
           "medium": 34,
           "high": 67
         },
-        "penalty_max": 10
+        "penalty_max": 10,
+        "penalty_onset_sd": 1.5
+      },
+      "baseline": {
+        "winsor_k": 2.5,
+        "mad_normal_scale": 1.4826,
+        "winsor_min_values": 3,
+        "non_rem_hr_sd_floor": 2,
+        "non_rem_hr_min_bpm": 25,
+        "non_rem_hr_max_bpm": 200
       },
       "strain": {
         "bands": {
@@ -2143,7 +2232,8 @@
         "coverage": {
           "medium": 0.5,
           "high": 0.8
-        }
+        },
+        "peak_minute_rank": 2
       },
       "sleep": {
         "performance_bands": {
@@ -2167,6 +2257,16 @@
           },
           "efficiency_zero_pct": 70,
           "efficiency_full_pct": 90
+        },
+        "debt": {
+          "nights": 3,
+          "factor": 0.25,
+          "repay_factor": 0.5,
+          "max_minutes": 60
+        },
+        "consistency": {
+          "days": 4,
+          "min_pairs": 2
         }
       },
       "workouts": {
@@ -2214,7 +2314,7 @@
         "strain_band": "moderate",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 96,
+        "sleep_performance": 86,
         "sleep_performance_band": "high",
         "asleep_minutes": 452,
         "sleep_need_minutes": 473,
@@ -2236,7 +2336,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 86
+        "sleep_sufficiency": 96,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-10",
@@ -2249,7 +2350,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 96,
+        "sleep_performance": 87,
         "sleep_performance_band": "high",
         "asleep_minutes": 461,
         "sleep_need_minutes": 479,
@@ -2271,7 +2372,8 @@
         "workouts": 0,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 87
+        "sleep_sufficiency": 96,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-11",
@@ -2284,7 +2386,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 89,
+        "sleep_performance": 88,
         "sleep_performance_band": "high",
         "asleep_minutes": 406,
         "sleep_need_minutes": 458,
@@ -2306,7 +2408,8 @@
         "workouts": 0,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 88
+        "sleep_sufficiency": 89,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-12",
@@ -2319,7 +2422,7 @@
         "strain_band": "moderate",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 90,
+        "sleep_performance": 85,
         "sleep_performance_band": "high",
         "asleep_minutes": 414,
         "sleep_need_minutes": 461,
@@ -2341,7 +2444,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 85
+        "sleep_sufficiency": 90,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-13",
@@ -2354,8 +2458,8 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 93,
-        "sleep_performance_band": "high",
+        "sleep_performance": 84,
+        "sleep_performance_band": "medium",
         "asleep_minutes": 448,
         "sleep_need_minutes": 483,
         "time_in_bed_minutes": 478,
@@ -2376,7 +2480,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 84
+        "sleep_sufficiency": 93,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-14",
@@ -2389,7 +2494,7 @@
         "strain_band": "moderate",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 90,
+        "sleep_performance": 86,
         "sleep_performance_band": "high",
         "asleep_minutes": 425,
         "sleep_need_minutes": 471,
@@ -2411,7 +2516,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 1,
-        "sleep_performance_composite": 86
+        "sleep_sufficiency": 90,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-15",
@@ -2424,7 +2530,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 91,
+        "sleep_performance": 86,
         "sleep_performance_band": "high",
         "asleep_minutes": 433,
         "sleep_need_minutes": 476,
@@ -2446,7 +2552,8 @@
         "workouts": 0,
         "detected_efforts": 0,
         "vitals_adverse": 2,
-        "sleep_performance_composite": 86
+        "sleep_sufficiency": 91,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-16",
@@ -2459,7 +2566,7 @@
         "strain_band": "moderate",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 97,
+        "sleep_performance": 87,
         "sleep_performance_band": "high",
         "asleep_minutes": 448,
         "sleep_need_minutes": 461,
@@ -2481,7 +2588,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 87
+        "sleep_sufficiency": 97,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-17",
@@ -2494,7 +2602,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 92,
+        "sleep_performance": 88,
         "sleep_performance_band": "high",
         "asleep_minutes": 433,
         "sleep_need_minutes": 473,
@@ -2516,7 +2624,8 @@
         "workouts": 0,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 88
+        "sleep_sufficiency": 92,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-18",
@@ -2529,7 +2638,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 91,
+        "sleep_performance": 85,
         "sleep_performance_band": "high",
         "asleep_minutes": 417,
         "sleep_need_minutes": 459,
@@ -2551,7 +2660,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 85
+        "sleep_sufficiency": 91,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-19",
@@ -2564,8 +2674,8 @@
         "strain_band": "moderate",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 88,
-        "sleep_performance_band": "high",
+        "sleep_performance": 84,
+        "sleep_performance_band": "medium",
         "asleep_minutes": 409,
         "sleep_need_minutes": 463,
         "time_in_bed_minutes": 450,
@@ -2586,7 +2696,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 84
+        "sleep_sufficiency": 88,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-20",
@@ -2599,7 +2710,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 92,
+        "sleep_performance": 86,
         "sleep_performance_band": "high",
         "asleep_minutes": 448,
         "sleep_need_minutes": 486,
@@ -2621,7 +2732,8 @@
         "workouts": 0,
         "detected_efforts": 0,
         "vitals_adverse": 1,
-        "sleep_performance_composite": 86
+        "sleep_sufficiency": 92,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-21",
@@ -2634,7 +2746,7 @@
         "strain_band": "moderate",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 100,
+        "sleep_performance": 86,
         "sleep_performance_band": "high",
         "asleep_minutes": 467,
         "sleep_need_minutes": 469,
@@ -2656,7 +2768,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 1,
-        "sleep_performance_composite": 86
+        "sleep_sufficiency": 100,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-22",
@@ -2691,7 +2804,8 @@
         "workouts": 0,
         "detected_efforts": 0,
         "vitals_adverse": 1,
-        "sleep_performance_composite": 87
+        "sleep_sufficiency": 87,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-23",
@@ -2704,7 +2818,7 @@
         "strain_band": "moderate",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 91,
+        "sleep_performance": 88,
         "sleep_performance_band": "high",
         "asleep_minutes": 417,
         "sleep_need_minutes": 460,
@@ -2726,7 +2840,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 88
+        "sleep_sufficiency": 91,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-24",
@@ -2739,7 +2854,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 93,
+        "sleep_performance": 85,
         "sleep_performance_band": "high",
         "asleep_minutes": 443,
         "sleep_need_minutes": 478,
@@ -2761,7 +2876,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 1,
-        "sleep_performance_composite": 85
+        "sleep_sufficiency": 93,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-25",
@@ -2774,8 +2890,8 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 90,
-        "sleep_performance_band": "high",
+        "sleep_performance": 84,
+        "sleep_performance_band": "medium",
         "asleep_minutes": 422,
         "sleep_need_minutes": 470,
         "time_in_bed_minutes": 470,
@@ -2796,7 +2912,8 @@
         "workouts": 0,
         "detected_efforts": 0,
         "vitals_adverse": 1,
-        "sleep_performance_composite": 84
+        "sleep_sufficiency": 90,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-26",
@@ -2830,7 +2947,9 @@
         "sleep_consistency": null,
         "workouts": 1,
         "detected_efforts": 0,
-        "vitals_adverse": 0
+        "vitals_adverse": 0,
+        "sleep_sufficiency": null,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-27",
@@ -2843,7 +2962,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 96,
+        "sleep_performance": 86,
         "sleep_performance_band": "high",
         "asleep_minutes": 450,
         "sleep_need_minutes": 469,
@@ -2865,7 +2984,8 @@
         "workouts": 0,
         "detected_efforts": 0,
         "vitals_adverse": 1,
-        "sleep_performance_composite": 86
+        "sleep_sufficiency": 96,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-02-28",
@@ -2878,7 +2998,7 @@
         "strain_band": "moderate",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 96,
+        "sleep_performance": 87,
         "sleep_performance_band": "high",
         "asleep_minutes": 441,
         "sleep_need_minutes": 457,
@@ -2900,7 +3020,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 87
+        "sleep_sufficiency": 96,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-03-01",
@@ -2913,7 +3034,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 91,
+        "sleep_performance": 88,
         "sleep_performance_band": "high",
         "asleep_minutes": 423,
         "sleep_need_minutes": 464,
@@ -2935,7 +3056,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 88
+        "sleep_sufficiency": 91,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-03-02",
@@ -2948,7 +3070,7 @@
         "strain_band": "moderate",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 88,
+        "sleep_performance": 85,
         "sleep_performance_band": "high",
         "asleep_minutes": 402,
         "sleep_need_minutes": 459,
@@ -2970,7 +3092,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 85
+        "sleep_sufficiency": 88,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-03-03",
@@ -2983,8 +3106,8 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 91,
-        "sleep_performance_band": "high",
+        "sleep_performance": 84,
+        "sleep_performance_band": "medium",
         "asleep_minutes": 441,
         "sleep_need_minutes": 484,
         "time_in_bed_minutes": 483,
@@ -3005,7 +3128,8 @@
         "workouts": 0,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 84
+        "sleep_sufficiency": 91,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-03-04",
@@ -3018,7 +3142,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 99,
+        "sleep_performance": 86,
         "sleep_performance_band": "high",
         "asleep_minutes": 467,
         "sleep_need_minutes": 471,
@@ -3040,7 +3164,8 @@
         "workouts": 0,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 86
+        "sleep_sufficiency": 99,
+        "non_rem_hr_bpm": 52
       },
       {
         "date": "2026-03-05",
@@ -3074,7 +3199,9 @@
         "sleep_consistency": null,
         "workouts": 1,
         "detected_efforts": 0,
-        "vitals_adverse": 0
+        "vitals_adverse": 0,
+        "sleep_sufficiency": null,
+        "non_rem_hr_bpm": null
       },
       {
         "date": "2026-03-06",
@@ -3087,7 +3214,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 91,
+        "sleep_performance": 87,
         "sleep_performance_band": "high",
         "asleep_minutes": 421,
         "sleep_need_minutes": 465,
@@ -3109,7 +3236,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 2,
-        "sleep_performance_composite": 87
+        "sleep_sufficiency": 91,
+        "non_rem_hr_bpm": 53
       },
       {
         "date": "2026-03-07",
@@ -3122,7 +3250,7 @@
         "strain_band": "moderate",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 96,
+        "sleep_performance": 88,
         "sleep_performance_band": "high",
         "asleep_minutes": 441,
         "sleep_need_minutes": 457,
@@ -3144,7 +3272,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 1,
-        "sleep_performance_composite": 88
+        "sleep_sufficiency": 96,
+        "non_rem_hr_bpm": 55
       },
       {
         "date": "2026-03-08",
@@ -3157,7 +3286,7 @@
         "strain_band": "light",
         "strain_status": "ok",
         "hr_coverage": 1.0,
-        "sleep_performance": 89,
+        "sleep_performance": 85,
         "sleep_performance_band": "high",
         "asleep_minutes": 419,
         "sleep_need_minutes": 470,
@@ -3179,7 +3308,8 @@
         "workouts": 0,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 85
+        "sleep_sufficiency": 89,
+        "non_rem_hr_bpm": 56
       },
       {
         "date": "2026-03-09",
@@ -3192,8 +3322,8 @@
         "strain_band": "moderate",
         "strain_status": "ok",
         "hr_coverage": 0.94,
-        "sleep_performance": 91,
-        "sleep_performance_band": "high",
+        "sleep_performance": 84,
+        "sleep_performance_band": "medium",
         "asleep_minutes": 427,
         "sleep_need_minutes": 467,
         "time_in_bed_minutes": 458,
@@ -3214,7 +3344,8 @@
         "workouts": 2,
         "detected_efforts": 0,
         "vitals_adverse": 0,
-        "sleep_performance_composite": 84
+        "sleep_sufficiency": 91,
+        "non_rem_hr_bpm": 56
       },
       {
         "date": "2026-03-10",
@@ -3227,8 +3358,8 @@
         "strain_band": "moderate",
         "strain_status": "in_progress",
         "hr_coverage": 1.0,
-        "sleep_performance": 94,
-        "sleep_performance_band": "high",
+        "sleep_performance": 84,
+        "sleep_performance_band": "medium",
         "asleep_minutes": 444,
         "sleep_need_minutes": 472,
         "time_in_bed_minutes": 529,
@@ -3249,7 +3380,8 @@
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 1,
-        "sleep_performance_composite": 84
+        "sleep_sufficiency": 94,
+        "non_rem_hr_bpm": 56
       }
     ],
     "summary": {
@@ -3266,9 +3398,9 @@
         "available_days": 30
       },
       "sleep_performance": {
-        "mean": 92.4,
-        "min": 87,
-        "max": 100,
+        "mean": 85.9,
+        "min": 84,
+        "max": 88,
         "available_days": 28
       },
       "asleep_minutes": {
@@ -3283,11 +3415,11 @@
         "max": 60.1,
         "available_days": 28
       },
-      "resting_hr_bpm": {
-        "mean": 56.1,
-        "min": 54,
-        "max": 58,
-        "available_days": 30
+      "non_rem_hr_bpm": {
+        "mean": 54.7,
+        "min": 52,
+        "max": 56,
+        "available_days": 6
       },
       "steps": {
         "mean": 10022,
@@ -3298,10 +3430,10 @@
     }
   },
   "workouts": {
-    "schema_version": 2,
+    "schema_version": 3,
     "kind": "workouts",
     "source": "google_health_v4",
-    "score_version": "2.4.1+composite.1",
+    "score_version": "3.0.0",
     "generated_at": "2026-03-10T14:30:00Z",
     "timezone": "Europe/London",
     "score_config": {
@@ -3309,8 +3441,7 @@
       "sleep_base_need_minutes": 450,
       "trimp_profile": "banister_b192",
       "strain_intent": "maintain",
-      "wake_target": null,
-      "sleep_score_mode": "composite"
+      "wake_target": null
     },
     "score_constants": {
       "recovery": {
@@ -3318,7 +3449,16 @@
           "medium": 34,
           "high": 67
         },
-        "penalty_max": 10
+        "penalty_max": 10,
+        "penalty_onset_sd": 1.5
+      },
+      "baseline": {
+        "winsor_k": 2.5,
+        "mad_normal_scale": 1.4826,
+        "winsor_min_values": 3,
+        "non_rem_hr_sd_floor": 2,
+        "non_rem_hr_min_bpm": 25,
+        "non_rem_hr_max_bpm": 200
       },
       "strain": {
         "bands": {
@@ -3344,7 +3484,8 @@
         "coverage": {
           "medium": 0.5,
           "high": 0.8
-        }
+        },
+        "peak_minute_rank": 2
       },
       "sleep": {
         "performance_bands": {
@@ -3368,6 +3509,16 @@
           },
           "efficiency_zero_pct": 70,
           "efficiency_full_pct": 90
+        },
+        "debt": {
+          "nights": 3,
+          "factor": 0.25,
+          "repay_factor": 0.5,
+          "max_minutes": 60
+        },
+        "consistency": {
+          "days": 4,
+          "min_pairs": 2
         }
       },
       "workouts": {
@@ -5861,10 +6012,10 @@
     ]
   },
   "journal": {
-    "schema_version": 2,
+    "schema_version": 3,
     "kind": "journal",
     "source": "google_health_v4",
-    "score_version": "2.0.0",
+    "score_version": "3.0.0",
     "generated_at": "2026-03-10T14:30:00Z",
     "timezone": "Europe/London",
     "synthetic_fixture": true,

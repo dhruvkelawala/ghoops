@@ -2,6 +2,74 @@ import Foundation
 import Testing
 @testable import GHealthCore
 
+@Test func honestRecoveryUsesTheMacsSteadyThreshold() throws {
+    let day: Day = try fixture("day_full.json")
+    var recovery = day.recovery
+    recovery.components?.hrvZ = 0.8
+    recovery.components?.nonRemHrZ = -0.9
+    var constants = try #require(day.scoreConstants)
+    constants.comparison?.steadySd = 0.8
+    #expect(Insights.recovery(recovery, constants: constants)
+        .hasPrefix("Your HRV is near baseline and your non-REM heart rate is lower than usual."))
+    constants.comparison?.steadySd = 1.1
+    #expect(Insights.recovery(recovery, constants: constants)
+        .hasPrefix("Your HRV and non-REM heart rate are both near baseline."))
+    #expect(!Insights.recovery(recovery).contains("baseline"))
+}
+
+@Test func honestHealthNamesASingleOutsideVitalAndUsesTheMacsAttentionRule() throws {
+    let day: Day = try fixture("day_full.json")
+    var vitals = day.vitals
+    vitals.monitorState = "outside"
+    vitals.outsideRange = ["non_rem_hr"]
+    vitals.metrics.nonRemHr.position = "above"
+    var constants = try #require(day.scoreConstants)
+    constants.vitals?.attentionMinVitals = 3
+    constants.vitals?.attentionNights = 4
+    let state = HealthState(vitals, constants: constants)
+    let singleVital = "Non-REM heart rate was above its typical range last night."
+    #expect(state.title == "MOSTLY IN RANGE" && state.color == .neutral)
+    #expect(state.sentence == singleVital + " Amber appears only when 3 vitals stay outside for 4 nights in a row.")
+    constants.vitals = nil
+    #expect(HealthState(vitals, constants: constants).sentence == singleVital)
+    #expect(HealthState(vitals).title == "OUTSIDE RANGE")
+    vitals.outsideRange.append("hrv_rmssd")
+    #expect(HealthState(vitals).title == "OUTSIDE RANGE")
+    vitals.monitorState = "attention"
+    vitals.outsideRange = ["non_rem_hr"]
+    #expect(HealthState(vitals).color == .caution)
+}
+
+@Test func honestSleepingHRTextUsesTheMacsValuesAndOmitsMissingNotes() throws {
+    let sleep: Sleep = try fixture("sleep_full.json")
+    var detail = try #require(sleep.sleepingHr)
+    let copy = try #require(SleepingHRText(detail))
+    #expect(copy.average == "52" && copy.lowest == "49" && copy.belowResting == "100")
+    #expect(copy.lowestTime == "00:22" && copy.timeAsleepAfterLowest == "5:44 asleep after it")
+    #expect(copy.dropFromDaytime == "30" && copy.daytimeAverage == "Daytime average 75 bpm")
+    #expect(copy.footnote == "Resting heart rate is Fitbit's, 56 bpm for this day. Below resting is the share of time asleep under it.")
+    detail.restingHrBpm = nil
+    detail.belowRestingPct = nil
+    detail.dropFromDaytimePct = -5
+    let edited = try #require(SleepingHRText(detail))
+    #expect(edited.footnote == nil && edited.belowResting == "—" && edited.dropFromDaytime == "-5")
+    #expect(SleepingHRText(nil) == nil)
+}
+
+@Test func honestWorkoutComparisonUsesTheMacsBasisAndPeerCounts() throws {
+    var comparison = try JSONCoding.decoder().decode(WorkoutComparison.self, from: Data("""
+        {"basis":"sport","sport":"WALKING","window_days":47,"count":8,"strain_mean":5.4,"strain_steady":0.6,"avg_hr_mean":98,"avg_hr_steady":3.2}
+        """.utf8))
+    #expect(comparison.strainMean == 5.4 && comparison.strainSteady == 0.6)
+    #expect(comparison.avgHrMean == 98 && comparison.avgHrSteady == 3.2)
+    let suffix = "8 sessions in the last 47 days. A higher heart rate isn't better or worse on its own."
+    #expect(WorkoutComparisonText.footnote(comparison) == "Compared with your usual Walking: " + suffix)
+    comparison.basis = "detected"
+    comparison.sport = nil
+    #expect(WorkoutComparisonText.footnote(comparison) == "Compared with your usual detected efforts: " + suffix)
+    #expect(WorkoutComparisonText.footnote(nil) == nil)
+}
+
 func engineConstants(odd: Bool = false) throws -> ScoreConstants {
     if odd {
         struct Body: Decodable { var scoreConstants: ScoreConstants }
@@ -36,7 +104,7 @@ private func engineZones(_ zones: Zones?) -> [Int]? {
     let result = estimator.estimate(session, now: start.addingTimeInterval(600))
     #expect(result.strain == nil && result.trimp == nil && result.zone == nil && result.scale == nil)
     #expect(estimator.range(zone: 4) == "—")
-    #expect(result.average == 136 && result.maximum == 175)
+    #expect(result.average == 136 && result.maximum == 160)
 }
 
 @Test func projectedDayStrainUsesTheMacsScale() throws {
@@ -55,16 +123,16 @@ private func engineZones(_ zones: Zones?) -> [Int]? {
     }
     let snapshot: Snapshot = try fixture("edits/snapshot_unedited.json")
     let workout = try #require(snapshot.workouts.workouts.first { $0.id == "7300000000000000101" })
-    for (constants, zones, trimp, strain, confidence): (ScoreConstants?, [Int]?, Double?, Double?, Confidence?) in [
-        (try engineConstants(), [0, 1, 1, 0, 2, 1], 9.0, 3.2, .high),
-        (try engineConstants(odd: true), [1, 0, 1, 1, 1, 1], 10.0, 3.0, .medium),
-        (nil, nil, nil, nil, nil)
+    for (constants, zones, trimp, strain, confidence, peak): (ScoreConstants?, [Int]?, Double?, Double?, Confidence?, Int?) in [
+        (try engineConstants(), [0, 1, 1, 0, 2, 1], 9.0, 3.2, .high, 160),
+        (try engineConstants(odd: true), [1, 0, 1, 1, 1, 1], 10.0, 3.0, .medium, 150),
+        (nil, nil, nil, nil, nil, nil)
     ] {
         body.scoreConstants = constants
         let end = start.addingTimeInterval(360)
         let result = WindowEstimator(heartRate: body).estimate(start: start, end: end)
         #expect(engineZones(result.zonesMinutes) == zones && result.trimp == trimp && result.strain == strain)
-        #expect(result.hrCoverage == 0.83 && result.avgHrBpm == 143 && result.peakHrBpm == 175)
+        #expect(result.hrCoverage == 0.83 && result.avgHrBpm == 143 && result.peakHrBpm == peak)
         #expect(result.covered == 5 && result.expected == 6 && result.elapsedMinutes == 6)
         if let constants {
             #expect(StrainMath.confidence(covered: 5, expected: 6, cuts: constants.strain.coverage) == confidence)
@@ -156,7 +224,7 @@ private func engineSentences(_ mode: String) throws -> [String] {
         #expect(text[3] == "vs. prior \(window) days" && text[4] == "versus prior \(window) days average")
         #expect(text[5] == "Typical ranges are the middle \(middle)% of your last \(typicalWindow) nights with sleep stages (shown after \(typicalNeeded) such nights).")
         #expect(text[6] == "Live estimate. Final Strain arrives when your band syncs with your Mac, usually within \(collector) minutes.")
-        #expect(text[7] == "Recovery is calibrating: 3 of \(needed) nights so far. It starts once ghoops has \(needed) nights of your HRV and resting heart rate.")
+        #expect(text[7] == "Recovery is calibrating: 3 of \(needed) nights so far. It starts once ghoops has \(needed) nights of your HRV and non-REM heart rate.")
         #expect(text[8] == "Calibrating: 3 of \(needed) nights")
         #expect(text[9].hasPrefix(band))
         #expect(text[10] == "ghoops needs \(vitalsNeeded) nights to learn your ranges.")
@@ -201,7 +269,7 @@ private func engineSentences(_ mode: String) throws -> [String] {
     var calibration = try fixture("preview/snapshot_fresh.json", as: Snapshot.self).day.recovery.calibration
     calibration.valuesNeeded = 4; calibration.valuesForFullConfidence = 12
     #expect(EngineText.calibrationFill(calibration) == 1 && EngineText.calibrationTick(calibration) == 1.0 / 3)
-    calibration.hrvValues = 3; calibration.restingHrValues = 3
+    calibration.hrvValues = 3; calibration.nonRemHrValues = 3
     #expect(EngineText.calibrationFill(calibration) == 0.25)
     calibration.valuesNeeded = 12
     #expect(EngineText.calibrationTick(calibration) == nil)
@@ -250,7 +318,7 @@ private func withoutEngineFields(_ value: Any) -> Any {
     let day = snapshot.day, sleep = snapshot.sleep
     #expect(day.scoreConstants == nil && sleep.scoreConstants == nil)
     #expect(day.vitals.persistent.isEmpty && day.vitals.monitorState == nil && day.vitals.hrvTrend == nil)
-    #expect(!day.vitals.inAttention("resting_hr"))
+    #expect(!day.vitals.inAttention("non_rem_hr"))
     let current = try engineConstants()
     var object = try #require(JSONSerialization.jsonObject(with: JSONCoding.encoder().encode(current)) as? [String: Any])
     object.removeValue(forKey: "vitals")
@@ -274,8 +342,8 @@ private func withoutEngineFields(_ value: Any) -> Any {
     vitals.adverse = ["hrv_rmssd"]
     for state in [nil, "outside", "unexpected", "attention"] as [String?] {
         vitals.monitorState = state
-        vitals.persistent = ["resting_hr", "respiratory_rate"]
-        #expect(vitals.inAttention("resting_hr") == (state == "attention"))
+        vitals.persistent = ["non_rem_hr", "respiratory_rate"]
+        #expect(vitals.inAttention("non_rem_hr") == (state == "attention"))
         #expect(!vitals.inAttention("hrv_rmssd"))
     }
 }

@@ -1,14 +1,15 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "kind": "journal",
   "source": "google_health_v4",
-  "score_version": "2.4.1",
+  "score_version": "3.1.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "synthetic_fixture": true,
   "default_date": "2026-03-10",
   "from": "2026-02-09",
   "to": "2026-03-10",
+  "started_on": null,
   "behaviours": [
     {
       "key": "alcohol",
@@ -24,16 +25,6 @@
       "key": "late_meal",
       "name": "Late meal",
       "question": "A large meal close to bedtime?"
-    },
-    {
-      "key": "screen_in_bed",
-      "name": "Screen in bed",
-      "question": "Used a phone or screen in bed?"
-    },
-    {
-      "key": "stress",
-      "name": "Stress",
-      "question": "Did you feel stressed?"
     }
   ],
   "entries": [],
@@ -49,6 +40,7 @@
         "yes_mean": null,
         "no_mean": null,
         "difference": null,
+        "se": null,
         "direction": null
       },
       {
@@ -59,6 +51,7 @@
         "yes_mean": null,
         "no_mean": null,
         "difference": null,
+        "se": null,
         "direction": null
       },
       {
@@ -69,26 +62,7 @@
         "yes_mean": null,
         "no_mean": null,
         "difference": null,
-        "direction": null
-      },
-      {
-        "key": "screen_in_bed",
-        "status": "insufficient",
-        "yes_mornings": 0,
-        "no_mornings": 0,
-        "yes_mean": null,
-        "no_mean": null,
-        "difference": null,
-        "direction": null
-      },
-      {
-        "key": "stress",
-        "status": "insufficient",
-        "yes_mornings": 0,
-        "no_mornings": 0,
-        "yes_mean": null,
-        "no_mean": null,
-        "difference": null,
+        "se": null,
         "direction": null
       }
     ]

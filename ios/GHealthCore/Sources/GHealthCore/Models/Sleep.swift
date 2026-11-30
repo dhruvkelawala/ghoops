@@ -1,8 +1,8 @@
 import Foundation
 
 public struct SleepSummary: Codable, Sendable {
-    public var performance: Performance
-    public var performanceComposite: SleepComposite?
+    public var performance: SleepComposite
+    public var sufficiency: Performance
     public var asleepMinutes: Int?
     public var timeInBedMinutes: Int?
     public var need: SleepNeed
@@ -16,6 +16,8 @@ public struct SleepSummary: Codable, Sendable {
     public var bedtime: Date?
     public var wakeTime: Date?
     @DefaultEmpty public var naps: [Nap]
+    public var sleepingHr: SleepingHR?
+    public var hrvDetail: HRVDetail?
 }
 
 public struct Sleep: Codable, Sendable {
@@ -30,8 +32,8 @@ public struct Sleep: Codable, Sendable {
     public var syntheticFixture: Bool?
     public var freshness: Freshness
     public var date: String
-    public var performance: Performance
-    public var performanceComposite: SleepComposite?
+    public var performance: SleepComposite
+    public var sufficiency: Performance
     public var asleepMinutes: Int?
     public var timeInBedMinutes: Int?
     public var need: SleepNeed
@@ -47,9 +49,32 @@ public struct Sleep: Codable, Sendable {
     @DefaultEmpty public var naps: [Nap]
     public var session: SleepSession?
     public var respiratoryRate: SleepBreathing?
+    public var sleepingHr: SleepingHR?
+    public var hrvDetail: HRVDetail?
     public var hypnogram: Hypnogram?
     @DefaultEmpty public var overnightHr: [HeartRatePoint]
     @DefaultEmpty public var overnightHrv: [HRVPoint]
+}
+
+public struct SleepingHR: Codable, Sendable {
+    public var status: ScoreStatus
+    public var reason: Reason?
+    public var meanBpm: Int?
+    public var lowestBpm: Int?
+    public var lowestAt: Date?
+    public var asleepAfterLowestMinutes: Int?
+    public var restingHrBpm: Int?
+    public var belowRestingPct: Int?
+    public var daytimeMeanBpm: Int?
+    public var dropFromDaytimePct: Int?
+    public var asleepCoveredMinutes: Int?
+    public var daytimeCoveredMinutes: Int?
+}
+
+public struct HRVDetail: Codable, Sendable {
+    public var averageMs: Double?
+    public var deepSleepMs: Double?
+    public var entropy: Double?
 }
 
 public struct SleepComposite: Codable, Sendable {
@@ -77,6 +102,7 @@ public struct SleepNeed: Codable, Sendable {
     public var totalMinutes: Int
     public var baselineMinutes: Int
     public var strainExtraMinutes: Int
+    public var debtMinutes: Int?
     public var debtExtraMinutes: Int
     public var napCreditMinutes: Int
     public var previousCycleStrain: Double?
@@ -89,8 +115,8 @@ public struct SleepConsistency: Codable, Sendable {
     public var status: ScoreStatus
     public var reason: Reason?
     public var nightsUsed: Int
-    public var bedtimeSdMinutes: Double?
-    public var wakeSdMinutes: Double?
+    public var pairsUsed: Int?
+    public var sri: Double?
 }
 
 public struct SleepStages: Codable, Sendable {

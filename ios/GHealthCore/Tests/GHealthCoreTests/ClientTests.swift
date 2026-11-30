@@ -101,7 +101,7 @@ func stubClient() -> APIClient {
                                     name: "Fixture Mac", deviceId: "fixture-device")
         let pending = PendingEnrolment(record: pairing, verificationCode: "<code>")
         let state = Data("""
-        {"schema_version":2,"kind":"pair_status","source":"ghoops","generated_at":"2026-03-10T12:00:00Z","timezone":"UTC",
+        {"schema_version":3,"kind":"pair_status","source":"ghoops","generated_at":"2026-03-10T12:00:00Z","timezone":"UTC",
         "device_id":"fixture-device","state":"active"}
         """.utf8)
         StubProtocol.state.set(200, padded(state, toMiB: 9))
@@ -123,12 +123,12 @@ func stubClient() -> APIClient {
 
     @Test func enrolmentUsesTheCheckedOriginAndAuthenticatesOnlyStatus() async throws {
         let redeem = Data("""
-        {"schema_version":2,"kind":"pair_redeem","source":"ghoops","generated_at":"2026-03-10T12:00:00Z","timezone":"UTC",
+        {"schema_version":3,"kind":"pair_redeem","source":"ghoops","generated_at":"2026-03-10T12:00:00Z","timezone":"UTC",
         "device_id":"fixture-device","credential":"ghv3_<redacted>","verification_code":"482913","mac_name":"Mac A",
         "profile_id":"fixture-profile","expires_at":"2026-03-10T12:05:00Z"}
         """.utf8)
         let status = Data("""
-        {"schema_version":2,"kind":"pair_status","source":"ghoops","generated_at":"2026-03-10T12:00:00Z","timezone":"UTC",
+        {"schema_version":3,"kind":"pair_status","source":"ghoops","generated_at":"2026-03-10T12:00:00Z","timezone":"UTC",
         "device_id":"fixture-device","state":"active"}
         """.utf8)
         let client = EnrolmentClient(session: stubClient().session)
@@ -212,7 +212,7 @@ func stubClient() -> APIClient {
         #expect(try Data(contentsOf: cache) == saved)
         let liveStore = SnapshotStore(directory: directory, pairedMac: { PairedMac(url: "https://fixture.invalid", name: "Fixture Mac") })
         await #expect(throws: ClientError.incompatibleVersion) { try await liveStore.save(data, from: PairedMac(url: "https://fixture.invalid", name: "Fixture Mac"), fetchedAt: date) }
-        let badSchema = Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"schema_version\": 2", with: "\"schema_version\": 3").utf8)
+        let badSchema = Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"schema_version\": 3", with: "\"schema_version\": 2").utf8)
         await #expect(throws: ClientError.incompatibleVersion) { try await store.save(badSchema, from: PairedMac(url: "https://fixture.invalid:8787", name: "Fixture Mac"), fetchedAt: date) }
         #expect(try Data(contentsOf: cache) == saved)
         StubProtocol.state.set(200, data)
@@ -325,7 +325,7 @@ extension ClientTests {
         let upload = try JSONCoding.decoder().decode(ActivityUpload.self, from: Data(contentsOf: fixtureRoot.appendingPathComponent("activities/valid.json")))
         var object = try #require(JSONSerialization.jsonObject(with: JSONCoding.encoder().encode(upload)) as? [String: Any])
         object["created_at"] = "2026-03-10T14:30:00Z"
-        let body = try JSONSerialization.data(withJSONObject: ["schema_version": 2, "kind": "activity", "activity": object])
+        let body = try JSONSerialization.data(withJSONObject: ["schema_version": 3, "kind": "activity", "activity": object])
         for status in [201, 200] {
             StubProtocol.state.set(status, body)
             let record = try await stubClient().postActivity(upload)
@@ -337,7 +337,7 @@ extension ClientTests {
         }
         StubProtocol.state.set(409, Data())
         await #expect(throws: ClientError.conflict) { try await stubClient().postActivity(upload) }
-        StubProtocol.state.set(200, try JSONSerialization.data(withJSONObject: ["schema_version": 2, "kind": "activity_deleted", "id": upload.id]))
+        StubProtocol.state.set(200, try JSONSerialization.data(withJSONObject: ["schema_version": 3, "kind": "activity_deleted", "id": upload.id]))
         try await stubClient().deleteActivity(id: upload.id)
         #expect(StubProtocol.state.seen.first?.httpMethod == "DELETE")
         #expect(StubProtocol.state.seen.first?.url?.lastPathComponent == upload.id)
@@ -350,20 +350,20 @@ extension ClientTests {
         let snapshot: Snapshot = try fixture("edits/snapshot_edited.json", as: Snapshot.self)
         let edit = snapshot.workouts.workouts.first { $0.id == "7300000000000000101" }!.edit
         for value in [edit, nil] {
-            let response = EditResponse(schemaVersion: 2, kind: "edit", id: "7300000000000000101", edit: value)
+            let response = EditResponse(schemaVersion: 3, kind: "edit", id: "7300000000000000101", edit: value)
             StubProtocol.state.set(200, try JSONCoding.encoder().encode(response))
             #expect(try await stubClient().putEdit(id: response.id, body) == value)
             let request = try #require(StubProtocol.state.seen.first)
             #expect(request.httpMethod == "PUT" && request.url?.path == "/v2/edits/7300000000000000101")
             #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
         }
-        StubProtocol.state.set(200, Data(#"{"schema_version":2,"kind":"edit","id":"test","edit":null}"#.utf8))
+        StubProtocol.state.set(200, Data(#"{"schema_version":3,"kind":"edit","id":"test","edit":null}"#.utf8))
         _ = try await stubClient().putEdit(id: "test", EditBody())
         let request = try #require(StubProtocol.state.seen.first)
         let requestData = try #require(request.httpBody)
         let object = try #require(JSONSerialization.jsonObject(with: requestData) as? [String: Any])
         #expect(object["exercise_type"] is NSNull && object["start"] is NSNull && object["end"] is NSNull && object["notes"] is NSNull)
-        StubProtocol.state.set(200, Data(#"{"schema_version":2,"kind":"edit_deleted","id":"test"}"#.utf8))
+        StubProtocol.state.set(200, Data(#"{"schema_version":3,"kind":"edit_deleted","id":"test"}"#.utf8))
         try await stubClient().deleteEdit(id: "test")
         #expect(StubProtocol.state.seen.first?.httpMethod == "DELETE")
         StubProtocol.state.set(404, Data())
@@ -373,14 +373,14 @@ extension ClientTests {
     @Test func sleepWritesCarryPreconditionsAndAcceptRestore() async throws {
         let sleep: Sleep = try fixture("sleep_edit/sleep_extended.json")
         let body = SleepEditBody(start: sleep.session!.start, end: sleep.session!.end, ifUpdatedAt: nil)
-        let response = SleepEditResponse(schemaVersion: 2, kind: "sleep_edit", date: sleep.date, sleepEdit: sleep.session?.edit)
+        let response = SleepEditResponse(schemaVersion: 3, kind: "sleep_edit", date: sleep.date, sleepEdit: sleep.session?.edit)
         StubProtocol.state.set(200, try JSONCoding.encoder().encode(response))
         #expect(try await stubClient().putSleepEdit(date: sleep.date, body)?.updatedAt == response.sleepEdit?.updatedAt)
         let request = try #require(StubProtocol.state.seen.last)
         #expect(request.url?.path == "/v2/sleep-edits/2026-03-10" && request.httpMethod == "PUT")
         let object = try #require(JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
         #expect(object["if_updated_at"] is NSNull)
-        StubProtocol.state.set(200, try JSONCoding.encoder().encode(SleepEditResponse(schemaVersion: 2, kind: "sleep_edit", date: sleep.date, sleepEdit: nil)))
+        StubProtocol.state.set(200, try JSONCoding.encoder().encode(SleepEditResponse(schemaVersion: 3, kind: "sleep_edit", date: sleep.date, sleepEdit: nil)))
         try await stubClient().deleteSleepEdit(date: sleep.date)
         #expect(StubProtocol.state.seen.last?.httpMethod == "DELETE")
     }

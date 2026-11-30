@@ -31,8 +31,6 @@ func TestConfigurationDefaultsValidationAndPrivatePersistence(t *testing.T) {
 	}{
 		{"unknown", "1", false}, {"max_hr_override_bpm", "119", false}, {"max_hr_override_bpm", "231", false}, {"max_hr_override_bpm", "150.1", false},
 		{"strain_intent", "push", false}, {"strain_intent", "null", false}, {"wake_target", "25:00", false}, {"wake_target", "7:5", false}, {"wake_target", "07:05\n", false},
-		{"sleep_score_mode", "hourly", false}, {"sleep_score_mode", "", false}, {"sleep_score_mode", "null", false}, {"sleep_score_mode", "Composite", false},
-		{"sleep_score_mode", "composite", true}, {"sleep_score_mode", "sufficiency", true},
 		{"strain_intent", "restore", true}, {"strain_intent", "overreach", true}, {"strain_intent", "maintain", true}, {"wake_target", "00:00", true}, {"wake_target", "23:59", true}, {"wake_target", "06:45", true}, {"wake_target", "null", true}, {"wake_target", "06:45", true},
 		{"sleep_base_need_minutes", "359", false}, {"sleep_base_need_minutes", "601", false}, {"trimp_profile", "unknown", false},
 		{"max_hr_override_bpm", "120", true}, {"max_hr_override_bpm", "230", true}, {"sleep_base_need_minutes", "360", true}, {"sleep_base_need_minutes", "600", true}, {"trimp_profile", "banister_b167", true},
@@ -58,7 +56,7 @@ func TestConfigurationDefaultsValidationAndPrivatePersistence(t *testing.T) {
 			t.Fatal("persistence", got, err)
 		}
 	}
-	for _, key := range []string{"max_hr_override_bpm", "sleep_base_need_minutes", "trimp_profile", "strain_intent", "wake_target", "sleep_score_mode", "week_sleep_minutes", "week_sleep_nights", "week_activity_minutes", "week_strength_days"} {
+	for _, key := range []string{"max_hr_override_bpm", "sleep_base_need_minutes", "trimp_profile", "strain_intent", "wake_target", "week_sleep_minutes", "week_sleep_nights", "week_activity_minutes", "week_strength_days"} {
 		if _, err := f.Unset(key); err != nil {
 			t.Fatal(err)
 		}
@@ -92,7 +90,7 @@ func TestConfigurationFixtureAndUnknownFileKey(t *testing.T) {
 		t.Fatal("config fixture", err)
 	}
 	f := config.File{Path: filepath.Join(t.TempDir(), "config.json")}
-	for _, body := range []string{`{"unknown":1}`, `null`, `{} {}`, `{"sleep_base_need_minutes":null}`, `{"sport_aliases":null}`, `{"strain_intent":null}`, `{"strain_intent":"push"}`, `{"wake_target":"7:5"}`, `{"wake_target":"25:00"}`, `{"sleep_score_mode":null}`, `{"sleep_score_mode":""}`, `{"sleep_score_mode":"hourly"}`, `{"week_targets":null}`, `{"week_targets":{"sleep_nights":0}}`, `{"week_targets":{"unknown":1}}`} {
+	for _, body := range []string{`{"unknown":1}`, `null`, `{} {}`, `{"sleep_base_need_minutes":null}`, `{"sport_aliases":null}`, `{"strain_intent":null}`, `{"strain_intent":"push"}`, `{"wake_target":"7:5"}`, `{"wake_target":"25:00"}`, `{"week_targets":null}`, `{"week_targets":{"sleep_nights":0}}`, `{"week_targets":{"unknown":1}}`} {
 		if err = os.WriteFile(f.Path, []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -165,36 +163,22 @@ func TestConfigurationOldFileUsesParityDefaults(t *testing.T) {
 	}
 }
 
-// The default mode is stored and echoed as nothing, so default files and bodies keep their bytes.
-func TestSleepScoreModeDefaultIsNeverWritten(t *testing.T) {
-	t.Setenv("HOME", testutil.Dir(t))
-	f := config.File{Path: filepath.Join(os.Getenv("HOME"), "config.json")}
-	if b, _ := json.Marshal(config.Defaults()); bytes.Contains(b, []byte("sleep_score_mode")) {
-		t.Fatal("defaults echo the mode", string(b))
-	}
-	file := func() string { b, _ := os.ReadFile(f.Path); return string(b) }
-	v, err := f.Set("sleep_score_mode", "composite")
-	if err != nil || !v.CompositeSleep() || !strings.Contains(file(), `"sleep_score_mode":"composite"`) {
-		t.Fatal("composite not written", err, file())
-	}
-	for _, step := range []func() (config.Values, error){
-		func() (config.Values, error) { return f.Set("sleep_score_mode", "sufficiency") },
-		func() (config.Values, error) {
-			f.Set("sleep_score_mode", "composite")
-			return f.Unset("sleep_score_mode")
-		},
-	} {
-		v, err = step()
-		if err != nil || v.CompositeSleep() || v.SleepScoreMode != "" || strings.Contains(file(), "sleep_score_mode") {
-			t.Fatal("default mode written", err, file())
-		}
-	}
-	if err = os.WriteFile(f.Path, []byte(`{"sleep_score_mode":"sufficiency"}`), 0600); err != nil {
+func TestConfigurationIgnoresRetiredSleepMode(t *testing.T) {
+	f := config.File{Path: filepath.Join(testutil.Dir(t), "config.json")}
+	legacy := []byte(`{"sleep_score_mode":"composite","sleep_base_need_minutes":480}`)
+	if err := os.WriteFile(f.Path, legacy, 0600); err != nil {
 		t.Fatal(err)
 	}
-	v, err = f.Load()
-	if err != nil || v.SleepScoreMode != "" || !reflect.DeepEqual(v, config.Defaults()) {
-		t.Fatal("explicit sufficiency is the default", v, err)
+	cfg, err := f.Load()
+	if err != nil || cfg.SleepBaseNeed != 480 {
+		t.Fatal("legacy config failed to load", err)
+	}
+	if _, err := f.Set("wake_target", "07:00"); err != nil {
+		t.Fatal(err)
+	}
+	updated, err := os.ReadFile(f.Path)
+	if err != nil || bytes.Contains(updated, []byte("sleep_score_mode")) {
+		t.Fatal("config write retained the retired mode", err)
 	}
 }
 

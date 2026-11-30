@@ -1,6 +1,6 @@
 # ghoops: Week in Review (issue #4)
 
-Status: draft for the lead, and the owner's approval of the mockup. Written 2026-11-22 against `main` at `b99a4e9`. The mockup is [mockups/week-review.html](mockups/week-review.html), rendered per phone in `mockups/screens/week-review-<key>.png`. The build steps are in [week-review-plan.md](week-review-plan.md). Nothing in this document changes a score, a golden or `score_version`.
+Status: the Mac side (W1 to W4) is built. The owner found the first sheet too text-heavy; §9 holds three redesign options for the owner to choose from (2026-11-30). Written 2026-11-22 against `main` at `b99a4e9`. The mockup is [mockups/week-review.html](mockups/week-review.html), rendered per phone in `mockups/screens/week-review-<key>.png`. The build steps are in [week-review-plan.md](week-review-plan.md). Nothing in this document changes a score, a golden or `score_version`.
 
 ## 0. In plain words
 
@@ -258,3 +258,156 @@ Every number in a label, unit or note comes from the body: the settings, `vigoro
 1. **D5.** Zone minutes with zones 4–5 counting twice, instead of the issue's "150 in zones 1–3 or 75 in zones 4–5". Every week that passes the issue's rule also passes this one. Keep D5?
 2. **D4.** `--date D` instead of `--end D`. Keep?
 3. **Owner.** Approve the defaults (7 h on 5 nights, 150 zone minutes, strength on 2 days), the Trends card, and the sheet in the mockup.
+
+Answered:
+- **Defaults (owner, 2026-11-30): keep them.** 7 h of sleep on 5 or more nights, 150 zone minutes with zones 4–5 counting twice, and strength on 2 or more days.
+- **Sheet (owner):** too text-heavy. Redesign it first (§9).
+
+## 9. Redesign options (2026-11-30)
+
+Design delegate, against `main` at `1c14fee`. Mockup: [mockups/week-review-v2.html](mockups/week-review-v2.html). Renders in `mockups/screens/`:
+- `week-review-v2-glance.png`: the three directions side by side. Start here.
+- `week-review-v2-rings.png`, `-days.png` and `-headline.png`: each direction's Trends card, THIS WEEK sheet and LAST WEEK sheet.
+- `week-review-v2-classic.png`: the three LAST WEEK sheets on Classic.
+- `week-review-v2-states.png`: a week with no data at all, and a week with every target met.
+
+The background is Night ridge's echo. A temporary SwiftPM package on the Mac ran the app's own `NightRidgeArt`, `GoopArtworkBlur` and `GoopEcho` on a synthetic night for Tue 10 Mar 2026. The echo's peak luminance is 0.0339, under the 0.034 cap. The page embeds that echo. Values come from `preview/week_this.json`, `week_last.json` and `days_30.json`, plus two synthetic edge weeks. Every value is synthetic.
+
+### 9.0 In plain words
+
+- **The problem.** The first sheet (§5.2) is a long list of label rows with numbers. The owner called it too text-heavy, as they did the effort-rating sheet and WHOOP's Journal lists.
+- **Three directions**, each on about one screen:
+  1. **Three rings**: one ring per target, and six values set against last week.
+  2. **Seven days**: a Monday-to-Sunday grid that marks each night, day and strength session.
+  3. **Headline and tiles**: one line ("1 of 3 targets met"), then four tiles with segment bars.
+- **Recommendation: 1, three rings.** It's the quickest to read, needs nothing new from the Mac, and reuses `ScoreRing`.
+- **Unchanged:** the Mac's `week` body, the target rules in §3, the defaults, the four statuses, and the WEEK IN REVIEW card at the top of Trends as the only entry point.
+
+### 9.1 Research
+
+Retrieved 2026-11-30.
+
+| | What it shows | What ghoops takes |
+| --- | --- | --- |
+| [R7] WHOOP support, *Weekly Plan* (updated 2026-10-27) | Under "My Plan" on Home, "a progress bar summarizing your average progress across all your goals for the week". Tapping it shows "your progress on each goal". There is a Friday check-in and a Monday recap. | A progress mark per target, and LAST WEEK as the recap. |
+| [R8] WHOOP, *The Weekly Performance Assessment*; r/whoop | The old weekly report was charts. Members report that it was removed. | Nothing to copy. Its successor is [R7]. |
+| [R9] Oura support, *Oura Reports* (updated 2026-10-14) | "weekly average Readiness, Sleep, and Activity scores, and trend charts for contributors including resting heart rate, HRV, total sleep time, activity goal completion" | The week's averages beside last week's. |
+| [R10] Apple, Watch and iPhone user guides | One ring per goal: "An overlapping ring means you exceeded your goal". The weekly summary shows "a daily average and weekly total". Trends uses up and down arrows. "Every Monday, you're notified about the previous week's achievements." | Rings that fill toward a goal, and arrows for change. |
+| [R4] Garmin, *Intensity Minutes* | Weekly minutes; "Vigorous intensity minutes are counted twice (x2)". I found no primary source showing Garmin Connect's weekly summary screen. | Already in D5. No layout. |
+| [R11] Gentler Stories, *Gentler Streak* | "A snapshot of your week. See your total duration, distance, elevation gain, and active energy all in one place." The Activity Path is a band to stay inside. | A few totals at a glance. |
+
+URLs: [R7] https://support.whoop.com/s/article/Weekly-Plan · [R8] https://medium.com/@whoop/new-feature-the-weekly-performance-assessment-b3f7eb209241 and https://www.reddit.com/r/whoop/comments/1kq05wk/did_anyone_else_notice_the_weekly_assessment/ · [R9] https://support.ouraring.com/hc/en-us/articles/360046061373-Oura-Reports · [R10] https://support.apple.com/guide/watch/track-daily-activity-apd3bf6d85a6/watchos and https://support.apple.com/guide/iphone/adjust-your-activity-ring-goals-iph9a08e004e/ios · [R11] https://gentlerstories.com/gentlerstreak and https://docs.gentler.app/understanding-your-activity-path/what-is-the-activity-path
+
+### 9.2 The three directions
+
+Every sheet has the same top and bottom: the full-width THIS WEEK / LAST WEEK selector, the week's dates, then the direction's hero. Below the hero is a strip of six values set against the compared week: Recovery, Day Strain, Sleep performance, HRV, hours of sleep and steps. Each uses `GoopValue`'s value, triangle and compared value under it. The strip's title is `VS SAME DAYS LAST WEEK` or `VS WEEK BEFORE`, which replaces §5.2's legend strip. Next come WORKOUTS (the count, last week's count, and one `GoopChip` per sport) and the footnote. The rows of §5.2, items 4 to 8, are gone.
+
+| | 1 · Three rings | 2 · Seven days | 3 · Headline and tiles |
+| --- | --- | --- | --- |
+| Trends card | Three rings, 64 pt, with the count and its target inside, a label and a status word | A 7-column grid: a dot per night, a bar per day of zone minutes, a square per strength day, and the totals on the right | "5 days left · 0 of 3 targets met so far", then three cells, each with a segment bar |
+| Sheet hero | Three rings, 100 pt, each with a label, a rule note ("7 h or more", "Zones 4–5 count 2 times", "Days with strength") and the status | The same grid at full width, with a header on each row: label, rule note, count and status. Zone bars are labelled | "1 of 3 targets met" (or "5 days left"), then 2×2 tiles: sleep, zone minutes, strength and workouts |
+| From the Mac | `targets`, `metrics`, `workouts`. Nothing new | **Needs a new `days` array** (§9.4) | `targets`, `metrics`, `workouts`. Nothing new |
+| Components | `ScoreRing` at custom sizes (it already takes `diameter` and `strokeWidth`), `GoopStatCells`, `GoopChip` | New `GoopWeekStrip` | `GoopPair` tiles on the glass ground; new `GoopCountBar` |
+| Words on the sheet | Fewest | Row headers plus 7 day labels | A headline sentence |
+
+Ring, bar and mark colours are the pillar hues: `sleep` for sleep, `strain` for zone minutes and `strainLight` for strength. Empty tracks are `ringTrack` (rings) and `segmentOff` (bars). No new colour token is needed in any direction.
+
+### 9.3 Recommendation: 1 · Three rings
+
+- **Quickest to read.** Three counts and three fills answer "how is my week going?" before any label is read. Apple's rings and WHOOP's progress bar answer the same question this way ([R7], [R10]).
+- **Nothing new from the Mac.** Direction 2 needs a `days` array; direction 1 uses the body as built in W2.
+- **Least new code.** `ScoreRing` already takes a custom diameter and stroke. The only change to an existing component is a comparison line in `GoopStatCells`.
+- **Fewest words**, which is what the owner asked for.
+
+Runners-up:
+- **3 · Headline and tiles.** A segment for each night needed is the most literal count, and the headline answers first. But the headline brings a sentence back.
+- **2 · Seven days** tells the most (which nights fell short, which day was missing) but reads the slowest, at 21 marks and 7 labels, and it needs a Mac change. Its strip could join direction 1's sheet later if the owner wants day detail.
+
+The risk in 1: Home's three score dials are also rings. The week rings are smaller, hold a count with its target ("1 of 5"), and appear only on Trends.
+
+### 9.4 Each direction in detail
+
+**Honest states, all three.** These apply to every direction:
+- `open` shows SO FAR in `text2`.
+- `met` shows MET in `positive` with the mint checkmark, as on the Live Activity.
+- `not_met` shows NOT MET in `text2` on an empty track.
+- `no_data` shows NO DATA with `1 night missing` (or `n days missing`), from the target's missing count. Only the nights or days that met the target are filled; nothing is drawn for the missing ones.
+- A null count is `—` in `text2` on an empty track, as a null score ring is today.
+- Past the target, a ring or bar closes and stops, and the number says by how much (`3:42 of 2:30`).
+- A week with no data at all shows empty tracks, `—` and NO DATA everywhere. Direction 3's headline reads "No data this week".
+- The strip shows `—` for a null value and adds `Averages leave out 1 missing night.` when `available_days < days_counted`, or `No nights or days recorded this week.` when there are none.
+
+**1 · Three rings**
+- Card: `ScoreRing(value: count, maximum: setting, color:, diameter: 64, strokeWidth: 6.5)`. The count is in Sofia 20 with the target in `unitSmall` under it, the label in `labelTiny` `textSoft`, and the status in `labelMicro`. Sheet: the same at 100 pt with stroke 9, the count at `valueStat`, the label in `labelSmall`, and the rule note in `rowNote` `text2`.
+- `maximum` is the Mac's setting (`nights`, `minutes`, `days`), so no engine number appears. `ScoreRing` already clamps the fill to 1.
+- VoiceOver: each ring and its labels form one element. For example: "Sleep, 4 of 5 nights of 7 hours or more, no data, 1 night missing." The card is one button: "Week in review, Monday 9 to Sunday 15 March, so far. Sleep, 1 of 5 nights. Zone minutes, 2 hours 25 of 2 hours 30. Strength, 0 of 2 days." Strip cells read the label, the value, then "last week" and the compared value. At accessibility sizes the rings stack as rows, label then ring, and `GoopStatCells` stacks as it does today.
+
+**2 · Seven days**
+- The Mac would add `days` to the `week` body, one entry per day from `from` to `to`: `{date, sleep: "met" | "short" | null, zone_minutes: Int?, strength: Bool?}`. Here `zone_minutes` is the day's zones 1–3 plus `vigorous_weight` × zones 4–5, so the entries add up to `credit_minutes`. The mockup's marks were made this way from `days_30.json`, and they add up to the fixture's counts (145, 222, and 211 for the edge week). Without the array, the app would test each night against `min_minutes` itself, which D1 rejects.
+- `GoopWeekStrip` marks:
+  - a filled `sleep` dot for a met night, and a hollow `text2` dot for a short one;
+  - a `strain` bar for zone minutes, labelled in `axis`, with a 2 pt `text2` tick for zero;
+  - a filled `strainLight` square for a strength day, and a hollow `text2` square for none;
+  - `—` for a missing day, and a faint white 18% dot for a day still to come.
+- VoiceOver: each row is one element with an `accessibilityChartDescriptor`. For example: "Sleep, 4 of 5 nights, no data. Monday short, Tuesday 7 hours or more, Thursday missing…"
+
+**3 · Headline and tiles**
+- `WeekText.headline` builds the headline from the body:
+  - finished: "`n` of 3 targets met", counting `met` statuses;
+  - running: "`d` days left", from `week_end − to`, over "`n` of 3 targets met so far";
+  - "No data this week" when every target is `no_data`.
+
+  It's Sofia `valueAverage` for the number and `unitLarge` for the words. In the card the line is shorter.
+- `GoopCountBar`: one 6 pt segment per night or day in the target (`nights`, `days`), or one bar for zone minutes, on `segmentOff`, filled in the pillar hue. The tiles use `GoopPair` on the glass ground. The fourth tile shows the workouts and moves WORKOUTS off the bottom of the sheet.
+- VoiceOver: the headline is a heading. Each tile reads its label, count, target and status.
+
+**Unchanged from §5:** the card's position, the loading, no-connection, `not_found` and `unauthorized` states, the stale opacity, and LAST WEEK requesting `date = last_week.from`.
+
+### 9.5 Contrast
+
+The worst case over the echo is set by rule (background-spec §15.4): the echo's brightest pixel is at most 0.034, and an inner card over it at most 0.036. Every colour the directions use was checked against those, and against Classic's `cardTop` and `sheetFill`. The mockup's table lists each one.
+- Text (4.5:1 needed):
+  - `text2` (units, notes, status words, compared values): 5.1;
+  - `iconMuted` (footnote): 4.6;
+  - MET in `positive`: 8.2;
+  - chip text on the on-art chip: 6.3.
+- Rings, bars, marks and triangles (3:1 needed):
+  - `strain`: 3.7 on the ground and 3.4 on its `ringTrack` (3.2 on `segmentOff`);
+  - `sleep`: 4.5;
+  - `strainLight`: 5.4;
+  - hollow `text2` marks: 5.1;
+  - the `neutral` level dot: 3.3.
+- Classic is higher in every case.
+- The empty track (1.1) and the future-day dot (1.8) are faint by design, like today's dial tracks and grids. The count, the dates and VoiceOver carry their meaning.
+
+### 9.6 What changes from W5 and W6 (direction 1)
+
+W1 to W4 stand. W5 and W6 change as follows if the owner picks direction 1:
+- **W5.2** builds `WeekReviewCard` and `WeekReviewSheet` from `ScoreRing` (custom sizes), `GoopStatCells` and `GoopChip`. `GoopStatCells` gains an optional comparison (triangle and compared value), drawn as `GoopValue` draws it. **Dropped:** `GoopTargetRow`, the `GoopLegend` week variant, and the SLEEP, RECOVERY, STRAIN and ACTIVITIES row sections. `GoopRangeSelector` still gains its full-width option.
+- **W4 follow-up in W5:** `WeekText` adds the ring notes, the strip title (`VS SAME DAYS LAST WEEK`, `VS WEEK BEFORE`), the missing-night line under the strip, and the accessibility sentences above. `activityRule` and the status words stay.
+- **Off the screen:** hours of sleep is in the strip, but sleep consistency, the zones 1–3 and 4–5 split, strength time and non-REM heart rate leave the sheet. They stay in the body for agents and `brief --part week`.
+- **W5.3 gallery:** the ring cell in each status, a null count, and past the target.
+- **W5.4 UI test:** check the three rings' accessibility labels on the card. Open the sheet, switch to LAST WEEK, and check `NO DATA`, `MET` and `NOT MET` in the ring labels.
+- **W5 acceptance:** compare captures with `mockups/screens/week-review-v2-rings.png` and `-classic.png` instead of the first mockup's renders.
+- **W5.5 DESIGN.md:** add the week rings (the `ScoreRing` sizes and the three hues) and the `GoopStatCells` comparison to the inventory.
+- **W6** waits for the owner's pick, not for approval of the first mockup.
+
+If the owner picks 3: as above, with `GoopCountBar` and the headline in place of the rings. If the owner picks 2: first a Mac step (W2b) adds `days` to the body, the goldens, contract §5.16 and Core's decoding, then `GoopWeekStrip`.
+
+### 9.7 What the owner decides
+
+1. **WR1. Which direction?** 1, three rings (recommended); 3, headline and tiles; 2, seven days; or keep the first mockup.
+
+For the lead:
+- **WR2.** The six strip values: Recovery, Day Strain, Sleep performance, HRV, hours of sleep and steps. Swap any of them.
+- **WR3.** When the shown values are equal (92% and 92%), the strip shows the level dot, not a triangle. The body has no steady band, so this follows the shown precision.
+- **WR4.** Only if 2 is picked: the Mac adds `days` to the `week` body (§9.4).
+
+**Decided, 2026-11-30:**
+- **WR1 (owner): direction 3, headline and tiles.**
+- **WR2 (lead): keep the six strip values** (Recovery, Day Strain, Sleep performance, HRV, hours of sleep, steps).
+- **WR3 (lead): yes.** Equal shown values get the level dot.
+- **WR4:** not needed. Direction 3 needs no Mac change.
+- **Status:** the spec is approved by the lead with direction 3. W5 and W6 build §9's direction 3 in place of the first mockup, and §9.6's notes apply with direction 3's components. The headline is built only from the body's target statuses and days left. The app adds no sentence of its own beyond §9.4's headline forms.
+- **Builder (owner, 2026-11-29): Opus at high effort.**
+- **Sunday (lead, 2026-11-30):** on the week's last day, while it's still open, the headline reads "Last day" instead of "0 days left". It's built from the same body fields.

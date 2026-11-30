@@ -1,30 +1,43 @@
 import Foundation
 
 public enum Insights {
-    public static func recovery(_ recovery: Recovery, pending: Bool = false) -> String {
+    public static func recovery(_ recovery: Recovery, pending: Bool = false, constants: ScoreConstants? = nil) -> String {
         if pending { return updating("Your Recovery") }
         guard recovery.value != nil else {
             if recovery.reason == .insufficientBaseline {
-                return "Recovery is calibrating: \(recovery.calibration.nightsUsed) of \(recovery.calibration.valuesNeeded) nights so far. It starts once ghoops has \(recovery.calibration.valuesNeeded) nights of your HRV and resting heart rate."
+                return "Recovery is calibrating: \(recovery.calibration.nightsUsed) of \(recovery.calibration.valuesNeeded) nights so far. It starts once ghoops has \(recovery.calibration.valuesNeeded) nights of your HRV and non-REM heart rate."
             }
             return sentence(ReasonText.score(recovery.reason, status: recovery.status, calibration: recovery.calibration))
         }
         var parts: [String] = []
         if let components = recovery.components {
-            let hrv = components.hrvZ >= 0.5 ? 0 : components.hrvZ <= -0.5 ? 2 : 1
-            let rhr = components.restingHrZ >= 0.5 ? 0 : components.restingHrZ <= -0.5 ? 2 : 1
-            let phrases = [
-                ["Your HRV is above baseline while your resting heart rate is higher than usual.", "Your HRV is above baseline and your resting heart rate is near baseline.", "Your HRV is above baseline and your resting heart rate is lower than usual."],
-                ["Your HRV is near baseline while your resting heart rate is higher than usual.", "Your HRV and resting heart rate are both near baseline.", "Your HRV is near baseline and your resting heart rate is lower than usual."],
-                ["Your HRV is below baseline and your resting heart rate is higher than usual.", "Your HRV is below baseline while your resting heart rate is near baseline.", "Your HRV is below baseline while your resting heart rate is lower than usual."]
-            ]
-            parts.append(phrases[hrv][rhr])
+            if let baseline = recoveryBaseline(components, steady: constants?.comparison?.steadySd) {
+                parts.append(baseline)
+            }
             if components.respiratoryRatePenalty > 0 { parts.append("A raised breathing rate overnight took \(GoopFormat.number(components.respiratoryRatePenalty, decimals: 1)) points off.") }
             if components.skinTempPenalty > 0 { parts.append("A raised skin temperature overnight took \(GoopFormat.number(components.skinTempPenalty, decimals: 1)) points off.") }
         }
         if let band = recovery.band { parts.append("Recovery is \(band.rawValue) today.") }
         if recovery.calibrating { parts.append("It is still calibrating.") }
         return parts.joined(separator: " ")
+    }
+
+    private static func recoveryBaseline(_ components: RecoveryComponents, steady: Double?) -> String? {
+        func direction(_ z: Double) -> ComparisonDirection? {
+            Steady.direction(value: z, reference: 0, steady: steady, scale: "linear")
+        }
+        guard let hrv = direction(components.hrvZ), let heartRate = direction(components.nonRemHrZ) else { return nil }
+        switch (hrv, heartRate) {
+        case (.up, .up): return "Your HRV is above baseline while your non-REM heart rate is higher than usual."
+        case (.up, .equal): return "Your HRV is above baseline and your non-REM heart rate is near baseline."
+        case (.up, .down): return "Your HRV is above baseline and your non-REM heart rate is lower than usual."
+        case (.equal, .up): return "Your HRV is near baseline while your non-REM heart rate is higher than usual."
+        case (.equal, .equal): return "Your HRV and non-REM heart rate are both near baseline."
+        case (.equal, .down): return "Your HRV is near baseline and your non-REM heart rate is lower than usual."
+        case (.down, .up): return "Your HRV is below baseline and your non-REM heart rate is higher than usual."
+        case (.down, .equal): return "Your HRV is below baseline while your non-REM heart rate is near baseline."
+        case (.down, .down): return "Your HRV is below baseline while your non-REM heart rate is lower than usual."
+        }
     }
 
     public static func strain(_ strain: Strain, workouts: [Workout], isToday: Bool, target: StrainTarget? = nil, recoveryBand: Band3? = nil, constants: ScoreConstants?, pending: Bool = false) -> String {
@@ -77,19 +90,32 @@ public enum Insights {
         return "Your \(days)-day HRV average is \(position) your usual range."
     }
 
-    public static func trend(metric: TrendMetricKey, length: Int, available: Int, average: Double?, range: ClosedRange<Double>? = nil, week: String? = nil) -> String {
-        guard available > 0, let average else { return "No \(metric.summaryName) data in these \(length) days." }
+    public static func trend(metric: TrendMetricKey, length: Int, available: Int, average: Double?,
+                             range: ClosedRange<Double>? = nil, week: String? = nil, comparison: ComparisonConstants? = nil,
+                             priorDirection: ComparisonDirection? = nil, omittedOpenDay: Bool = false) -> String {
+        let openNote = omittedOpenDay ? " Today is still in progress and isn't in the average." : ""
+        guard available > 0, let average else { return "No \(metric.summaryName) data in these \(length) days." + openNote }
+        let decimals = metric.decimals(comparison: comparison)
         var text: String
         if let week {
             text = week
-        } else if let range {
+        } else if comparison == nil, priorDirection == nil, let range {
             let position = average < range.lowerBound ? "below" : average > range.upperBound ? "above" : "within"
-            text = "Your average \(metric.summaryName) over these \(length) days was \(position) its typical range (\(metric.display(range.lowerBound)) - \(metric.display(range.upperBound)))."
+            text = "Your average \(metric.summaryName) over these \(length) days was \(position) its typical range (\(metric.display(range.lowerBound, decimals: decimals)) - \(metric.display(range.upperBound, decimals: decimals)))."
         } else {
-            text = "Your average \(metric.summaryName) over these \(length) days was \(metric.display(average, includeUnit: true))."
+            text = "Your average \(metric.summaryName) over these \(length) days was \(metric.display(average, includeUnit: true, decimals: decimals))."
+            if let priorDirection {
+                switch priorDirection {
+                case .up: text += " That's higher than the \(length) days before."
+                case .down: text += " That's lower than the \(length) days before."
+                case .equal: text += " That's about the same as the \(length) days before."
+                }
+            }
         }
-        if available < length { text += " \(available) of \(length) days have data." }
-        return text
+        if available < length && (week != nil || (comparison == nil && priorDirection == nil)) {
+            text += " \(available) of \(length) days have data."
+        }
+        return text + openNote
     }
 
     private static func targetSentence(_ target: StrainTarget, isToday: Bool, band: Band3?, showPosition: Bool) -> String {

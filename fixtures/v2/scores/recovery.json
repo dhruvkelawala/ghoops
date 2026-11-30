@@ -1,6 +1,6 @@
 {
   "kind": "score_vectors",
-  "score_version": "2.1.0",
+  "score_version": "3.1.0",
   "synthetic_fixture": true,
   "cases": [
     {
@@ -37,8 +37,8 @@
           52.4,
           56.1
         ],
-        "rhr_bpm": 56,
-        "rhr_baseline_bpm": [
+        "non_rem_hr_bpm": 56,
+        "non_rem_hr_baseline_bpm": [
           58,
           58,
           57,
@@ -107,7 +107,12 @@
         "sleep_performance": 94
       },
       "expected": {
-        "value": 73,
+        "baseline": {
+          "hrv": {"winsorized_values": 0},
+          "non_rem_hr": {"winsorized_values": 0},
+          "respiratory_rate": {"winsorized_values": 0}
+        },
+        "value": 76,
         "band": "high",
         "status": "ok",
         "reason": null,
@@ -118,15 +123,15 @@
           "hrv_baseline_ln_sd": 0.1,
           "hrv_z": 0.72,
           "hrv_score": 76.5,
-          "resting_hr_baseline_mean": 56.04,
-          "resting_hr_baseline_sd": 2.0,
-          "resting_hr_z": -0.02,
-          "resting_hr_score": 50.7,
+          "non_rem_hr_baseline_mean": 56.04,
+          "non_rem_hr_baseline_sd": 2.0,
+          "non_rem_hr_z": -0.02,
+          "non_rem_hr_score": 50.7,
           "sleep_score": 94,
           "weighted_base": 75.7,
-          "weights": {"hrv": 0.55, "resting_hr": 0.2, "sleep": 0.25},
+          "weights": {"hrv": 0.55, "non_rem_hr": 0.2, "sleep": 0.25},
           "respiratory_rate_z": 1.46,
-          "respiratory_rate_penalty": 2.3,
+          "respiratory_rate_penalty": 0.0,
           "skin_temp_z": 0.75,
           "skin_temp_penalty": 0.0,
           "optional_missing": []
@@ -167,8 +172,8 @@
           52.4,
           56.1
         ],
-        "rhr_bpm": 60,
-        "rhr_baseline_bpm": [
+        "non_rem_hr_bpm": 60,
+        "non_rem_hr_baseline_bpm": [
           58,
           58,
           57,
@@ -237,7 +242,12 @@
         "sleep_performance": 62
       },
       "expected": {
-        "value": 9,
+        "baseline": {
+          "hrv": {"winsorized_values": 0},
+          "non_rem_hr": {"winsorized_values": 0},
+          "respiratory_rate": {"winsorized_values": 0}
+        },
+        "value": 12,
         "band": "low",
         "status": "ok",
         "reason": null,
@@ -248,17 +258,17 @@
           "hrv_baseline_ln_sd": 0.1,
           "hrv_z": -1.46,
           "hrv_score": 7.2,
-          "resting_hr_baseline_mean": 56.04,
-          "resting_hr_baseline_sd": 2.0,
-          "resting_hr_z": 1.98,
-          "resting_hr_score": 2.4,
+          "non_rem_hr_baseline_mean": 56.04,
+          "non_rem_hr_baseline_sd": 2.0,
+          "non_rem_hr_z": 1.98,
+          "non_rem_hr_score": 2.4,
           "sleep_score": 62,
           "weighted_base": 19.9,
-          "weights": {"hrv": 0.55, "resting_hr": 0.2, "sleep": 0.25},
+          "weights": {"hrv": 0.55, "non_rem_hr": 0.2, "sleep": 0.25},
           "respiratory_rate_z": 2.46,
-          "respiratory_rate_penalty": 7.3,
+          "respiratory_rate_penalty": 6.4,
           "skin_temp_z": 1.75,
-          "skin_temp_penalty": 3.8,
+          "skin_temp_penalty": 1.7,
           "optional_missing": []
         }
       }
@@ -297,8 +307,8 @@
           52.4,
           56.1
         ],
-        "rhr_bpm": 56,
-        "rhr_baseline_bpm": [
+        "non_rem_hr_bpm": 56,
+        "non_rem_hr_baseline_bpm": [
           58,
           58,
           57,
@@ -367,6 +377,11 @@
         "sleep_performance": 100
       },
       "expected": {
+        "baseline": {
+          "hrv": {"winsorized_values": 0},
+          "non_rem_hr": {"winsorized_values": 0},
+          "respiratory_rate": {"winsorized_values": 0}
+        },
         "value": 63,
         "band": "medium",
         "status": "ok",
@@ -378,13 +393,13 @@
           "hrv_baseline_ln_sd": 0.1,
           "hrv_z": 0.0,
           "hrv_score": 50.0,
-          "resting_hr_baseline_mean": 56.04,
-          "resting_hr_baseline_sd": 2.0,
-          "resting_hr_z": -0.02,
-          "resting_hr_score": 50.7,
+          "non_rem_hr_baseline_mean": 56.04,
+          "non_rem_hr_baseline_sd": 2.0,
+          "non_rem_hr_z": -0.02,
+          "non_rem_hr_score": 50.7,
           "sleep_score": 100,
           "weighted_base": 62.7,
-          "weights": {"hrv": 0.55, "resting_hr": 0.2, "sleep": 0.25},
+          "weights": {"hrv": 0.55, "non_rem_hr": 0.2, "sleep": 0.25},
           "respiratory_rate_z": -0.04,
           "respiratory_rate_penalty": 0.0,
           "skin_temp_z": 0.0,
@@ -427,8 +442,8 @@
           52.4,
           56.1
         ],
-        "rhr_bpm": 48,
-        "rhr_baseline_bpm": [
+        "non_rem_hr_bpm": 48,
+        "non_rem_hr_baseline_bpm": [
           58,
           58,
           57,
@@ -497,6 +512,11 @@
         "sleep_performance": 100
       },
       "expected": {
+        "baseline": {
+          "hrv": {"winsorized_values": 0},
+          "non_rem_hr": {"winsorized_values": 0},
+          "respiratory_rate": {"winsorized_values": 0}
+        },
         "value": 100,
         "band": "high",
         "status": "ok",
@@ -508,13 +528,13 @@
           "hrv_baseline_ln_sd": 0.1,
           "hrv_z": 3.0,
           "hrv_score": 99.9,
-          "resting_hr_baseline_mean": 56.04,
-          "resting_hr_baseline_sd": 2.0,
-          "resting_hr_z": -3.0,
-          "resting_hr_score": 99.9,
+          "non_rem_hr_baseline_mean": 56.04,
+          "non_rem_hr_baseline_sd": 2.0,
+          "non_rem_hr_z": -3.0,
+          "non_rem_hr_score": 99.9,
           "sleep_score": 100,
           "weighted_base": 99.9,
-          "weights": {"hrv": 0.55, "resting_hr": 0.2, "sleep": 0.25},
+          "weights": {"hrv": 0.55, "non_rem_hr": 0.2, "sleep": 0.25},
           "respiratory_rate_z": -1.54,
           "respiratory_rate_penalty": 0.0,
           "skin_temp_z": -0.5,
@@ -557,8 +577,8 @@
           52.4,
           56.1
         ],
-        "rhr_bpm": 57,
-        "rhr_baseline_bpm": [
+        "non_rem_hr_bpm": 57,
+        "non_rem_hr_baseline_bpm": [
           58,
           58,
           57,
@@ -623,6 +643,11 @@
         "sleep_performance": 80
       },
       "expected": {
+        "baseline": {
+          "hrv": {"winsorized_values": 0},
+          "non_rem_hr": {"winsorized_values": 0},
+          "respiratory_rate": {"winsorized_values": 0}
+        },
         "value": 45,
         "band": "medium",
         "status": "ok",
@@ -634,13 +659,13 @@
           "hrv_baseline_ln_sd": 0.1,
           "hrv_z": -0.41,
           "hrv_score": 34.1,
-          "resting_hr_baseline_mean": 56.04,
-          "resting_hr_baseline_sd": 2.0,
-          "resting_hr_z": 0.48,
-          "resting_hr_score": 31.5,
+          "non_rem_hr_baseline_mean": 56.04,
+          "non_rem_hr_baseline_sd": 2.0,
+          "non_rem_hr_z": 0.48,
+          "non_rem_hr_score": 31.5,
           "sleep_score": 80,
           "weighted_base": 45.0,
-          "weights": {"hrv": 0.55, "resting_hr": 0.2, "sleep": 0.25},
+          "weights": {"hrv": 0.55, "non_rem_hr": 0.2, "sleep": 0.25},
           "respiratory_rate_z": null,
           "respiratory_rate_penalty": 0.0,
           "skin_temp_z": null,
@@ -666,8 +691,8 @@
           49.4,
           50.4
         ],
-        "rhr_bpm": 57,
-        "rhr_baseline_bpm": [
+        "non_rem_hr_bpm": 57,
+        "non_rem_hr_baseline_bpm": [
           58,
           58,
           57,
@@ -696,6 +721,11 @@
         "sleep_performance": 80
       },
       "expected": {
+        "baseline": {
+          "hrv": {"winsorized_values": 0},
+          "non_rem_hr": {"winsorized_values": 0},
+          "respiratory_rate": {"winsorized_values": 0}
+        },
         "value": 47,
         "band": "medium",
         "status": "calibrating",
@@ -707,13 +737,13 @@
           "hrv_baseline_ln_sd": 0.1067,
           "hrv_z": -0.34,
           "hrv_score": 36.7,
-          "resting_hr_baseline_mean": 56.25,
-          "resting_hr_baseline_sd": 2.0,
-          "resting_hr_z": 0.38,
-          "resting_hr_score": 35.4,
+          "non_rem_hr_baseline_mean": 56.25,
+          "non_rem_hr_baseline_sd": 2.0,
+          "non_rem_hr_z": 0.38,
+          "non_rem_hr_score": 35.4,
           "sleep_score": 80,
           "weighted_base": 47.3,
-          "weights": {"hrv": 0.55, "resting_hr": 0.2, "sleep": 0.25},
+          "weights": {"hrv": 0.55, "non_rem_hr": 0.2, "sleep": 0.25},
           "respiratory_rate_z": null,
           "respiratory_rate_penalty": 0.0,
           "skin_temp_z": 1.0,
@@ -736,8 +766,8 @@
           56.5,
           54.5
         ],
-        "rhr_bpm": 57,
-        "rhr_baseline_bpm": [
+        "non_rem_hr_bpm": 57,
+        "non_rem_hr_baseline_bpm": [
           58,
           58,
           57,
@@ -758,6 +788,11 @@
         "sleep_performance": 80
       },
       "expected": {
+        "baseline": {
+          "hrv": {"winsorized_values": 1, "ln_mean": 3.9635, "ln_sd": 0.1186, "values_used": 6},
+          "non_rem_hr": {"winsorized_values": 0},
+          "respiratory_rate": {"winsorized_values": 0}
+        },
         "value": null,
         "band": null,
         "status": "unavailable",
@@ -800,8 +835,8 @@
           52.4,
           56.1
         ],
-        "rhr_bpm": 57,
-        "rhr_baseline_bpm": [
+        "non_rem_hr_bpm": 57,
+        "non_rem_hr_baseline_bpm": [
           58,
           58,
           57,
@@ -870,6 +905,11 @@
         "sleep_performance": 80
       },
       "expected": {
+        "baseline": {
+          "hrv": {"winsorized_values": 0},
+          "non_rem_hr": {"winsorized_values": 0},
+          "respiratory_rate": {"winsorized_values": 0}
+        },
         "value": 45,
         "band": "medium",
         "status": "ok",
@@ -881,13 +921,13 @@
           "hrv_baseline_ln_sd": 0.1,
           "hrv_z": -0.41,
           "hrv_score": 34.1,
-          "resting_hr_baseline_mean": 56.04,
-          "resting_hr_baseline_sd": 2.0,
-          "resting_hr_z": 0.48,
-          "resting_hr_score": 31.5,
+          "non_rem_hr_baseline_mean": 56.04,
+          "non_rem_hr_baseline_sd": 2.0,
+          "non_rem_hr_z": 0.48,
+          "non_rem_hr_score": 31.5,
           "sleep_score": 80,
           "weighted_base": 45.0,
-          "weights": {"hrv": 0.55, "resting_hr": 0.2, "sleep": 0.25},
+          "weights": {"hrv": 0.55, "non_rem_hr": 0.2, "sleep": 0.25},
           "respiratory_rate_z": -0.04,
           "respiratory_rate_penalty": 0.0,
           "skin_temp_z": null,
@@ -932,8 +972,8 @@
           52.4,
           56.1
         ],
-        "rhr_bpm": 57,
-        "rhr_baseline_bpm": [
+        "non_rem_hr_bpm": 57,
+        "non_rem_hr_baseline_bpm": [
           58,
           58,
           57,
@@ -998,11 +1038,245 @@
         "sleep_performance": null
       },
       "expected": {
+        "baseline": {
+          "hrv": {"winsorized_values": 0},
+          "non_rem_hr": {"winsorized_values": 0},
+          "respiratory_rate": {"winsorized_values": 0}
+        },
         "value": null,
         "band": null,
         "status": "unavailable",
         "reason": "no_sleep",
         "confidence": null,
+        "components": null
+      }
+    },
+    {
+      "name": "illness_week_in_baseline",
+      "input": {
+        "hrv_ms": 56.0,
+        "hrv_baseline_ms": [
+          30.0,
+          30.0,
+          30.0,
+          30.0,
+          56.5,
+          54.5,
+          49.4,
+          50.4,
+          56.8,
+          58.4,
+          43.6,
+          45.6,
+          54.2,
+          58.2,
+          53.7,
+          49.1,
+          51.7,
+          57.0,
+          55.4,
+          47.2,
+          43.2,
+          49.3,
+          58.0,
+          58.5,
+          51.9,
+          48.4,
+          52.4,
+          56.1
+        ],
+        "non_rem_hr_bpm": 56,
+        "non_rem_hr_baseline_bpm": [
+          58,
+          58,
+          57,
+          55,
+          54,
+          54,
+          56,
+          58,
+          58,
+          57,
+          55,
+          54,
+          54,
+          56,
+          58,
+          58,
+          57,
+          55,
+          54,
+          54,
+          56,
+          58,
+          58,
+          57,
+          55,
+          54,
+          55,
+          56
+        ],
+        "rr_bpm": 15.2,
+        "rr_baseline_bpm": [
+          15.0,
+          14.9,
+          14.5,
+          14.2,
+          14.7,
+          15.0,
+          14.8,
+          14.4,
+          14.2,
+          14.4,
+          15.0,
+          14.7,
+          14.3,
+          14.2,
+          14.5,
+          14.9,
+          15.0,
+          14.6,
+          14.2,
+          14.3,
+          14.7,
+          15.0,
+          14.9,
+          14.5,
+          14.2,
+          14.4,
+          14.8,
+          15.0
+        ],
+        "skin_temp": {
+          "nightly_c": 33.95,
+          "baseline_c": 33.8,
+          "stddev_30d_c": 0.2
+        },
+        "sleep_performance": 94
+      },
+      "expected": {
+        "value": 77,
+        "band": "high",
+        "status": "ok",
+        "baseline": {
+          "hrv": {
+            "winsorized_values": 4,
+            "ln_mean": 3.9077,
+            "ln_sd": 0.1484
+          },
+          "non_rem_hr": {
+            "winsorized_values": 0
+          },
+          "respiratory_rate": {
+            "winsorized_values": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "two_values_and_zero_mad_stay_unclipped",
+      "input": {
+        "hrv_baseline_ms": [
+          30.0,
+          60.0
+        ],
+        "non_rem_hr_baseline_bpm": [
+          50,
+          50,
+          80
+        ]
+      },
+      "expected": {
+        "baseline": {
+          "hrv": {
+            "values_used": 2,
+            "winsorized_values": 0,
+            "ln_sd": 0.4901
+          },
+          "non_rem_hr": {
+            "values_used": 3,
+            "winsorized_values": 0,
+            "mean": 60,
+            "sd": 17.32
+          }
+        }
+      }
+    },
+    {
+      "name": "non_rem_hr_missing",
+      "input": {
+        "hrv_ms": 56.0,
+        "hrv_baseline_ms": [
+          60.1,
+          55.6,
+          46.4,
+          43.9,
+          56.5,
+          54.5,
+          49.4,
+          50.4,
+          56.8,
+          58.4,
+          43.6,
+          45.6,
+          54.2,
+          58.2,
+          53.7,
+          49.1,
+          51.7,
+          57.0,
+          55.4,
+          47.2,
+          43.2,
+          49.3,
+          58.0,
+          58.5,
+          51.9,
+          48.4,
+          52.4,
+          56.1
+        ],
+        "non_rem_hr_bpm": null,
+        "non_rem_hr_baseline_bpm": [
+          58,
+          58,
+          57,
+          55,
+          54,
+          54,
+          56,
+          58,
+          58,
+          57,
+          55,
+          54,
+          54,
+          56,
+          58,
+          58,
+          57,
+          55,
+          54,
+          54,
+          56,
+          58,
+          58,
+          57,
+          55,
+          54,
+          55,
+          56
+        ],
+        "sleep_performance": 94
+      },
+      "expected": {
+        "value": null,
+        "band": null,
+        "status": "unavailable",
+        "reason": "no_non_rem_hr",
+        "missing_inputs": [
+          "no_non_rem_hr"
+        ],
         "components": null
       }
     }

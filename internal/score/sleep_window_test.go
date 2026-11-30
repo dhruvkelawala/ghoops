@@ -2,13 +2,16 @@ package score_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/rand"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/dhruvkelawala/ghoops/internal/config"
 	"github.com/dhruvkelawala/ghoops/internal/score"
+	"github.com/dhruvkelawala/ghoops/internal/store2"
 	"github.com/dhruvkelawala/ghoops/internal/testutil"
 )
 
@@ -37,14 +40,41 @@ func TestSleepRuleCases(t *testing.T) {
 	}
 }
 
+func TestSleepLatencyForStagedAndClassicNights(t *testing.T) {
+	zero, measured := 0, 6
+	for _, tc := range []struct {
+		name, sleepType string
+		latency         int
+		want            *int
+	}{
+		{"staged zero is missing", "STAGES", 0, nil},
+		{"staged positive survives", "STAGES", 6, &measured},
+		{"classic zero survives", "CLASSIC", 0, &zero},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const date = "2026-03-10"
+			raw := fmt.Sprintf(`{"sleep":{"interval":{"startTime":"2026-03-09T23:00:00Z","endTime":"2026-03-10T07:00:00Z"},"type":%q,"metadata":{"mainSleep":true},"summary":{"minutesAsleep":"440","minutesToFallAsleep":"%d"}}}`, tc.sleepType, tc.latency)
+			state := store2.Empty()
+			state.Records = append(state.Records, testutil.Record(t, "sleep", "reconciled", date, raw))
+			detail := engine(t, state, date+"T14:30:00Z", config.Defaults()).SleepDetail(date)
+			if detail.Session == nil || !reflect.DeepEqual(detail.Latency, tc.want) ||
+				!reflect.DeepEqual(detail.Session.Google.Latency, tc.want) {
+				t.Fatal("summary and session must report the expected latency")
+			}
+		})
+	}
+}
+
 func TestUnstagedFeedsPriorNightDebt(t *testing.T) {
 	for _, tc := range []struct {
 		fixture string
 		debt    int
-	}{{"full", 22}, {"sleep_unstaged", 14}} {
+		extra   int
+	}{{"full", 89, 22}, {"sleep_unstaged", 36, 9}} {
 		e := engine(t, fixtureState(t, tc.fixture), "2026-03-11T14:30:00Z", config.Defaults())
-		if got := e.Sleep("2026-03-11").Need.DebtExtra; got != tc.debt {
-			t.Fatalf("%s prior-night debt: got %d want %d", tc.fixture, got, tc.debt)
+		need := e.Sleep("2026-03-11").Need
+		if need.DebtMinutes != tc.debt || need.DebtExtra != tc.extra {
+			t.Fatalf("%s prior-night debt: got %d balance and %d extra, want %d and %d", tc.fixture, need.DebtMinutes, need.DebtExtra, tc.debt, tc.extra)
 		}
 	}
 }

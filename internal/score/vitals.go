@@ -5,6 +5,13 @@ import (
 	"fmt"
 	"math"
 	"slices"
+
+	"github.com/dhruvkelawala/ghoops/internal/health"
+)
+
+const (
+	hrvPlaces  = 0
+	spo2Places = 1
 )
 
 type VitalInput struct {
@@ -13,9 +20,9 @@ type VitalInput struct {
 	Baseline []float64
 }
 type NightInput struct {
-	HRV, RHR, RR, SpO2 VitalInput
-	Temp               *TemperatureInput
-	TempStatus         string
+	HRV, NonREMHR, RR, SpO2 VitalInput
+	Temp                    *TemperatureInput
+	TempStatus              string
 }
 
 func (e *Engine) Vitals(date string) Vitals {
@@ -24,6 +31,12 @@ func (e *Engine) Vitals(date string) Vitals {
 		before = append(before, night(e.nightInput(e.add(date, -k))))
 	}
 	v := withAttention(night(e.nightInput(date)), before)
+	oxygen := v.Metrics["spo2"]
+	oxygen.NightOxygenRange = &NightOxygenRange{}
+	if oxygen.Status == "available" {
+		*oxygen.NightOxygenRange = e.nightOxygenRange(date)
+	}
+	v.Metrics["spo2"] = oxygen
 	week := []float64{}
 	for k := 0; k < HRVTrendDays; k++ {
 		if value, status := e.metric(e.add(date, -k), "daily-heart-rate-variability"); status == "available" {
@@ -32,6 +45,26 @@ func (e *Engine) Vitals(date string) Vitals {
 	}
 	v.HRVTrend = hrvTrend(week, e.baseline(e.add(date, -(HRVTrendDays-1)), "daily-heart-rate-variability"))
 	return v
+}
+
+func (e *Engine) nightOxygenRange(date string) NightOxygenRange {
+	points := e.points["daily-oxygen-saturation"][date]
+	low, lowConflict := dailyValue(points, func(p health.Point) *float64 {
+		if p.Oxygen == nil {
+			return nil
+		}
+		return number(p.Oxygen.Lower)
+	})
+	high, highConflict := dailyValue(points, func(p health.Point) *float64 {
+		if p.Oxygen == nil {
+			return nil
+		}
+		return number(p.Oxygen.Upper)
+	})
+	if lowConflict || highConflict {
+		return NightOxygenRange{}
+	}
+	return NightOxygenRange{NightLow: rounded(low, spo2Places), NightHigh: rounded(high, spo2Places)}
 }
 
 // hrvTrend is scores.md §5.3. week holds the available HRV values in D-6 … D; baseline is the
@@ -47,7 +80,11 @@ func hrvTrend(week, baseline []float64) HRVTrend {
 	if len(week) < HRVTrendMinNights {
 		return out
 	}
-	mean := stats(week, 0, true).mean
+	var sum float64
+	for _, value := range week {
+		sum += math.Log(value)
+	}
+	mean := sum / float64(len(week))
 	out.Value, out.Status, out.Position = ptr(round(math.Exp(mean), 1)), "available", ptr("no_baseline")
 	if ranged {
 		out.Position = position(mean, low, high)
@@ -65,7 +102,7 @@ func (e *Engine) nightInput(date string) NightInput {
 		status = "conflict"
 	}
 	return NightInput{
-		HRV: metric("daily-heart-rate-variability"), RHR: metric("daily-resting-heart-rate"),
+		HRV: metric("daily-heart-rate-variability"), NonREMHR: metric(nonREMHRMetric),
 		RR: metric("daily-respiratory-rate"), SpO2: metric("daily-oxygen-saturation"),
 		Temp: e.temperature(date), TempStatus: status,
 	}
@@ -80,15 +117,15 @@ func night(in NightInput) Vitals {
 		places    int
 		log       bool
 	}{
-		{"hrv_rmssd", "ms", in.HRV, SDFloorLnRMSSD, 1, true},
-		{"resting_hr", "bpm", in.RHR, SDFloorRestingHR, 0, false},
+		{"hrv_rmssd", "ms", in.HRV, SDFloorLnRMSSD, hrvPlaces, true},
+		{"non_rem_hr", "bpm", in.NonREMHR, SDFloorNonREMHR, 0, false},
 		{"respiratory_rate", "breaths_per_minute", in.RR, SDFloorRespRate, 1, false},
-		{"spo2", "percent", in.SpO2, SDFloorSpO2, 1, false},
+		{"spo2", "percent", in.SpO2, SDFloorSpO2, spo2Places, false},
 	} {
 		value, status := m.input.Value, m.input.Status
 		sample := stats(m.input.Baseline, m.floor, m.log)
 		v := Vital{Value: rounded(value, m.places), Unit: m.unit, Status: status, N: ptr(sample.n)}
-		if value != nil {
+		if v.Value != nil {
 			v.Position = ptr("no_baseline")
 		}
 		if sample.n >= BaselineMinValues {
@@ -96,10 +133,7 @@ func night(in NightInput) Vitals {
 			if m.log {
 				low, high = math.Exp(low), math.Exp(high)
 			}
-			v.Low, v.High = ptr(round(low, 1)), ptr(round(high, 1))
-			if value != nil {
-				v.Position = position(*value, low, high)
-			}
+			v.setRange(low, high, m.places)
 		}
 		out.Metrics[m.key] = v
 	}
@@ -110,23 +144,22 @@ func night(in NightInput) Vitals {
 		v.Position = ptr("no_baseline")
 		if t.Baseline != nil {
 			value := *t.Nightly - *t.Baseline
-			v.Value = ptr(round(value, 2))
+			v.Value = ptr(round(value, 1))
 			if t.SD != nil {
 				sd := VitalRangeSD * math.Max(*t.SD, SDFloorSkinTemp)
-				v.Low, v.High = ptr(round(-sd, 2)), ptr(round(sd, 2))
-				v.Position = position(value, -sd, sd)
+				v.setRange(-sd, sd, 1)
 			}
 		}
 	}
 	out.Metrics["skin_temp_deviation"] = v
-	for _, key := range []string{"hrv_rmssd", "resting_hr", "respiratory_rate", "spo2", "skin_temp_deviation"} {
+	for _, key := range []string{"hrv_rmssd", "non_rem_hr", "respiratory_rate", "spo2", "skin_temp_deviation"} {
 		v := out.Metrics[key]
 		if v.Position == nil {
 			continue
 		}
 		if *v.Position == "above" || *v.Position == "below" {
 			out.Outside = append(out.Outside, key)
-			if (key == "hrv_rmssd" || key == "spo2") && *v.Position == "below" || (key == "resting_hr" || key == "respiratory_rate" || key == "skin_temp_deviation") && *v.Position == "above" {
+			if (key == "hrv_rmssd" || key == "spo2") && *v.Position == "below" || (key == "non_rem_hr" || key == "respiratory_rate" || key == "skin_temp_deviation") && *v.Position == "above" {
 				out.Adverse = append(out.Adverse, key)
 			}
 		}
@@ -135,6 +168,13 @@ func night(in NightInput) Vitals {
 		}
 	}
 	return out
+}
+
+func (v *Vital) setRange(low, high float64, places int) {
+	v.Low, v.High = ptr(round(low, places)), ptr(round(high, places))
+	if v.Value != nil {
+		v.Position = position(*v.Value, *v.Low, *v.High)
+	}
 }
 
 func withAttention(tonight Vitals, before []Vitals) Vitals {

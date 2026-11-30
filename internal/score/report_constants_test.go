@@ -140,7 +140,7 @@ func TestReportedConstantsReproduceTheEngine(t *testing.T) {
 		if fewer == "night" {
 			nights--
 		}
-		keys := []string{"hrv_rmssd", "resting_hr", "respiratory_rate", "spo2", "skin_temp_deviation"}[:count]
+		keys := []string{"hrv_rmssd", "non_rem_hr", "respiratory_rate", "spo2", "skin_temp_deviation"}[:count]
 		v := Vitals{WithRange: count, Outside: keys, Adverse: keys}
 		before := make([]Vitals, max(0, nights-1))
 		for i := range before {

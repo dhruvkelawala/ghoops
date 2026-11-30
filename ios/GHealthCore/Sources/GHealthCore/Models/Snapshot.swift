@@ -8,6 +8,7 @@ public struct Snapshot: Codable, Sendable {
     public var generatedAt: Date
     public var timezone: String
     public var scoreConfig: ScoreConfig?
+    public var scoreConstants: ScoreConstants?
     public var syntheticFixture: Bool?
     public var freshness: Freshness
     public var defaultDate: String

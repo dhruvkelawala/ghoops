@@ -184,9 +184,40 @@ type Sleep struct {
 	} `json:"metadata"`
 }
 type DailyHRV struct {
-	Date  Date    `json:"date"`
-	RMSSD *Number `json:"averageHeartRateVariabilityMilliseconds"`
+	Date      Date     `json:"date"`
+	RMSSD     *Number  `json:"averageHeartRateVariabilityMilliseconds"`
+	NonREMHR  *Integer `json:"nonRemHeartRateBeatsPerMinute"`
+	DeepRMSSD *Number  `json:"deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds"`
+	Entropy   *Number  `json:"entropy"`
 }
+
+// An invalid optional measurement leaves the record's RMSSD usable.
+func (h *DailyHRV) UnmarshalJSON(data []byte) error {
+	type dailyHRV DailyHRV
+	var fields struct {
+		dailyHRV
+		NonREMHR  json.RawMessage `json:"nonRemHeartRateBeatsPerMinute"`
+		DeepRMSSD json.RawMessage `json:"deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds"`
+		Entropy   json.RawMessage `json:"entropy"`
+	}
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	*h = DailyHRV(fields.dailyHRV)
+	h.NonREMHR = readOptionalNumber[Integer](fields.NonREMHR)
+	h.DeepRMSSD = readOptionalNumber[Number](fields.DeepRMSSD)
+	h.Entropy = readOptionalNumber[Number](fields.Entropy)
+	return nil
+}
+
+func readOptionalNumber[T Number | Integer](data json.RawMessage) *T {
+	var value *T
+	if len(data) == 0 || json.Unmarshal(data, &value) != nil {
+		return nil
+	}
+	return value
+}
+
 type HRV struct {
 	Sample SampleTime `json:"sampleTime"`
 	RMSSD  *Number    `json:"rootMeanSquareOfSuccessiveDifferencesMilliseconds"`

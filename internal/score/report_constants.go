@@ -1,31 +1,55 @@
 package score
 
-import "github.com/dhruvkelawala/ghoops/internal/config"
-
 // Constants is contract §5.1.1 `score_constants`: the engine numbers the app shows or computes with.
 type Constants struct {
-	Recovery RecoveryConstants `json:"recovery"`
-	Strain   StrainModel       `json:"strain"`
-	Sleep    SleepConstants    `json:"sleep"`
-	Workouts WorkoutOverlap    `json:"workouts"`
-	Vitals   VitalConstants    `json:"vitals"`
-	HRVTrend HRVTrendConstants `json:"hrv_trend"`
-	Journal  JournalConstants  `json:"journal"`
+	Recovery     RecoveryConstants     `json:"recovery"`
+	Baseline     BaselineConstants     `json:"baseline"`
+	Strain       StrainModel           `json:"strain"`
+	StrainTarget StrainTargetConstants `json:"strain_target"`
+	Sleep        SleepConstants        `json:"sleep"`
+	Workouts     WorkoutConstants      `json:"workouts"`
+	Vitals       VitalConstants        `json:"vitals"`
+	HRVTrend     HRVTrendConstants     `json:"hrv_trend"`
+	Journal      JournalConstants      `json:"journal"`
+	Comparison   ComparisonConstants   `json:"comparison"`
+}
+type ComparisonConstants struct {
+	SteadySD float64 `json:"steady_sd"`
+}
+type StrainTargetConstants struct {
+	Load StrainLoadConstants `json:"load"`
+}
+type StrainLoadConstants struct {
+	ChronicDays  int     `json:"chronic_days"`
+	AcuteDays    int     `json:"acute_days"`
+	MinLoads     int     `json:"min_loads"`
+	RecoveryGain float64 `json:"recovery_gain"`
+	FatigueGain  float64 `json:"fatigue_gain"`
 }
 type Band3Edges struct {
 	Medium int `json:"medium"`
 	High   int `json:"high"`
 }
 type RecoveryConstants struct {
-	Bands      Band3Edges `json:"bands"`
-	PenaltyMax float64    `json:"penalty_max"`
+	Bands          Band3Edges `json:"bands"`
+	PenaltyMax     float64    `json:"penalty_max"`
+	PenaltyOnsetSD float64    `json:"penalty_onset_sd"`
+}
+type BaselineConstants struct {
+	WinsorK         float64 `json:"winsor_k"`
+	MADNormalScale  float64 `json:"mad_normal_scale"`
+	WinsorMinValues int     `json:"winsor_min_values"`
+	NonREMHRFloor   float64 `json:"non_rem_hr_sd_floor"`
+	NonREMHRMin     int     `json:"non_rem_hr_min_bpm"`
+	NonREMHRMax     int     `json:"non_rem_hr_max_bpm"`
 }
 type StrainModel struct {
-	Bands    StrainBandEdges   `json:"bands"`
-	Zones    ZoneFloors        `json:"zones_hrr"`
-	Trimp    TrimpCoefficients `json:"trimp"`
-	Scale    StrainScale       `json:"scale"`
-	Coverage CoverageCuts      `json:"coverage"`
+	Bands          StrainBandEdges   `json:"bands"`
+	Zones          ZoneFloors        `json:"zones_hrr"`
+	Trimp          TrimpCoefficients `json:"trimp"`
+	Scale          StrainScale       `json:"scale"`
+	Coverage       CoverageCuts      `json:"coverage"`
+	PeakMinuteRank int               `json:"peak_minute_rank"`
 }
 type StrainBandEdges struct {
 	Moderate  float64 `json:"moderate"`
@@ -52,21 +76,39 @@ type CoverageCuts struct {
 	High   float64 `json:"high"`
 }
 type SleepConstants struct {
-	UnstagedCountsAs string     `json:"unstaged_counts_as"`
-	Performance      Band3Edges `json:"performance_bands"`
-	Consistency      Band3Edges `json:"consistency_bands"`
-	Efficiency       Band3Edges `json:"efficiency_bands"`
-	// Composite is present only in composite mode (composite-sleep-spec §6.2).
-	Composite *CompositeConstants `json:"composite,omitempty"`
+	UnstagedCountsAs string              `json:"unstaged_counts_as"`
+	Performance      Band3Edges          `json:"performance_bands"`
+	Consistency      Band3Edges          `json:"consistency_bands"`
+	Efficiency       Band3Edges          `json:"efficiency_bands"`
+	Composite        CompositeConstants  `json:"composite"`
+	Debt             SleepDebtConstants  `json:"debt"`
+	Regularity       RegularityConstants `json:"consistency"`
+	SleepingHR       SleepingHRConstants `json:"sleeping_hr"`
+}
+type SleepingHRConstants struct {
+	MinAsleepMinutes  int `json:"min_asleep_minutes"`
+	MinDaytimeMinutes int `json:"min_daytime_minutes"`
+}
+type RegularityConstants struct {
+	Days     int `json:"days"`
+	MinPairs int `json:"min_pairs"`
+}
+type SleepDebtConstants struct {
+	Nights      int     `json:"nights"`
+	Factor      float64 `json:"factor"`
+	RepayFactor float64 `json:"repay_factor"`
+	MaxMinutes  int     `json:"max_minutes"`
 }
 type CompositeConstants struct {
 	Weights        CompositeWeights `json:"weights"`
 	EfficiencyZero int              `json:"efficiency_zero_pct"`
 	EfficiencyFull int              `json:"efficiency_full_pct"`
 }
-type WorkoutOverlap struct {
-	Recorded float64 `json:"recorded_hidden_overlap"`
-	Effort   float64 `json:"effort_hidden_overlap"`
+type WorkoutConstants struct {
+	Recorded       float64 `json:"recorded_hidden_overlap"`
+	Effort         float64 `json:"effort_hidden_overlap"`
+	ComparisonDays int     `json:"comparison_days"`
+	ComparisonMin  int     `json:"comparison_min"`
 }
 
 type VitalConstants struct {
@@ -85,36 +127,53 @@ type HRVTrendConstants struct {
 func ConstantsFor(profile string) Constants {
 	a, b := trimpCoefficients(profile)
 	return Constants{
-		Recovery: RecoveryConstants{Bands: Band3Edges{Medium: RecoveryMediumMin, High: RecoveryHighMin}, PenaltyMax: PenaltyMax},
+		Recovery: RecoveryConstants{
+			Bands:          Band3Edges{Medium: RecoveryMediumMin, High: RecoveryHighMin},
+			PenaltyMax:     PenaltyMax,
+			PenaltyOnsetSD: PenaltyOnsetSD,
+		},
+		Baseline: BaselineConstants{
+			WinsorK:         BaselineWinsorK,
+			MADNormalScale:  MADNormalScale,
+			WinsorMinValues: BaselineWinsorMinValues,
+			NonREMHRFloor:   SDFloorNonREMHR,
+			NonREMHRMin:     NonREMHRMin,
+			NonREMHRMax:     NonREMHRMax,
+		},
 		Strain: StrainModel{
 			Bands: StrainBandEdges{Moderate: StrainModerateMin, Strenuous: StrainStrenuousMin, AllOut: StrainAllOutMin},
 			Zones: ZoneFloors{Z1: HRRFloor, Z2: Zone2HRR, Z3: Zone3HRR, Z4: Zone4HRR, Z5: Zone5HRR},
 			Trimp: TrimpCoefficients{A: a, B: b}, Scale: StrainScale{K: StrainK, TrimpCap: StrainTrimpCap},
-			Coverage: CoverageCuts{Medium: CoverageMedium, High: CoverageHigh},
+			Coverage:       CoverageCuts{Medium: CoverageMedium, High: CoverageHigh},
+			PeakMinuteRank: PeakMinuteRank,
 		},
+		StrainTarget: StrainTargetConstants{Load: StrainLoadConstants{
+			ChronicDays:  StrainLoadChronicDays,
+			AcuteDays:    StrainLoadAcuteDays,
+			MinLoads:     StrainLoadMinLoads,
+			RecoveryGain: StrainLoadRecoveryGain,
+			FatigueGain:  StrainLoadFatigueGain,
+		}},
 		Sleep: SleepConstants{
 			UnstagedCountsAs: "asleep",
 			Performance:      Band3Edges{Medium: SleepPerformanceMediumMin, High: SleepPerformanceHighMin},
 			Consistency:      Band3Edges{Medium: ConsistencyMediumMin, High: ConsistencyHighMin},
 			Efficiency:       Band3Edges{Medium: EfficiencyMediumMin, High: EfficiencyHighMin},
+			Composite: CompositeConstants{
+				Weights:        CompositeWeights{Sufficiency: CompositeWeightSufficiency, Consistency: CompositeWeightConsistency, Efficiency: CompositeWeightEfficiency},
+				EfficiencyZero: CompositeEfficiencyZero,
+				EfficiencyFull: CompositeEfficiencyFull,
+			},
+			Debt:       SleepDebtConstants{Nights: DebtNights, Factor: DebtFactor, RepayFactor: DebtRepayFactor, MaxMinutes: DebtMax},
+			Regularity: RegularityConstants{Days: ConsistencyDays, MinPairs: ConsistencyMinPairs},
+			SleepingHR: SleepingHRConstants{MinAsleepMinutes: SleepingHRMinMinutes, MinDaytimeMinutes: SleepingHRDaytimeMinMinutes},
 		},
-		Workouts: WorkoutOverlap{Recorded: RecordedHiddenOverlap, Effort: EffortOverlap},
-		Vitals:   VitalConstants{RangeSD: VitalRangeSD, AttentionNights: VitalAttentionNights, AttentionMinVitals: VitalAttentionMinVitals},
-		HRVTrend: HRVTrendConstants{Days: HRVTrendDays, MinNights: HRVTrendMinNights, BandSD: HRVTrendBandSD, MinBaseline: HRVTrendMinBaseline},
-		Journal:  JournalConstants{WindowDays: JournalWindowDays, MinAnswers: JournalMinAnswers},
+		Workouts:   WorkoutConstants{Recorded: RecordedHiddenOverlap, Effort: EffortOverlap, ComparisonDays: WorkoutComparisonDays, ComparisonMin: WorkoutComparisonMin},
+		Vitals:     VitalConstants{RangeSD: VitalRangeSD, AttentionNights: VitalAttentionNights, AttentionMinVitals: VitalAttentionMinVitals},
+		HRVTrend:   HRVTrendConstants{Days: HRVTrendDays, MinNights: HRVTrendMinNights, BandSD: HRVTrendBandSD, MinBaseline: HRVTrendMinBaseline},
+		Journal:    JournalConstants{WindowDays: JournalWindowDays, MinAnswers: JournalMinAnswers, SEFactor: JournalSEFactor},
+		Comparison: ComparisonConstants{SteadySD: ComparisonSteadySD},
 	}
-}
-
-// ConstantsForConfig is ConstantsFor the config's TRIMP profile, plus the composite's numbers in composite mode.
-func ConstantsForConfig(cfg config.Values) Constants {
-	c := ConstantsFor(cfg.TrimpProfile)
-	if cfg.CompositeSleep() {
-		c.Sleep.Composite = &CompositeConstants{
-			Weights:        CompositeWeights{Sufficiency: CompositeWeightSufficiency, Consistency: CompositeWeightConsistency, Efficiency: CompositeWeightEfficiency},
-			EfficiencyZero: CompositeEfficiencyZero, EfficiencyFull: CompositeEfficiencyFull,
-		}
-	}
-	return c
 }
 
 func trimpCoefficients(profile string) (a, b float64) {

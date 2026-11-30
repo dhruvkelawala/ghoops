@@ -180,6 +180,7 @@ extension AppModel {
 
     func stopChangePass() {
         changePass = UUID(); sendAgain = false
+        stagedJournalChanges = []
         changeTask?.cancel(); changeTask = nil
     }
 

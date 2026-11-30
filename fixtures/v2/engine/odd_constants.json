@@ -32,7 +32,8 @@
       "coverage": {
         "medium": 0.6,
         "high": 0.9
-      }
+      },
+      "peak_minute_rank": 3
     },
     "sleep": {
       "performance_bands": {

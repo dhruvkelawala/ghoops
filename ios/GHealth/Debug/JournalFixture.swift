@@ -3,20 +3,17 @@ import Foundation
 import GHealthCore
 
 extension AppModel {
-    /// `-GHealthJournalFixture answer|waiting|rollback` gives `fresh` a fixture Mac that stores journal answers.
-    func configureJournalAPI() async {
+    func configureJournalAPI() {
+        guard fixtureEditAPI == nil, let snapshot = serverCached?.snapshot, snapshot.journal != nil else { return }
         let args = ProcessInfo.processInfo.arguments
-        guard let i = args.firstIndex(of: "-GHealthJournalFixture"), args.indices.contains(i + 1) else { return }
-        let mode: FixtureEditAPI.MutationMode = switch args[i + 1] {
+        let argument = args.firstIndex(of: "-GHealthJournalFixture").flatMap { i in args.indices.contains(i + 1) ? args[i + 1] : nil }
+        guard argument != nil || fixtureSet == .fresh || fixtureSet == .journalFirst else { return }
+        let mode: FixtureEditAPI.MutationMode = switch argument {
         case "waiting": .offline
         case "rollback": .reject(.rejected)
         default: .answer
         }
-        let api = FixtureEditAPI(mutationMode: mode, journalEditing: true)
-        fixtureEditAPI = api
-        if let snapshot = try? await api.snapshot(), let meta = cached?.meta {
-            applyServerSnapshot(CachedSnapshot(snapshot: snapshot, meta: meta))
-        }
+        fixtureEditAPI = FixtureEditAPI(mutationMode: mode, journalEditing: true, journalSnapshot: snapshot)
     }
 }
 #endif

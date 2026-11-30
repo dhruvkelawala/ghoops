@@ -11,6 +11,39 @@ import (
 	"time"
 )
 
+func TestDailyHRVDecodesOptionalMeasurements(t *testing.T) {
+	for _, tc := range []struct {
+		name, nonREMHR string
+		wantBPM        Integer
+	}{
+		{"integer string", `"54"`, 54},
+		{"nonfinite", `"NaN"`, 0},
+		{"negative", `"-1"`, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := json.RawMessage(`{"dailyHeartRateVariability":{"date":{"year":2026,"month":3,"day":10},"averageHeartRateVariabilityMilliseconds":56,"nonRemHeartRateBeatsPerMinute":` + tc.nonREMHR + `,"deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds":62.7,"entropy":2.7}}`)
+			point, err := DecodeV2(Record{Type: "daily-heart-rate-variability", Raw: raw})
+			if err != nil {
+				t.Fatal(err)
+			}
+			hrv := point.DailyHRV
+			if hrv == nil || hrv.RMSSD == nil || *hrv.RMSSD != 56 {
+				t.Fatal("optional values must leave RMSSD usable")
+			}
+			if tc.wantBPM == 0 {
+				if hrv.NonREMHR != nil {
+					t.Fatal("expected missing non-REM heart rate")
+				}
+			} else if hrv.NonREMHR == nil || *hrv.NonREMHR != tc.wantBPM {
+				t.Fatalf("expected non-REM heart rate of %d", tc.wantBPM)
+			}
+			if hrv.DeepRMSSD == nil || *hrv.DeepRMSSD != 62.7 || hrv.Entropy == nil || *hrv.Entropy != 2.7 {
+				t.Fatal("missing deep-sleep RMSSD or entropy")
+			}
+		})
+	}
+}
+
 func TestProviderQuirksThroughFetch(t *testing.T) {
 	date := `"date":{"year":2026,"month":3,"day":10}`
 	for _, tc := range []struct {

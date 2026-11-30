@@ -20,10 +20,10 @@ private final class FixtureProtocol: URLProtocol, @unchecked Sendable {
         if request.httpMethod == "POST", let body = body(),
            var activity = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] {
             activity["created_at"] = ISO8601DateFormatter().string(from: .now)
-            data = (try? JSONSerialization.data(withJSONObject: ["schema_version": 2, "kind": "activity", "activity": activity])) ?? Data()
+            data = (try? JSONSerialization.data(withJSONObject: ["schema_version": JSONCoding.schemaVersion, "kind": "activity", "activity": activity])) ?? Data()
             status = 201
         } else if request.httpMethod == "DELETE" {
-            data = (try? JSONSerialization.data(withJSONObject: ["schema_version": 2, "kind": "activity_deleted", "id": request.url!.lastPathComponent])) ?? Data()
+            data = (try? JSONSerialization.data(withJSONObject: ["schema_version": JSONCoding.schemaVersion, "kind": "activity_deleted", "id": request.url!.lastPathComponent])) ?? Data()
         }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)

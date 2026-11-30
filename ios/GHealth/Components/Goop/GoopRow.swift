@@ -26,7 +26,7 @@ struct GoopRow<Trailing: View>: View {
                 }
             }
         }.padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 48)
-            .background(Goop.Color.controlFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusPicker))
+            .background { GoopCardGround(kind: .row, radius: Goop.Metric.radiusPicker) }
     }
 }
 

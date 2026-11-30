@@ -12,7 +12,7 @@ import (
 type SleepNeedInput struct {
 	Base           int      `json:"baseline_need_minutes"`
 	PreviousStrain *float64 `json:"previous_cycle_strain"`
-	Prior          []*int   `json:"prior_nights_asleep_minutes"`
+	Prior          []*int   `json:"prior_nights_asleep_minutes"` // most recent first
 	Naps           []int    `json:"nap_asleep_minutes"`
 	Asleep         *int     `json:"main_asleep_minutes"`
 }
@@ -22,17 +22,21 @@ func ComputeSleepNeed(in SleepNeedInput) (SleepNeed, Rating) {
 	if in.PreviousStrain != nil {
 		n.StrainExtra = int(math.Min(StrainExtraMax, math.Round(StrainExtraPerPoint*math.Max(0, *in.PreviousStrain-StrainExtraFrom))))
 	}
-	debt := 0
-	for i, v := range in.Prior {
-		if i >= DebtNights {
-			break
+	debt := 0.0
+	for i := min(DebtNights, len(in.Prior)) - 1; i >= 0; i-- {
+		asleep := in.Prior[i]
+		if asleep == nil {
+			continue
 		}
-		if v != nil {
-			debt += max(0, in.Base-*v)
-			n.Nights++
+		gap := float64(in.Base - *asleep)
+		if gap < 0 {
+			gap *= DebtRepayFactor
 		}
+		debt = max(0, debt+gap)
+		n.Nights++
 	}
-	n.DebtExtra = int(math.Min(DebtMax, math.Round(DebtFactor*float64(debt))))
+	n.DebtMinutes = int(math.Round(debt))
+	n.DebtExtra = int(math.Min(DebtMax, math.Round(DebtFactor*debt)))
 	for _, v := range in.Naps {
 		n.NapCredit += v
 	}
@@ -46,61 +50,16 @@ func ComputeSleepNeed(in SleepNeedInput) (SleepNeed, Rating) {
 	return n, rating
 }
 
-type Night struct {
-	Bed  float64
-	Wake float64
-}
-
-func ComputeConsistency(nights []Night) Consistency {
-	c := Consistency{Rating: Rating{Status: "unavailable", Reason: ptr("insufficient_nights")}, Nights: len(nights)}
-	if len(nights) < ConsistencyMinNights {
-		return c
-	}
-	beds, wakes := []float64{}, []float64{}
-	for _, n := range nights {
-		beds = append(beds, n.Bed)
-		wakes = append(wakes, n.Wake)
-	}
-	bed, wake := clockSD(beds), clockSD(wakes)
-	value := math.Round(clamp(100*(1-(bed+wake)/2/ConsistencyZeroSD), 0, 100))
-	c.Rating = Rating{Value: &value, Band: band(value, ConsistencyHighMin, ConsistencyMediumMin), Status: "ok"}
-	c.BedSD, c.WakeSD = ptr(round(bed, 1)), ptr(round(wake, 1))
-	return c
-}
-
-// clockSD is the sample standard deviation of times of day (minutes after
-// midnight) around their circular centre: the smallest over the ways to cut
-// the 24-hour clock between two neighbouring times (scores.md §4.6).
-func clockSD(times []float64) float64 {
-	sorted := make([]float64, len(times))
-	for i, t := range times {
-		sorted[i] = math.Mod(math.Mod(t, 1440)+1440, 1440)
-	}
-	sort.Float64s(sorted)
-	best := math.Inf(1)
-	for cut := range sorted {
-		unwrapped := append(append([]float64{}, sorted[cut:]...), sorted[:cut]...)
-		for i := len(sorted) - cut; i < len(unwrapped); i++ {
-			unwrapped[i] += 1440
-		}
-		best = math.Min(best, stats(unwrapped, 0, false).sd)
-	}
-	return best
-}
-
-// Sleep is the sleep summary of the night ending on date, with the composite in composite mode.
 func (e *Engine) Sleep(date string) SleepSummary {
-	out := e.sleepSummary(date)
-	if e.Config.CompositeSleep() {
-		composite := ComputeSleepComposite(out.Performance, out.Consistency.Value, out.Efficiency)
-		out.PerformanceComposite = &composite
-	}
+	main := e.sleep(date)
+	values := sleepWindow(main)
+	out := e.sleepSummary(date, main, values)
+	out.SleepingHR = e.sleepingHR(date, main, values.Segments)
+	out.HRVDetail = e.hrvDetail(date)
 	return out
 }
 
-func (e *Engine) sleepSummary(date string) SleepSummary {
-	main := e.sleep(date)
-	values := sleepWindow(main)
+func (e *Engine) sleepSummary(date string, main *health.Sleep, values SleepWindowValues) SleepSummary {
 	out := SleepSummary{Naps: []Nap{}, Asleep: values.Asleep, StageTypical: e.stageTypical(date)}
 	previous := e.Strain(e.add(date, -1)).Value
 	in := SleepNeedInput{Base: e.Config.SleepBaseNeed, PreviousStrain: previous, Asleep: out.Asleep}
@@ -121,17 +80,12 @@ func (e *Engine) sleepSummary(date string) SleepSummary {
 			}
 		}
 	}
-	out.Need, out.Performance = ComputeSleepNeed(in)
-	if out.Performance.Value == nil && date == e.Today() {
-		out.Performance.Status = "pending"
+	out.Need, out.Sufficiency = ComputeSleepNeed(in)
+	if out.Sufficiency.Value == nil && date == e.Today() {
+		out.Sufficiency.Status = "pending"
 	}
-	nights := []Night{}
-	for k := ConsistencyNights - 1; k >= 0; k-- {
-		if s := e.sleep(e.add(date, -k)); s != nil {
-			nights = append(nights, Night{localMinutes(s.Interval.Start, e.loc), localMinutes(s.Interval.End, e.loc)})
-		}
-	}
-	out.Consistency = ComputeConsistency(nights)
+	out.Consistency = e.consistency(date, main)
+	out.Performance = ComputeSleepComposite(out.Sufficiency, out.Consistency.Value, values.Efficiency)
 	for _, p := range e.points["sleep"][date] {
 		s := p.point.Sleep
 		if s != nil && s != e.main[date] {
@@ -182,18 +136,7 @@ func (e *Engine) SleepDetail(date string) SleepDetail {
 	sort.Slice(h.Segments, func(i, j int) bool { return h.Segments[i].Start.Before(h.Segments[j].Start) })
 	sort.Slice(h.Short, func(i, j int) bool { return h.Short[i].Start.Before(h.Short[j].Start) })
 	out.Hypnogram = &h
-	start := s.Interval.Start.Truncate(time.Minute)
-	minutes, _ := e.window(start, s.Interval.End)
-	for i := 0; i < len(minutes); {
-		bucket := (minutes[i].Start - start.Unix()) / 300
-		sum, count := 0.0, 0
-		for i < len(minutes) && (minutes[i].Start-start.Unix())/300 == bucket {
-			sum += minutes[i].Avg
-			count++
-			i++
-		}
-		out.HR = append(out.HR, HRPoint{start.Add(time.Duration(bucket) * 5 * time.Minute), int(math.Round(sum / float64(count)))})
-	}
+	out.HR = e.overnightHR(s.Interval)
 	for _, rows := range e.points["heart-rate-variability"] {
 		for _, p := range rows {
 			v := p.point.HRV

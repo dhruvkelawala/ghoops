@@ -14,7 +14,7 @@ struct GoopDetailPage<Content: View>: View {
                 content(bundle)
                 Color.clear.frame(height: 30)
             }
-        }.background(Goop.Gradient.detailBackground.ignoresSafeArea()).foregroundStyle(.white)
+        }.goopInnerScene { Goop.Gradient.detailBackground.ignoresSafeArea() }.foregroundStyle(.white)
             .accessibilityElement(children: .contain).accessibilityIdentifier(identifier)
             .toolbarVisibility(.hidden, for: .navigationBar, .tabBar).background(InteractivePopEnabler())
             .task(id: "\(model.bundleRevision)-\(model.selectedDate)") { await model.loadDay(model.selectedDate) }
@@ -44,7 +44,7 @@ struct GoopWeeklySection: View {
             Text("Weekly Trends").goop(.heading).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
             Group {
                 if let rows {
-                    GoopWeeklyCard(rows: rows, metric: metric, end: model.selectedDate, dimmed: model.valuesOpacity < 1) { model.push(.trend(metric: metric, end: model.selectedDate)) }
+                    GoopWeeklyCard(rows: rows, metric: metric, end: model.selectedDate, dimmed: model.valuesOpacity < 1, comparison: model.cached?.snapshot.day.scoreConstants?.comparison) { model.push(.trend(metric: metric, end: model.selectedDate)) }
                 } else if failed { GoopCard { GoopPlaceholder(text: "Needs a connection to your Mac") } }
                 else { GoopCard { GoopLoading() } }
             }

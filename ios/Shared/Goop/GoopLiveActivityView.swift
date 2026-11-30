@@ -2,8 +2,8 @@ import SwiftUI
 import GHealthCore
 
 extension LiveReadout {
-    var heartColor: Color { heart == .none ? Goop.Color.text2 : Goop.Color.zone5 }
-    var valueColor: Color { heart == .none ? Goop.Color.text2 : Goop.Color.text1 }
+    var heartColor: Color { showsUnit ? Goop.Color.zone5 : Goop.Color.text2 }
+    var valueColor: Color { showsUnit ? Goop.Color.text1 : Goop.Color.text2 }
     var opacity: Double { dimmed ? Goop.Opacity.stale : 1 }
     var statusColor: Color {
         switch status {
@@ -17,7 +17,7 @@ extension LiveReadout {
         switch heart {
         case .live: Goop.Color.positive
         case .lost: Goop.Color.caution
-        case .none: Goop.Color.text2
+        case .none, .ended: Goop.Color.text2
         }
     }
 }
@@ -70,38 +70,62 @@ struct GoopLiveActivityView: View {
     var identifier = "live-activity-view"
     var body: some View {
         let readout = state.readout(isStale: isStale)
+        let ended = readout.heart == .ended
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    Image(systemName: "heart.fill").font(.system(size: 20)).foregroundStyle(readout.heartColor)
-                    Text(readout.value).goop(.valueLiveActivityHR).foregroundStyle(readout.valueColor)
-                    if readout.showsUnit { Text("bpm").goop(.legend).foregroundStyle(Goop.Color.iconMuted).padding(.top, 12) }
-                }.opacity(readout.opacity)
-                    .accessibilityElement(children: .ignore).accessibilityLabel(readout.spoken)
-                    .accessibilityIdentifier("live-activity-bpm")
-                    .privacySensitive()
+                if ended {
+                    HStack(spacing: 10) {
+                        Image(systemName: ActivitySport.sport(attributes.exerciseType).symbol).font(.system(size: 22))
+                        Text(attributes.displayName.uppercased()).goop(.labelWorkoutTitle).lineLimit(1).minimumScaleFactor(0.75)
+                    }.foregroundStyle(Goop.Color.text1)
+                        .accessibilityElement(children: .ignore).accessibilityLabel(attributes.displayName)
+                        .accessibilityIdentifier("live-activity-sport")
+                } else {
+                    HStack(spacing: 8) {
+                        Image(systemName: "heart.fill").font(.system(size: 20)).foregroundStyle(readout.heartColor)
+                        Text(readout.value).goop(.valueLiveActivityHR).foregroundStyle(readout.valueColor)
+                        if readout.showsUnit { Text("bpm").goop(.legend).foregroundStyle(Goop.Color.iconMuted).padding(.top, 12) }
+                    }.opacity(readout.opacity)
+                        .accessibilityElement(children: .ignore).accessibilityLabel(readout.spoken)
+                        .accessibilityIdentifier("live-activity-bpm")
+                        .privacySensitive()
+                }
                 Spacer(minLength: 8)
                 VStack(spacing: 1) {
                     HStack(spacing: 7) {
                         Image(systemName: "stopwatch").font(.system(size: 16)).foregroundStyle(Goop.Color.strainLight)
                         GoopActivityTimer(attributes: attributes, state: state).goop(.valueLiveStat).frame(width: 62)
                     }
-                    if state.isPaused { Text("PAUSED").goop(.labelTimerPill) }
+                    if ended {
+                        Text(readout.statusText).goop(.labelTimerPill)
+                            .accessibilityLabel(readout.statusSpoken).accessibilityIdentifier("live-activity-status")
+                    } else if state.isPaused {
+                        Text("PAUSED").goop(.labelTimerPill)
+                    }
                 }.padding(.vertical, 7).padding(.horizontal, 13).background(Goop.Color.strain.opacity(0.165), in: Capsule())
             }.frame(height: 48)
             if showZone {
-                ActivityZoneMeter(zone: readout.zone, marker: true).opacity(readout.opacity).padding(.top, 14)
-                    .accessibilityIdentifier("live-activity-zone-meter").privacySensitive()
-            }
-            if showZone || readout.status == .reconnecting || readout.status == .noHeartRate {
-                Text(readout.statusText).goop(.labelTiny).foregroundStyle(readout.statusColor).padding(.top, 7)
-                    .accessibilityLabel(readout.statusSpoken).accessibilityIdentifier("live-activity-status")
-                    .privacySensitive()
+                let meter = VStack(spacing: 0) {
+                    ActivityZoneMeter(zone: readout.zone, marker: true).opacity(readout.opacity).padding(.top, 14)
+                        .accessibilityIdentifier("live-activity-zone-meter").privacySensitive()
+                    zoneStatus(readout)
+                }
+                if ended {
+                    meter.hidden().accessibilityHidden(true).overlay {
+                        Text(state.endedNote ?? "").goop(.bodySmall).foregroundStyle(Goop.Color.textSoft)
+                            .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
+                            .accessibilityIdentifier("live-activity-note")
+                    }
+                } else {
+                    meter
+                }
+            } else if readout.status == .reconnecting || readout.status == .noHeartRate {
+                zoneStatus(readout)
             }
             Group {
                 if let low = state.targetLow, let high = state.targetHigh {
                     HStack(spacing: 0) {
-                        targetStat("STRAIN", value: GoopFormat.number(state.strainEstimate, decimals: 1), color: Goop.Color.strainLight)
+                        targetStat("EST. STRAIN", value: GoopFormat.number(state.strainEstimate, decimals: 1), color: Goop.Color.strainLight)
                         Rectangle().fill(Goop.Color.plotGrid).frame(width: 1, height: 23)
                         targetStat("EST. DAY STRAIN", value: GoopFormat.number(state.dayStrain, decimals: 1))
                         Rectangle().fill(Goop.Color.plotGrid).frame(width: 1, height: 23)
@@ -109,7 +133,7 @@ struct GoopLiveActivityView: View {
                     }
                 } else {
                     HStack(spacing: 0) {
-                        stat("STRAIN", value: GoopFormat.number(state.strainEstimate, decimals: 1), color: Goop.Color.strainLight)
+                        stat(ended ? "STRAIN" : "EST. STRAIN", value: GoopFormat.number(state.strainEstimate, decimals: 1), color: Goop.Color.strainLight)
                         HStack(spacing: 16) {
                             Rectangle().fill(Goop.Color.plotGrid).frame(width: 1, height: 23)
                             GoopWordmark(size: 14, color: Goop.Color.textSoft).frame(width: 54, height: 54 / 3.75)
@@ -122,6 +146,11 @@ struct GoopLiveActivityView: View {
         }.padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 14).foregroundStyle(.white)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(identifier)
+    }
+    private func zoneStatus(_ readout: LiveReadout) -> some View {
+        Text(readout.statusText).goop(.labelTiny).foregroundStyle(readout.statusColor).padding(.top, 7)
+            .accessibilityLabel(readout.statusSpoken).accessibilityIdentifier("live-activity-status")
+            .privacySensitive()
     }
     private func targetStat(_ label: String, value: String, color: Color = Goop.Color.text1, reached: Bool = false) -> some View {
         VStack(spacing: 0) {
@@ -142,10 +171,16 @@ struct GoopLiveActivityView: View {
 
 struct GoopIslandLeading: View {
     var readout: LiveReadout
+    var symbol: String
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "heart.fill").foregroundStyle(readout.heartColor)
-            Text(readout.value).goop(.valueIsland).foregroundStyle(readout.valueColor)
+            if readout.heart == .ended {
+                Image(systemName: symbol).foregroundStyle(Goop.Color.text1)
+                Text(readout.statusText).goop(.labelMicro).foregroundStyle(Goop.Color.text2)
+            } else {
+                Image(systemName: "heart.fill").foregroundStyle(readout.heartColor)
+                Text(readout.value).goop(.valueIsland).foregroundStyle(readout.valueColor)
+            }
         }.opacity(readout.opacity)
             .accessibilityElement(children: .ignore).accessibilityLabel(readout.spoken)
             .accessibilityIdentifier("live-island-bpm")
@@ -155,8 +190,11 @@ struct GoopIslandLeading: View {
 
 struct GoopIslandMinimal: View {
     var readout: LiveReadout
+    var symbol: String
     var body: some View {
-        Image(systemName: "heart.fill").foregroundStyle(readout.heartColor).opacity(readout.opacity)
+        let ended = readout.heart == .ended
+        Image(systemName: ended ? symbol : "heart.fill")
+            .foregroundStyle(ended ? Goop.Color.text1 : readout.heartColor).opacity(readout.opacity)
             .accessibilityLabel(readout.chipSpoken).accessibilityIdentifier("live-island-minimal").privacySensitive()
     }
 }

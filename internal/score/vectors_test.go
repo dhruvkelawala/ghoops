@@ -2,12 +2,15 @@ package score_test
 
 import (
 	"encoding/json"
-	"fmt"
 	"math"
 	"os"
 	"testing"
+	"time"
 
+	"github.com/dhruvkelawala/ghoops/internal/config"
+	"github.com/dhruvkelawala/ghoops/internal/health"
 	"github.com/dhruvkelawala/ghoops/internal/score"
+	"github.com/dhruvkelawala/ghoops/internal/store2"
 	"github.com/dhruvkelawala/ghoops/internal/testutil"
 )
 
@@ -41,8 +44,8 @@ func TestRecoveryGoldenVectors(t *testing.T) {
 				c["hrv_ln"] = math.Round(math.Log(*got.Inputs.HRV)*1e4) / 1e4
 				c["hrv_baseline_ln_mean"] = got.Baseline.HRV.Mean
 				c["hrv_baseline_ln_sd"] = got.Baseline.HRV.SD
-				c["resting_hr_baseline_mean"] = got.Baseline.RHR.Mean
-				c["resting_hr_baseline_sd"] = got.Baseline.RHR.SD
+				c["non_rem_hr_baseline_mean"] = got.Baseline.NonREMHR.Mean
+				c["non_rem_hr_baseline_sd"] = got.Baseline.NonREMHR.SD
 			}
 			testutil.CompareJSON(t, body, tc.Expected, true)
 		})
@@ -67,10 +70,10 @@ func TestRecoveryReportsTheWeightsItUsed(t *testing.T) {
 				t.Fatal("missing components")
 			}
 			w := c.Weights
-			if math.Abs(w.HRV+w.RestingHR+w.Sleep-1) > 1e-9 {
+			if math.Abs(w.HRV+w.NonREMHR+w.Sleep-1) > 1e-9 {
 				t.Fatalf("reported weights do not sum to 1: %+v", w)
 			}
-			base := w.HRV*c.HRVScore + w.RestingHR*c.RHRScore + w.Sleep*c.Sleep
+			base := w.HRV*c.HRVScore + w.NonREMHR*c.NonREMHRScore + w.Sleep*c.Sleep
 			if math.Abs(base-c.Base) > 0.1 {
 				t.Fatalf("reported weights give %v, weighted_base is %v", base, c.Base)
 			}
@@ -140,10 +143,8 @@ func TestSleepGoldenVectors(t *testing.T) {
 		Consistency []struct {
 			Name  string
 			Input struct {
-				Nights []struct {
-					Bed  string `json:"bed_local"`
-					Wake string `json:"wake_local"`
-				}
+				Date   string         `json:"date"`
+				Sleeps []health.Sleep `json:"sleeps"`
 			}
 			Expected json.RawMessage
 		}
@@ -161,19 +162,77 @@ func TestSleepGoldenVectors(t *testing.T) {
 	}
 	for _, tc := range file.Consistency {
 		t.Run(tc.Name, func(t *testing.T) {
-			nights := []score.Night{}
-			for _, n := range tc.Input.Nights {
-				minutes := func(s string) float64 {
-					var h, m int
-					_, err := fmt.Sscanf(s, "%d:%d", &h, &m)
-					if err != nil {
-						t.Fatal(err)
-					}
-					return float64(60*h + m)
-				}
-				nights = append(nights, score.Night{Bed: minutes(n.Bed), Wake: minutes(n.Wake)})
-			}
-			testutil.CompareJSON(t, score.ComputeConsistency(nights), tc.Expected, false)
+			state := consistencyFixture(t, tc.Input.Sleeps)
+			e := engine(t, state, tc.Input.Date+"T14:00:00Z", config.Defaults())
+			testutil.CompareJSON(t, e.Sleep(tc.Input.Date).Consistency, tc.Expected, false)
 		})
+	}
+}
+
+func TestConsistencyRecoversWhenShiftedNightLeavesWindow(t *testing.T) {
+	var sleeps []health.Sleep
+	for day := 1; day <= 8; day++ {
+		wake := time.Date(2026, time.March, day, 7, 0, 0, 0, time.UTC)
+		if day == 4 {
+			wake = wake.Add(-210 * time.Minute)
+		}
+		night := health.Sleep{Type: "CLASSIC", Interval: health.Interval{Start: wake.Add(-8 * time.Hour), End: wake}}
+		night.Metadata.Main = true
+		sleeps = append(sleeps, night)
+	}
+	e := engine(t, consistencyFixture(t, sleeps), "2026-03-08T14:00:00Z", config.Defaults())
+	for _, date := range []string{"2026-03-05", "2026-03-07"} {
+		value := e.Sleep(date).Consistency.Value
+		if value == nil || *value >= 100 {
+			t.Fatalf("shifted night should reduce consistency while inside the window")
+		}
+	}
+	value := e.Sleep("2026-03-08").Consistency.Value
+	if value == nil || *value != 100 {
+		t.Fatal("consistency should return to 100 once the shifted night leaves the window")
+	}
+}
+
+func consistencyFixture(t *testing.T, sleeps []health.Sleep) store2.State2 {
+	t.Helper()
+	state := store2.Empty()
+	loc, err := time.LoadLocation("Europe/London")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sleep := range sleeps {
+		body, err := json.Marshal(map[string]health.Sleep{"sleep": sleep})
+		if err != nil {
+			t.Fatal(err)
+		}
+		date := sleep.Interval.End.In(loc).Format("2006-01-02")
+		state.Records = append(state.Records, testutil.Record(t, "sleep", "reconciled", date, string(body)))
+	}
+	return state
+}
+
+func TestSleepDebtNeverExceedsShortfallsOnly(t *testing.T) {
+	const base = 450
+	nights := []*int{nil}
+	for _, asleep := range []int{1, 300, 449, 450, 451, 600, 750} {
+		nights = append(nights, &asleep)
+	}
+	for _, recent := range nights {
+		for _, middle := range nights {
+			for _, oldest := range nights {
+				prior := []*int{recent, middle, oldest}
+				shortfalls := 0
+				for _, asleep := range prior {
+					if asleep != nil {
+						shortfalls += max(0, base-*asleep)
+					}
+				}
+				oldExtra := min(60, int(math.Round(float64(shortfalls)/4)))
+				need, _ := score.ComputeSleepNeed(score.SleepNeedInput{Base: base, Prior: prior})
+				if need.DebtExtra > oldExtra {
+					t.Fatalf("debt extra %d exceeds the shortfalls-only result %d", need.DebtExtra, oldExtra)
+				}
+			}
+		}
 	}
 }

@@ -72,7 +72,9 @@ public struct HealthState: Sendable {
     public let within: Int
     public let total: Int
     private let valuesNeeded: Int?
-    public init(_ vitals: Vitals) {
+    private let mostlyInRange: Bool
+    private let outsideSentence: String?
+    public init(_ vitals: Vitals, constants: ScoreConstants? = nil) {
         valuesNeeded = vitals.valuesNeeded
         total = vitals.metricsWithRange
         within = total - vitals.outsideRange.count
@@ -81,14 +83,40 @@ public struct HealthState: Sendable {
         } else {
             kind = total == 0 ? .building : !vitals.outsideRange.isEmpty ? .outside : .within
         }
+        mostlyInRange = constants?.comparison != nil && vitals.monitorState == "outside" && vitals.outsideRange.count == 1
+        if mostlyInRange, let key = vitals.outsideRange.first {
+            outsideSentence = Self.outsideSentence(key, in: vitals, constants: constants?.vitals)
+        } else {
+            outsideSentence = nil
+        }
     }
-    public var title: String { kind == .building ? "BUILDING BASELINE" : kind == .within ? "WITHIN RANGE" : "OUTSIDE RANGE" }
+    public var title: String {
+        if mostlyInRange { return "MOSTLY IN RANGE" }
+        return kind == .building ? "BUILDING BASELINE" : kind == .within ? "WITHIN RANGE" : "OUTSIDE RANGE"
+    }
     public var color: GoopColorRole { kind == .attention ? .caution : kind == .within ? .healthOK : .neutral }
     public var subline: String { kind == .building ? "No ranges yet" : "\(within)/\(total) Metrics" }
     public var sentence: String {
         if kind == .building {
             return valuesNeeded.map { "ghoops needs \($0) nights to learn your ranges." } ?? "ghoops is still learning your ranges."
         }
-        return "\(within)/\(total) overnight metrics in your typical range"
+        return outsideSentence ?? "\(within)/\(total) overnight metrics in your typical range"
+    }
+
+    private static func outsideSentence(_ key: String, in vitals: Vitals, constants: VitalConstants?) -> String? {
+        let metric: TrendMetricKey
+        let name: String
+        switch key {
+        case "hrv_rmssd": (metric, name) = (.hrv, "HRV")
+        case "non_rem_hr": (metric, name) = (.nonREMHR, "Non-REM heart rate")
+        case "respiratory_rate": (metric, name) = (.respiratoryRate, "Respiratory rate")
+        case "spo2": (metric, name) = (.spo2, "Blood oxygen")
+        case "skin_temp_deviation": (metric, name) = (.skinTemp, "Skin temperature")
+        default: return nil
+        }
+        guard let position = metric.vital(in: vitals)?.position, position == "above" || position == "below" else { return nil }
+        let sentence = "\(name) was \(position) its typical range last night."
+        guard let constants else { return sentence }
+        return sentence + " Amber appears only when \(constants.attentionMinVitals) vitals stay outside for \(constants.attentionNights) nights in a row."
     }
 }

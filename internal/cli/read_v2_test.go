@@ -39,7 +39,7 @@ func TestV2ReadsStayOfflineAndFailClosed(t *testing.T) {
 			Version int    `json:"schema_version"`
 			Kind    string `json:"kind"`
 		}
-		if json.Unmarshal(out, &body) != nil || body.Version != 2 || body.Kind != kind {
+		if json.Unmarshal(out, &body) != nil || body.Version != 3 || body.Kind != kind {
 			t.Fatal(string(out))
 		}
 	}

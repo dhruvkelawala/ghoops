@@ -14,7 +14,7 @@ struct SleepScreen: View {
         GoopDetailPage(identifier: "sleep-screen", info: { info = true }) { bundle in
             let sleep = bundle?.sleep
             let hasSleep = sleep?.asleepMinutes != nil
-            let score = bundle.map { SleepScore($0.day).performance }
+            let score = bundle?.day.sleep.performance
             if let notice = model.rollbacks.first(where: { model.rollbackTargets[$0.id]?.contains("sleep-\(model.selectedDate)") == true }) {
                 GoopRollbackBanner(notice: notice).padding(.horizontal, 16).padding(.top, 12).accessibilityIdentifier("change-rollback-banner")
             }
@@ -24,7 +24,7 @@ struct SleepScreen: View {
             GoopDetailDial(score: .sleep, value: pending ? nil : score?.value.map(Double.init), secondary: updating ? "UPDATING" : nil, level: pending ? nil : SleepLevel(score?.band), fixture: model.isFixture, dimmed: model.valuesOpacity < 1).padding(.top, 16)
             GoopNotchedCard {
                 if bundle != nil {
-                    contributor(.sleepPerformance, title: "HOURS VS. NEEDED", value: hasSleep ? sleep?.performance.value : nil, level: hasSleep ? SleepLevel(bundle?.day.sleep.performance.band) : nil, day: bundle?.day)
+                    contributor(.sleepPerformance, title: "HOURS VS. NEEDED", value: hasSleep ? sleep?.sufficiency.value : nil, level: hasSleep ? SleepLevel(bundle?.day.sleep.sufficiency.band) : nil, day: bundle?.day)
                     GoopDivider()
                     contributor(.consistency, value: hasSleep ? sleep?.consistency.value : nil, level: hasSleep ? SleepLevel(bundle?.day.sleep.consistency.band) : nil, day: bundle?.day)
                     GoopDivider()
@@ -37,7 +37,7 @@ struct SleepScreen: View {
                 Text(model.selectedDate == model.defaultDate ? "Last Night's Sleep" : "Sleep").goop(.heading).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 30).padding(.bottom, 14).accessibilityAddTraits(.isHeader)
                 sleepCard(sleep, day: bundle?.day).padding(.horizontal, 16)
                 editEntry(sleep).padding(.horizontal, 16).padding(.top, 12)
-                GoopNeedCard(pending: pending, updating: updating, sleep: sleep, comparison: bundle?.day.comparison, dimmed: model.valuesOpacity < 1) { info = true }.padding(.horizontal, 16).padding(.top, 12)
+                GoopNeedCard(pending: pending, updating: updating, sleep: sleep, reference: model.comparison(for: "sleep_sufficiency", day: bundle?.day), dimmed: model.valuesOpacity < 1) { info = true }.padding(.horizontal, 16).padding(.top, 12)
             } else {
                 GoopCard { GoopDayPlaceholder() }.padding(.horizontal, 16).padding(.top, 12)
                 Text("Sleep").goop(.heading).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 30).padding(.bottom, 14).accessibilityAddTraits(.isHeader)
@@ -53,7 +53,9 @@ struct SleepScreen: View {
             if case .loaded(let bundle) = model.bundles[model.selectedDate], let draft = SleepEditDraft(sleep: bundle.sleep, limits: model.editLimits, now: model.now) { SleepEditSheet(draft: draft) }
         }.onChange(of: model.selectedDate) { selected = nil }
             .sheet(isPresented: $info) {
-                if case .loaded(let bundle) = model.bundles[model.selectedDate] { SleepInfo(sleep: bundle.sleep, plan: plan, latest: model.selectedDate == model.defaultDate, pending: pending) }
+                if case .loaded(let bundle) = model.bundles[model.selectedDate] {
+                    SleepInfo(sleep: bundle.sleep, plan: plan, oxygen: bundle.day.vitals.metrics.spo2, latest: model.selectedDate == model.defaultDate, pending: pending)
+                }
                 else { GoopSheet(title: "SLEEP") { GoopPlaceholder(text: "Needs a connection to your Mac") } }
             }
     }
@@ -84,7 +86,7 @@ struct SleepScreen: View {
             if sleep.asleepMinutes == nil {
                 GoopPlaceholder(text: sleep.performance.status == .pending ? "Waiting for last night's sleep" : "No sleep recorded for this night")
             } else {
-                GoopSleepChart(sleep: sleep, selected: selected, dimmed: model.valuesOpacity < 1)
+                GoopSleepChart(sleep: sleep, selected: selected, dimmed: model.valuesOpacity < 1, restingHrBpm: sleep.sleepingHr?.restingHrBpm)
                 GoopDivider(card: true).padding(.top, 12).padding(.bottom, 4)
                 let footer = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
                 footer {
@@ -98,7 +100,7 @@ struct SleepScreen: View {
                 ForEach(GoopStage.allCases.filter { $0 != .unstaged || (sleep.stages?.unstaged?.minutes ?? 0) > 0 }) { stage in
                     GoopStageRow(stage: stage, minutes: stage.data(sleep.stages)?.minutes, percent: stage.percent(sleep), typical: stage.typical(sleep.stageTypical), scale: scale(sleep), selected: selected == stage, dimmed: model.valuesOpacity < 1) { selected = selected == stage ? nil : stage }
                 }
-                GoopRestorativeRow(minutes: restorative(sleep), mean: day?.comparison?.metrics["restorative_minutes"]?.mean, dimmed: model.valuesOpacity < 1)
+                GoopRestorativeRow(minutes: restorative(sleep), reference: model.comparison(for: TrendMetricKey.restorative.comparisonKey, day: day), dimmed: model.valuesOpacity < 1)
             }
         }
     }
@@ -115,6 +117,7 @@ struct SleepScreen: View {
 private struct SleepInfo: View {
     let sleep: Sleep
     let plan: SleepPlan?
+    let oxygen: VitalMetric
     let latest: Bool
     var pending = false
     @State private var goalPct = 100
@@ -137,7 +140,17 @@ private struct SleepInfo: View {
                         GoopStatCells(cells: [cell("FULL", "Full", breathing.fullBpm), cell("DEEP", "Deep", breathing.deepBpm), cell("LIGHT", "Light", breathing.lightBpm), cell("REM", "REM", breathing.remBpm)])
                     }
                 }
-                GoopSheetSection(title: "Overnight HRV") { GoopOvernightHRV(points: sleep.overnightHrv) }
+                if let heartRate = sleep.sleepingHr, let text = SleepingHRText(heartRate) {
+                    sleepingHeartRate(heartRate, text: text)
+                }
+                if oxygen.nightLow != nil || oxygen.nightHigh != nil { bloodOxygen }
+                GoopSheetSection(title: "Overnight HRV") {
+                    if let detail = sleep.hrvDetail { overnightHRV(detail) }
+                    GoopOvernightHRV(points: sleep.overnightHrv)
+                    if sleep.hrvDetail != nil {
+                        GoopFootnote(text: "Entropy measures how irregular the gaps between heartbeats are. Higher goes with higher HRV. Google computes all three from your band.")
+                    }
+                }
                 GoopSheetSection(title: "Naps") {
                     if sleep.naps.isEmpty { Text("No naps") }
                     VStack(spacing: 0) {
@@ -149,6 +162,47 @@ private struct SleepInfo: View {
                 GoopSheetSection(title: "How this works") { howItWorks }
             }
         }
+    }
+
+    private func sleepingHeartRate(_ heartRate: SleepingHR, text: SleepingHRText) -> some View {
+        GoopSheetSection(title: "Sleeping heart rate") {
+            if heartRate.status == .unknown("insufficient") {
+                GoopPlaceholder(text: "Not enough heart rate recorded while asleep")
+            } else if heartRate.status == .unavailable {
+                GoopPlaceholder(text: "No sleep recorded for this night")
+            } else {
+                GoopStatCells(cells: [
+                    .init(label: "AVERAGE", spoken: "Average sleeping heart rate", value: text.average, unit: "bpm"),
+                    .init(label: "LOWEST", spoken: "Lowest sleeping heart rate", value: text.lowest, unit: "bpm"),
+                    .init(label: "BELOW RESTING", spoken: "Time asleep below resting heart rate", value: text.belowResting, unit: "%")
+                ])
+                VStack(spacing: 0) {
+                    GoopSheetRow(label: "Lowest point", note: text.timeAsleepAfterLowest, value: text.lowestTime)
+                    GoopSheetRow(label: "Drop from daytime", note: text.daytimeAverage, value: text.dropFromDaytime, unit: "%")
+                }
+                if let note = text.footnote { GoopFootnote(text: note) }
+            }
+        }
+    }
+
+    private var bloodOxygen: some View {
+        let decimals = TrendMetricKey.spo2.decimals
+        return GoopSheetSection(title: "Blood oxygen") {
+            GoopStatCells(cells: [
+                .init(label: "AVERAGE", spoken: "Average blood oxygen", value: GoopFormat.number(oxygen.value, decimals: decimals), unit: "%"),
+                .init(label: "LOW", spoken: "Lowest blood oxygen", value: GoopFormat.number(oxygen.nightLow, decimals: decimals), unit: "%"),
+                .init(label: "HIGH", spoken: "Highest blood oxygen", value: GoopFormat.number(oxygen.nightHigh, decimals: decimals), unit: "%")
+            ])
+            GoopFootnote(text: "Blood oxygen comes from your band and is an estimate. Low and high are the night's range, from Google.")
+        }
+    }
+
+    private func overnightHRV(_ detail: HRVDetail) -> some View {
+        GoopStatCells(cells: [
+            .init(label: "AVERAGE", spoken: "Average HRV", value: GoopFormat.number(detail.averageMs), unit: "ms"),
+            .init(label: "DEEP SLEEP", spoken: "Deep sleep HRV", value: GoopFormat.number(detail.deepSleepMs), unit: "ms"),
+            .init(label: "ENTROPY", spoken: "Entropy", value: GoopFormat.number(detail.entropy, decimals: 1), unit: "")
+        ])
     }
 
     @ViewBuilder private func tonight(_ plan: SleepPlan) -> some View {
@@ -211,19 +265,11 @@ private struct SleepInfo: View {
 
     private var howItWorks: some View {
         VStack(alignment: .leading, spacing: 12) {
-            let breakdown = SleepScore.breakdown(sleep, pending: pending)
-            if let breakdown {
-                compositeBreakdown(breakdown)
-            } else {
-                Text("Sleep Performance = time asleep ÷ sleep need, capped at 100%.") // goop-lint: allow enginenumber: schema: performance is 0 to 100, contract §5.5
-            }
+            compositeBreakdown(SleepScore.breakdown(sleep, pending: pending))
             GoopLevelHeader(scale: .hours(sleep.scoreConstants))
             let scored = hasSleep && !pending
-            if breakdown != nil {
-                let performance = SleepScore(sleep).performance
-                scale("Sleep performance", scored ? performance.value : nil, .hours(sleep.scoreConstants), band: scored ? performance.band : nil, identifier: "scale-sleep-performance")
-            }
-            scale("Hours vs. needed", scored ? sleep.performance.value : nil, .hours(sleep.scoreConstants), band: scored ? sleep.performance.band : nil, identifier: "scale-hours")
+            scale("Sleep performance", scored ? sleep.performance.value : nil, .hours(sleep.scoreConstants), band: scored ? sleep.performance.band : nil, identifier: "scale-sleep-performance")
+            scale("Hours vs. needed", scored ? sleep.sufficiency.value : nil, .hours(sleep.scoreConstants), band: scored ? sleep.sufficiency.band : nil, identifier: "scale-hours")
             scale("Consistency", scored ? sleep.consistency.value : nil, .consistency(sleep.scoreConstants), band: scored ? sleep.consistency.band : nil, identifier: "scale-consistency")
             scale("Efficiency", hasSleep ? sleep.efficiencyPct : nil, .efficiency(sleep.scoreConstants), band: hasSleep ? sleep.efficiencyBand : nil, identifier: "scale-efficiency")
             GoopFootnote(text: "Awake % is a share of time in bed; the other stages are shares of time asleep. " + EngineText.typicalNote(sleep.stageTypical))
@@ -248,7 +294,6 @@ private struct SleepInfo: View {
             GoopBreakdownTotal(label: "SLEEP PERFORMANCE", spoken: "Sleep performance", value: breakdown.total, result: true, identifier: "sleep-performance-total")
         }
         if let rule = breakdown.rule { GoopFootnote(text: rule) }
-        GoopFootnote(text: "Set on your Mac with ghoops config. Without it, Sleep Performance is hours vs. needed.")
     }
 
     private func scale(_ title: String, _ value: Int?, _ scale: LevelScale, band: Band3?, identifier: String) -> some View {
@@ -262,19 +307,31 @@ private struct SleepInfo: View {
 
 private struct GoopOvernightHRV: View {
     let points: [HRVPoint]
+    @Environment(\.goopInnerCard) private var innerCard
+    private let gutter: CGFloat = 24
+    private let rightInset: CGFloat = 4
+
     var body: some View {
-        Group {
-            if points.isEmpty { GoopPlaceholder(text: "No overnight HRV recorded") }
-            else {
+        let sorted = points.sorted { $0.t < $1.t }
+        let values = sorted.map(\.rmssdMs)
+        if let first = sorted.first, let last = sorted.last, let low = values.min(), let high = values.max() {
+            VStack(spacing: 4) {
                 Canvas { context, size in
-                    let sorted = points.sorted { $0.t < $1.t }
-                    let low = sorted.map(\.rmssdMs).min()!, high = sorted.map(\.rmssdMs).max()!
-                    let start = sorted.first!.t, duration = max(1, sorted.last!.t.timeIntervalSince(start))
-                    for index in 0..<4 {
-                        let y = Double(index) * size.height / 3
-                        GoopPlot.line(context: context, from: CGPoint(x: 0, y: y), to: CGPoint(x: size.width, y: y), color: Goop.Color.plotGrid)
+                    let duration = max(1, last.t.timeIntervalSince(first.t))
+                    let width = max(0, size.width - gutter - rightInset)
+                    func y(_ value: Double) -> CGFloat {
+                        guard high > low else { return size.height / 2 }
+                        return size.height - 8 - (value - low) / (high - low) * (size.height - 16)
                     }
-                    let marks = sorted.map { CGPoint(x: $0.t.timeIntervalSince(start) / duration * size.width, y: size.height - 8 - ($0.rmssdMs - low) / max(1, high - low) * (size.height - 16)) }
+                    for index in 0..<4 {
+                        let gridY = CGFloat(index) * size.height / 3
+                        GoopPlot.line(context: context, from: CGPoint(x: gutter, y: gridY), to: CGPoint(x: size.width, y: gridY), color: GoopInnerFills(innerCard).grid(Goop.Color.plotGrid))
+                    }
+                    GoopPlot.text(GoopFormat.number(high), context: context, x: 0, y: y(high), size: 11, color: Goop.Color.iconMuted, anchor: .leading)
+                    if low < high {
+                        GoopPlot.text(GoopFormat.number(low), context: context, x: 0, y: y(low), size: 11, color: Goop.Color.iconMuted, anchor: .leading)
+                    }
+                    let marks = sorted.map { CGPoint(x: gutter + $0.t.timeIntervalSince(first.t) / duration * width, y: y($0.rmssdMs)) }
                     context.stroke(GoopPlot.path(marks), with: .color(Goop.Color.trendLine), lineWidth: 1.6)
                     for mark in marks {
                         let circle = Path(ellipseIn: CGRect(x: mark.x - 3, y: mark.y - 3, width: 6, height: 6))
@@ -282,8 +339,15 @@ private struct GoopOvernightHRV: View {
                         context.stroke(circle, with: .color(Goop.Color.trendLine), lineWidth: 1.8)
                     }
                 }.frame(height: 120)
-                    .accessibilityChartDescriptor(ChartAccessibility(title: "Overnight HRV", xTitle: "Time", unit: "ms", categories: points.map { GoopFormat.time($0.t) }, series: [.init(name: "HRV", continuous: true, values: points.map { (GoopFormat.time($0.t), $0.rmssdMs) })]))
-            }
+                HStack {
+                    Text(GoopFormat.time(first.t))
+                    Spacer()
+                    if first.t != last.t { Text(GoopFormat.time(last.t)) }
+                }.goop(.axisTime).foregroundStyle(Goop.Color.text1)
+                    .padding(.leading, gutter).padding(.trailing, rightInset)
+            }.accessibilityChartDescriptor(ChartAccessibility(title: "Overnight HRV", xTitle: "Time", unit: "ms", categories: sorted.map { GoopFormat.time($0.t) }, series: [.init(name: "HRV", continuous: true, values: sorted.map { (GoopFormat.time($0.t), $0.rmssdMs) })]))
+        } else {
+            GoopPlaceholder(text: "No overnight HRV recorded")
         }
     }
 }

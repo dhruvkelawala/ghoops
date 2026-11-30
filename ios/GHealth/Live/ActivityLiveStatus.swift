@@ -30,7 +30,9 @@ import GHealthCore
         let current = activity ?? ActivityKit.Activity<GoopActivityAttributes>.activities.first { $0.attributes.id == session.id }
         activity = nil; lastState = nil; lastStaleDate = nil
         guard let current else { return }
-        let state = GoopActivityAttributes.ContentState(session: session, estimate: estimate, now: now)
-        await current.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: saved ? .after((session.end ?? now).addingTimeInterval(15 * 60)) : .immediate)
+        let end = session.end ?? now
+        var state = GoopActivityAttributes.ContentState(session: session, estimate: estimate, now: now)
+        if saved { state.endedAt = end }
+        await current.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: saved ? .after(end.addingTimeInterval(15 * 60)) : .immediate)
     }
 }

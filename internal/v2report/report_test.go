@@ -30,6 +30,7 @@ var goldenResponses = []struct{ file, input, kind, query string }{
 	{"days_unstaged", "sleep_unstaged", "days", "from=2026-03-04&to=2026-03-10"},
 	{"day_full", "full", "day", "date=2026-03-10"},
 	{"day_strain_sparse", "full", "day", "date=2026-03-10"},
+	{"day_strain_load", "full", "day", "date=2026-03-10"},
 	{"day_full_config", "full", "day", "date=2026-03-10"},
 	{"day_no_sleep", "no_sleep", "day", "date=2026-03-10"},
 	{"day_calibrating", "calibrating", "day", "date=2026-03-10"},
@@ -50,11 +51,7 @@ var goldenResponses = []struct{ file, input, kind, query string }{
 	{"brief_full_evening", "full", "brief", "date=2026-03-10&part=evening"},
 	{"brief_full_evening_values", "full", "brief", "date=2026-03-10&part=evening&include_values=true"},
 	{"parity/brief_0309", "parity", "brief", "date=2026-03-09"},
-	{"composite/day_full", "full", "day", "date=2026-03-10"},
-	{"composite/sleep_full", "full", "sleep", "date=2026-03-10"},
-	{"composite/days_full", "full", "days", "from=2026-03-04&to=2026-03-10"},
-	{"composite/snapshot", "full", "snapshot", ""},
-	{"composite/brief_full_values", "full", "brief", "date=2026-03-10&include_values=true"},
+	{"snapshot", "full", "snapshot", ""},
 	{"week_full", "full", "week", "date=2026-03-08"},
 	{"week_current", "full", "week", ""},
 	{"week_config", "full", "week", "date=2026-03-08"},
@@ -86,10 +83,10 @@ func TestGoldenResponses(t *testing.T) {
 				}
 				now = now.AddDate(0, 0, 1)
 			}
-			cfg := config.Defaults()
-			if strings.HasPrefix(tc.file, "composite/") {
-				cfg.SleepScoreMode = config.SleepScoreComposite
+			if tc.file == "day_strain_load" {
+				state = withRestedStrainHistory(state, now.Truncate(24*time.Hour))
 			}
+			cfg := config.Defaults()
 			if tc.file == "day_full_config" {
 				cfg.StrainIntent = "restore"
 				wake := "06:45"
@@ -270,7 +267,7 @@ func TestRequestValidation(t *testing.T) {
 		}
 	}
 	var day v2report.Day
-	if err = json.NewDecoder(strings.NewReader(`{"schema_version":2,"future_field":true}`)).Decode(&day); err != nil {
+	if err = json.NewDecoder(strings.NewReader(`{"schema_version":3,"future_field":true}`)).Decode(&day); err != nil {
 		t.Fatal(err)
 	}
 }

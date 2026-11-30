@@ -13,9 +13,17 @@ public struct ActivityContentState: Codable, Hashable, Sendable {
     public var targetLow: Double?
     public var targetHigh: Double?
     public var targetWithin: Bool?
+    public var endedAt: Date?
 
     public func readout(isStale: Bool) -> LiveReadout {
-        LiveReadout(bpm: bpm, zone: zone, hr: ActivityHRState(rawValue: hrState) ?? .none, isStale: isStale)
+        LiveReadout(bpm: bpm, zone: zone, hr: ActivityHRState(rawValue: hrState) ?? .none, isStale: isStale, ended: endedAt != nil)
+    }
+
+    public var endedNote: String? {
+        guard endedAt != nil else { return nil }
+        return strainEstimate == nil
+            ? "Saved on your phone. Strain needs your Mac."
+            : "Saved on your phone. Final Strain comes from your Mac."
     }
 
     public init(session: ActivitySession, estimate: LiveEstimate?, now: Date) {

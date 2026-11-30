@@ -152,8 +152,12 @@ func sleepWindow(s *health.Sleep) SleepWindowValues {
 }
 
 func sleepInput(s *health.Sleep) SleepWindowInput {
+	latency := integer(s.Summary.MinutesToFallAsleep)
+	if s.Type == "STAGES" && latency != nil && *latency == 0 {
+		latency = nil
+	}
 	in := SleepWindowInput{
-		Google: SleepGoogle{Start: s.Interval.Start, End: s.Interval.End, Asleep: asleep(s), Latency: integer(s.Summary.MinutesToFallAsleep), StageMinutes: map[string]*int{}, StageSegments: map[string]*int{}},
+		Google: SleepGoogle{Start: s.Interval.Start, End: s.Interval.End, Asleep: asleep(s), Latency: latency, StageMinutes: map[string]*int{}, StageSegments: map[string]*int{}},
 		Window: Span{s.Interval.Start, s.Interval.End},
 	}
 	for _, stage := range s.Summary.Stages {

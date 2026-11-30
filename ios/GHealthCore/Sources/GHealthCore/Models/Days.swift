@@ -23,18 +23,22 @@ public struct DayRow: Codable, Sendable {
     public var recoveryBand: Band3?
     public var recoveryStatus: ScoreStatus
     public var recoveryReason: Reason?
+    public var recoveryCalibrating: Bool?
     public var strain: Double?
     public var strainBand: StrainBand?
     public var strainStatus: ScoreStatus
+    public var strainConfidence: Confidence?
     public var hrCoverage: Double?
     public var sleepPerformance: Int?
     public var sleepPerformanceBand: Band3?
+    public var sleepSufficiency: Int?
     public var asleepMinutes: Int?
     public var sleepNeedMinutes: Int
     public var timeInBedMinutes: Int?
     public var efficiencyPct: Int?
     public var hrvRmssdMs: Double?
     public var restingHrBpm: Int?
+    public var nonRemHrBpm: Int?
     public var respiratoryRateBpm: Double?
     public var spo2Pct: Double?
     public var skinTempDeviationC: Double?
@@ -48,8 +52,9 @@ public struct DayRow: Codable, Sendable {
     public var strengthMinutes: Int?
     public var restorativeMinutes: Int?
     public var sleepConsistency: Int?
-    public var sleepPerformanceComposite: Int?
     public var vitalsAdverse: Int
+
+    public var hasFinalityFields: Bool { recoveryCalibrating != nil || strainConfidence != nil }
 }
 
 public struct DayStats: Codable, Sendable {

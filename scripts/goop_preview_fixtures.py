@@ -8,8 +8,8 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 METRICS = (
-    'recovery', 'strain', 'sleep_performance', 'asleep_minutes',
-    'efficiency_pct', 'restorative_minutes', 'hrv_rmssd_ms', 'resting_hr_bpm',
+    'recovery', 'strain', 'sleep_performance', 'sleep_sufficiency', 'asleep_minutes',
+    'efficiency_pct', 'restorative_minutes', 'hrv_rmssd_ms', 'non_rem_hr_bpm',
     'respiratory_rate_bpm', 'spo2_pct', 'skin_temp_deviation_c', 'steps',
     'zones_1_3_minutes', 'zones_4_5_minutes', 'strength_minutes',
 )
@@ -55,14 +55,24 @@ def add_engine_fields(body, full):
             body.clear()
             body.update(updated)
         constants = body.get('score_constants')
+        if isinstance(constants, dict) and 'recovery' in constants:
+            constants['recovery'].setdefault('penalty_onset_sd', full['score_constants']['recovery']['penalty_onset_sd'])
+        if isinstance(constants, dict) and 'strain' in constants:
+            constants['strain'].setdefault('peak_minute_rank', full['score_constants']['strain']['peak_minute_rank'])
+        if isinstance(constants, dict) and 'baseline' not in constants:
+            body['score_constants'] = insert_after(constants, 'recovery', {'baseline': copy.deepcopy(full['score_constants']['baseline'])})
+        constants = body.get('score_constants')
         if isinstance(constants, dict) and 'vitals' not in constants:
             body['score_constants'] = insert_after(constants, 'workouts', {'vitals': copy.deepcopy(full['score_constants']['vitals'])})
         constants = body.get('score_constants')
         if isinstance(constants, dict) and 'hrv_trend' not in constants:
             body['score_constants'] = insert_after(constants, 'vitals', {'hrv_trend': copy.deepcopy(full['score_constants']['hrv_trend'])})
         constants = body.get('score_constants')
-        if isinstance(constants, dict) and 'journal' not in constants:
+        if isinstance(constants, dict):
             constants['journal'] = copy.deepcopy(full['score_constants']['journal'])
+        if isinstance(constants, dict) and 'sleep' in constants:
+            constants['sleep'].setdefault('debt', copy.deepcopy(full['score_constants']['sleep']['debt']))
+            constants['sleep'].setdefault('consistency', copy.deepcopy(full['score_constants']['sleep']['consistency']))
         additions = {}
         key = None
         if 'metrics_with_range' in body and 'values_needed' not in body:
@@ -92,6 +102,12 @@ def add_engine_fields(body, full):
             value = body.get(name)
             if isinstance(value, dict) and 'nights_needed' not in value:
                 body[name] = insert_after(value, 'nights_used', {k: source[k] for k in keys})
+        recovery = body.get('recovery')
+        if isinstance(recovery, dict) and 'baseline' in recovery:
+            baseline = recovery['baseline']
+            for metric in ('hrv', 'non_rem_hr', 'respiratory_rate'):
+                if 'winsorized_values' not in baseline[metric]:
+                    baseline[metric] = insert_after(baseline[metric], 'values_used', {'winsorized_values': 0})
         for child in body.values():
             add_engine_fields(child, full)
     elif isinstance(body, list):
@@ -116,11 +132,22 @@ def add_edit_limits(body, status):
 
 
 def add_journal(body, journal):
-    if body.get('kind') == 'snapshot' and 'impact' not in body.get('journal', {}):
-        entry = copy.deepcopy(journal)
-        entry['score_version'] = body['score_version']
-        entry['generated_at'] = body['generated_at']
-        body['journal'] = entry
+    if body.get('kind') != 'snapshot':
+        return
+    entry = copy.deepcopy(journal)
+    offset = dt.date.fromisoformat(body['default_date']) - dt.date.fromisoformat(entry['default_date'])
+    for row, keys in [(entry, ('default_date', 'from', 'to', 'started_on')),
+                      (entry['impact'], ('from', 'to')),
+                      *((answer, ('date',)) for answer in entry['entries'])]:
+        for key in keys:
+            if row[key] is not None:
+                row[key] = (dt.date.fromisoformat(row[key]) + offset).isoformat()
+    for answer in entry['entries']:
+        updated_at = dt.datetime.fromisoformat(answer['updated_at'].replace('Z', '+00:00'))
+        answer['updated_at'] = (updated_at + offset).isoformat().replace('+00:00', 'Z')
+    entry['score_version'] = body['score_version']
+    entry['generated_at'] = body['generated_at']
+    body['journal'] = entry
 
 
 def extend_rows(body, day):
@@ -136,7 +163,11 @@ def extend_rows(body, day):
         if row['date'] == day['date']:
             zones = day['strain']['zones_minutes']
             stages = day['sleep']['stages']
+            performance = day['sleep']['performance']
             additions.update({
+                'sleep_performance': performance['value'],
+                'sleep_performance_band': performance['band'],
+                'sleep_sufficiency': day['sleep']['sufficiency']['value'],
                 'zones_1_3_minutes': None if zones is None else sum(zones[k] for k in ('z1', 'z2', 'z3')),
                 'zones_4_5_minutes': None if zones is None else sum(zones[k] for k in ('z4', 'z5')),
                 'strength_minutes': 0,
@@ -160,7 +191,7 @@ def comparison(day, rows):
 
 WEEK_TARGETS = {'sleep_minutes': 420, 'sleep_nights': 5, 'activity_minutes': 150, 'strength_days': 2}
 WEEK_VIGOROUS_WEIGHT = 2
-WEEK_MEANS = ('recovery', 'strain', 'sleep_performance', 'asleep_minutes', 'sleep_consistency', 'hrv_rmssd_ms', 'resting_hr_bpm')
+WEEK_MEANS = ('recovery', 'strain', 'sleep_performance', 'asleep_minutes', 'sleep_consistency', 'hrv_rmssd_ms', 'non_rem_hr_bpm')
 WEEK_TOTALS = ('zones_1_3_minutes', 'zones_4_5_minutes', 'strength_minutes', 'steps')
 
 
@@ -224,7 +255,7 @@ def week_preview(snapshot, date):
     activity_missing = len(week) - len(zone_days)
     activity = 'met' if credit is not None and credit >= WEEK_TARGETS['activity_minutes'] else 'open' if not complete else 'not_met' if activity_missing == 0 else 'no_data'
     return {
-        'schema_version': 2, 'kind': 'week', 'source': snapshot['source'], 'score_version': snapshot['score_version'],
+        'schema_version': snapshot['schema_version'], 'kind': 'week', 'source': snapshot['source'], 'score_version': snapshot['score_version'],
         'generated_at': snapshot['generated_at'], 'timezone': snapshot['timezone'], 'synthetic_fixture': True,
         'freshness': copy.deepcopy(snapshot['freshness']), 'date': date,
         'from': current[0], 'to': current[-1], 'week_end': sunday.isoformat(), 'days_counted': len(current), 'complete': complete,

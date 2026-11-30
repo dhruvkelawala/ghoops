@@ -1,6 +1,6 @@
 {
   "kind": "score_vectors",
-  "score_version": "2.4.1",
+  "score_version": "3.1.0",
   "synthetic_fixture": true,
   "cases": [
     {
@@ -24,8 +24,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -99,8 +99,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -160,12 +160,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -176,13 +176,13 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "within",
+          "non_rem_hr": "within",
           "respiratory_rate": "within",
           "spo2": "within",
           "skin_temp_deviation": "within"
@@ -216,8 +216,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 58,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -291,8 +291,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -352,12 +352,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -368,23 +368,23 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "above",
+          "non_rem_hr": "above",
           "respiratory_rate": "above",
           "spo2": "within",
           "skin_temp_deviation": "within"
         },
         "outside_range": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "adverse": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "persistent": [],
@@ -414,8 +414,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 59,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -489,8 +489,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 58,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -550,12 +550,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -566,27 +566,27 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "above",
+          "non_rem_hr": "above",
           "respiratory_rate": "above",
           "spo2": "within",
           "skin_temp_deviation": "within"
         },
         "outside_range": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "adverse": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "persistent": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "metrics_with_range": 5,
@@ -620,8 +620,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 59,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -695,8 +695,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 58,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -756,12 +756,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -772,30 +772,30 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "below",
-          "resting_hr": "above",
+          "non_rem_hr": "above",
           "respiratory_rate": "above",
           "spo2": "within",
           "skin_temp_deviation": "within"
         },
         "outside_range": [
           "hrv_rmssd",
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "adverse": [
           "hrv_rmssd",
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "persistent": [
           "hrv_rmssd",
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "metrics_with_range": 5,
@@ -829,8 +829,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 59,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -904,8 +904,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -965,12 +965,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -981,23 +981,23 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "above",
+          "non_rem_hr": "above",
           "respiratory_rate": "above",
           "spo2": "within",
           "skin_temp_deviation": "within"
         },
         "outside_range": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "adverse": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "persistent": [],
@@ -1027,8 +1027,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -1102,8 +1102,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -1163,12 +1163,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -1179,13 +1179,13 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "within",
+          "non_rem_hr": "within",
           "respiratory_rate": "above",
           "spo2": "within",
           "skin_temp_deviation": "within"
@@ -1225,8 +1225,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 59,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -1287,12 +1287,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -1303,23 +1303,23 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "above",
+          "non_rem_hr": "above",
           "respiratory_rate": "above",
           "spo2": "within",
           "skin_temp_deviation": "within"
         },
         "outside_range": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "adverse": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "persistent": [],
@@ -1349,8 +1349,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 59,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -1416,8 +1416,8 @@
             47.9,
             53.4
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -1453,12 +1453,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -1469,23 +1469,23 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "above",
+          "non_rem_hr": "above",
           "respiratory_rate": "above",
           "spo2": "within",
           "skin_temp_deviation": "within"
         },
         "outside_range": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "adverse": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "persistent": [],
@@ -1515,8 +1515,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -1570,12 +1570,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -1586,13 +1586,13 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "within",
+          "non_rem_hr": "within",
           "respiratory_rate": "within",
           "spo2": "within",
           "skin_temp_deviation": "within"
@@ -1626,8 +1626,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -1681,12 +1681,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -1697,13 +1697,13 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "within",
+          "non_rem_hr": "within",
           "respiratory_rate": "above",
           "spo2": "within",
           "skin_temp_deviation": "within"
@@ -1741,8 +1741,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 59,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -1816,8 +1816,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 58,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -1877,12 +1877,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -1893,27 +1893,27 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "above",
+          "non_rem_hr": "above",
           "respiratory_rate": "above",
           "spo2": "within",
           "skin_temp_deviation": "within"
         },
         "outside_range": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "adverse": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "persistent": [
-          "resting_hr",
+          "non_rem_hr",
           "respiratory_rate"
         ],
         "metrics_with_range": 5,
@@ -1947,8 +1947,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 59,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -2022,8 +2022,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 58,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -2083,12 +2083,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -2099,28 +2099,28 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "below",
-          "resting_hr": "above",
+          "non_rem_hr": "above",
           "respiratory_rate": "within",
           "spo2": "within",
           "skin_temp_deviation": "within"
         },
         "outside_range": [
           "hrv_rmssd",
-          "resting_hr"
+          "non_rem_hr"
         ],
         "adverse": [
           "hrv_rmssd",
-          "resting_hr"
+          "non_rem_hr"
         ],
         "persistent": [
           "hrv_rmssd",
-          "resting_hr"
+          "non_rem_hr"
         ],
         "metrics_with_range": 5,
         "monitor_state": "attention",
@@ -2153,8 +2153,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 50,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 50,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -2228,8 +2228,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 50,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 50,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -2289,12 +2289,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -2305,20 +2305,20 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "above",
-          "resting_hr": "below",
+          "non_rem_hr": "below",
           "respiratory_rate": "within",
           "spo2": "within",
           "skin_temp_deviation": "within"
         },
         "outside_range": [
           "hrv_rmssd",
-          "resting_hr"
+          "non_rem_hr"
         ],
         "adverse": [],
         "persistent": [],
@@ -2348,8 +2348,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -2423,8 +2423,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -2484,12 +2484,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -2500,13 +2500,13 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "within",
+          "non_rem_hr": "within",
           "respiratory_rate": "above",
           "spo2": "within",
           "skin_temp_deviation": "below"
@@ -2547,8 +2547,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 59,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -2622,8 +2622,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 58,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 59,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -2683,12 +2683,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -2699,27 +2699,27 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "above",
+          "non_rem_hr": "above",
           "respiratory_rate": "within",
           "spo2": "within",
           "skin_temp_deviation": "above"
         },
         "outside_range": [
-          "resting_hr",
+          "non_rem_hr",
           "skin_temp_deviation"
         ],
         "adverse": [
-          "resting_hr",
+          "non_rem_hr",
           "skin_temp_deviation"
         ],
         "persistent": [
-          "resting_hr",
+          "non_rem_hr",
           "skin_temp_deviation"
         ],
         "metrics_with_range": 5,
@@ -2753,8 +2753,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -2828,8 +2828,8 @@
             51.5,
             53
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -2889,12 +2889,12 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": [
-            45.2,
-            58.1
+            45,
+            58
           ],
-          "resting_hr": [
-            52.9,
-            57.9
+          "non_rem_hr": [
+            53,
+            58
           ],
           "respiratory_rate": [
             14.5,
@@ -2905,13 +2905,13 @@
             96.7
           ],
           "skin_temp_deviation": [
-            -0.13,
-            0.13
+            -0.1,
+            0.1
           ]
         },
         "positions": {
           "hrv_rmssd": "within",
-          "resting_hr": "within",
+          "non_rem_hr": "within",
           "respiratory_rate": "above",
           "spo2": "below",
           "skin_temp_deviation": "within"
@@ -2955,8 +2955,8 @@
             47.9,
             53.4
           ],
-          "rhr_bpm": 55,
-          "rhr_baseline_bpm": [
+          "non_rem_hr_bpm": 55,
+          "non_rem_hr_baseline_bpm": [
             55,
             56,
             54,
@@ -2993,14 +2993,14 @@
       "expected": {
         "ranges": {
           "hrv_rmssd": null,
-          "resting_hr": null,
+          "non_rem_hr": null,
           "respiratory_rate": null,
           "spo2": null,
           "skin_temp_deviation": null
         },
         "positions": {
           "hrv_rmssd": "no_baseline",
-          "resting_hr": "no_baseline",
+          "non_rem_hr": "no_baseline",
           "respiratory_rate": "no_baseline",
           "spo2": "no_baseline",
           "skin_temp_deviation": "no_baseline"
@@ -3010,6 +3010,203 @@
         "persistent": [],
         "metrics_with_range": 0,
         "monitor_state": "building",
+        "flags": []
+      }
+    },
+    {
+      "name": "non_rem_hr_rounds_inside",
+      "input": {
+        "tonight": {
+          "non_rem_hr_bpm": 58,
+          "non_rem_hr_baseline_bpm": [
+            57,
+            60,
+            61,
+            61,
+            63,
+            63,
+            63
+          ]
+        },
+        "last_night": null
+      },
+      "expected_values": {
+        "non_rem_hr": 58
+      },
+      "expected": {
+        "ranges": {
+          "hrv_rmssd": null,
+          "non_rem_hr": [
+            58,
+            64
+          ],
+          "respiratory_rate": null,
+          "spo2": null,
+          "skin_temp_deviation": null
+        },
+        "positions": {
+          "hrv_rmssd": null,
+          "non_rem_hr": "within",
+          "respiratory_rate": null,
+          "spo2": null,
+          "skin_temp_deviation": null
+        },
+        "outside_range": [],
+        "adverse": [],
+        "persistent": [],
+        "metrics_with_range": 1,
+        "monitor_state": "within",
+        "flags": []
+      }
+    },
+    {
+      "name": "spo2_rounds_inside",
+      "input": {
+        "tonight": {
+          "spo2_pct": 95.75,
+          "spo2_baseline_pct": [
+            96.43,
+            96.43,
+            96.43,
+            96.43,
+            96.43,
+            96.43,
+            96.43
+          ]
+        },
+        "last_night": null
+      },
+      "expected_values": {
+        "spo2": 95.8
+      },
+      "expected": {
+        "ranges": {
+          "hrv_rmssd": null,
+          "non_rem_hr": null,
+          "respiratory_rate": null,
+          "spo2": [
+            95.8,
+            97.1
+          ],
+          "skin_temp_deviation": null
+        },
+        "positions": {
+          "hrv_rmssd": null,
+          "non_rem_hr": null,
+          "respiratory_rate": null,
+          "spo2": "within",
+          "skin_temp_deviation": null
+        },
+        "outside_range": [],
+        "adverse": [],
+        "persistent": [],
+        "metrics_with_range": 1,
+        "monitor_state": "within",
+        "flags": []
+      }
+    },
+    {
+      "name": "skin_temp_rounds_inside",
+      "input": {
+        "tonight": {
+          "skin_temp": {
+            "nightly_c": 0.14,
+            "baseline_c": 0,
+            "stddev_30d_c": 0.104
+          }
+        },
+        "last_night": null
+      },
+      "expected_values": {
+        "skin_temp_deviation": 0.1
+      },
+      "expected": {
+        "ranges": {
+          "hrv_rmssd": null,
+          "non_rem_hr": null,
+          "respiratory_rate": null,
+          "spo2": null,
+          "skin_temp_deviation": [
+            -0.1,
+            0.1
+          ]
+        },
+        "positions": {
+          "hrv_rmssd": null,
+          "non_rem_hr": null,
+          "respiratory_rate": null,
+          "spo2": null,
+          "skin_temp_deviation": "within"
+        },
+        "outside_range": [],
+        "adverse": [],
+        "persistent": [],
+        "metrics_with_range": 1,
+        "monitor_state": "within",
+        "flags": []
+      }
+    },
+    {
+      "name": "rounded_vital_stays_outside",
+      "input": {
+        "tonight": {
+          "non_rem_hr_bpm": 67,
+          "non_rem_hr_baseline_bpm": [
+            57,
+            60,
+            61,
+            61,
+            63,
+            63,
+            63
+          ],
+          "rr_bpm": 15.2,
+          "rr_baseline_bpm": [
+            14.68,
+            14.68,
+            14.68,
+            14.68,
+            14.68,
+            14.68,
+            14.68
+          ]
+        },
+        "last_night": null
+      },
+      "expected_values": {
+        "non_rem_hr": 67,
+        "respiratory_rate": 15.2
+      },
+      "expected": {
+        "ranges": {
+          "hrv_rmssd": null,
+          "non_rem_hr": [
+            58,
+            64
+          ],
+          "respiratory_rate": [
+            14.2,
+            15.2
+          ],
+          "spo2": null,
+          "skin_temp_deviation": null
+        },
+        "positions": {
+          "hrv_rmssd": null,
+          "non_rem_hr": "above",
+          "respiratory_rate": "within",
+          "spo2": null,
+          "skin_temp_deviation": null
+        },
+        "outside_range": [
+          "non_rem_hr"
+        ],
+        "adverse": [
+          "non_rem_hr"
+        ],
+        "persistent": [],
+        "metrics_with_range": 2,
+        "monitor_state": "outside",
         "flags": []
       }
     }

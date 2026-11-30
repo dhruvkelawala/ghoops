@@ -15,21 +15,30 @@ const (
 	StageTypicalHighQuantile  = 0.75
 	ComparisonDays            = 30
 	ComparisonMinDays         = 7
-	Version                   = "2.4.1"
+	ComparisonSteadySD        = 0.5
+	WorkoutComparisonDays     = 90
+	WorkoutComparisonMin      = 3
+	Version                   = "3.1.0"
 	BaselineWindowDays        = 42
 	BaselineMaxValues         = 28
 	BaselineMinValues         = 7
+	BaselineWinsorMinValues   = 3
+	BaselineWinsorK           = 2.5
+	MADNormalScale            = 1.4826
 	CalibratedValues          = 14
 	SDFloorLnRMSSD            = 0.10
 	SDFloorRestingHR          = 2.0
+	SDFloorNonREMHR           = 2.0
+	NonREMHRMin               = 25
+	NonREMHRMax               = 200
 	SDFloorRespRate           = 0.4
 	SDFloorSpO2               = 0.5
 	SDFloorSkinTemp           = 0.10
 	ZClamp                    = 3.0
 	WeightHRV                 = 0.55
-	WeightRestingHR           = 0.20
+	WeightNonREMHR            = 0.20
 	WeightSleep               = 0.25
-	PenaltySlope              = 5.0
+	PenaltyOnsetSD            = 1.5
 	PenaltyMax                = 10.0
 	RecoveryHighMin           = 67
 	RecoveryMediumMin         = 34
@@ -51,6 +60,7 @@ const (
 	EfficiencyHighMin         = 90
 	EfficiencyMediumMin       = 85
 	RecordedHiddenOverlap     = 0.5
+	PeakMinuteRank            = 2
 	HRRFloor                  = 0.30
 	StrainK                   = 10.0
 	StrainTrimpCap            = 700.0
@@ -68,14 +78,14 @@ const (
 	StrainExtraFrom           = 10.0
 	StrainExtraMax            = 45
 	DebtFactor                = 0.25
+	DebtRepayFactor           = 0.5
 	DebtNights                = 3
 	DebtMax                   = 60
 	NapCreditMax              = 120
 	NeedMin                   = 300
 	NeedMax                   = 720
-	ConsistencyNights         = 7
-	ConsistencyMinNights      = 4
-	ConsistencyZeroSD         = 120.0
+	ConsistencyDays           = 4
+	ConsistencyMinPairs       = 2
 	CollectorStaleMinutes     = 90
 	DeviceStaleMinutes        = 360
 )
@@ -86,14 +96,17 @@ const (
 	StrainTargetHalfWidth       = 1.5
 	StrainTargetRestoreOffset   = -3.0
 	StrainTargetOverreachOffset = 2.0
+	StrainLoadChronicDays       = 42
+	StrainLoadAcuteDays         = 7
+	StrainLoadMinLoads          = 28
+	StrainLoadRecoveryGain      = 0.5
+	StrainLoadFatigueGain       = 0.5
 )
 
-// Composite Sleep Performance (scores.md §4.5a), used only when sleep_score_mode is composite.
 const (
 	CompositeWeightSufficiency = 0.70
 	CompositeWeightConsistency = 0.15
 	CompositeWeightEfficiency  = 0.15
 	CompositeEfficiencyZero    = 70
 	CompositeEfficiencyFull    = 90
-	CompositeRevision          = "composite.1"
 )

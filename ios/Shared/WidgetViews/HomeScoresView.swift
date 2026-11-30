@@ -58,7 +58,7 @@ struct HomeScoresView: View {
     }
     private var fetchLabel: String {
         guard let cached = data.cached else { return "" }
-        return data.timeLabel + (cached.snapshot.status.device.batteryLevel.map { " · \($0)%" } ?? "")
+        return data.timeLabel + (BandBattery.visible(cached.snapshot).map { " · \($0)%" } ?? "")
     }
     private var age: some View {
         HStack(spacing: 4) {

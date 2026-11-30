@@ -151,7 +151,7 @@ func TestHTTPMatchesCLIBuilderAndProtectsTransport(t *testing.T) {
 		if !bytes.Equal(w.Body.Bytes(), expected.Bytes()) {
 			t.Fatalf("%s HTTP differs from CLI body", tc.kind)
 		}
-		if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("X-Ghealth-Schema") != "2" || w.Header().Get("Content-Type") != "application/json; charset=utf-8" {
+		if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("X-Ghealth-Schema") != "3" || w.Header().Get("Content-Type") != "application/json; charset=utf-8" {
 			t.Fatal(w.Header())
 		}
 	}
@@ -193,7 +193,7 @@ func TestHTTPMatchesCLIBuilderAndProtectsTransport(t *testing.T) {
 	}
 	w := request("GET", "/v2/day?date=2026-03-10", token.Value)
 	var day v2report.Day
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &day) != nil || day.Config == nil || day.Config.StrainIntent != "restore" || day.Config.WakeTarget == nil || *day.Config.WakeTarget != "06:45" || day.StrainTarget.Low == nil || *day.StrainTarget.Low != 10.3 || day.StrainTarget.Position == nil || *day.StrainTarget.Position != "within" {
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &day) != nil || day.Config == nil || day.Config.StrainIntent != "restore" || day.Config.WakeTarget == nil || *day.Config.WakeTarget != "06:45" || day.StrainTarget.Low == nil || *day.StrainTarget.Low != 10.7 || day.StrainTarget.Position == nil || *day.StrainTarget.Position != "within" {
 		t.Fatal("server did not pick up config without restart", w.Code, w.Body.String())
 	}
 	for nights, want := range map[string]string{"4": "met", "6": "not_met"} {

@@ -32,7 +32,7 @@ func TestJournalImpactVectors(t *testing.T) {
 			testutil.CompareJSON(t, score.ComputeJournalImpact(c.Input.Key, c.Input.Yes, c.Input.No), c.Expected, false)
 		})
 	}
-	if got := score.ConstantsFor("banister_b192").Journal; got.WindowDays != score.JournalWindowDays || got.MinAnswers != score.JournalMinAnswers {
+	if got := score.ConstantsFor("banister_b192").Journal; got.WindowDays != score.JournalWindowDays || got.MinAnswers != score.JournalMinAnswers || got.SEFactor != score.JournalSEFactor {
 		t.Fatal("score_constants.journal must report the constants the engine uses", got)
 	}
 }

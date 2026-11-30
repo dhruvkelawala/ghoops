@@ -25,6 +25,7 @@ struct OfflineDaysClient: DaysFetching {
 
 struct GoopTabs: View {
     @Environment(AppModel.self) private var model
+    @State private var scene = GoopSceneStore()
     var body: some View {
         @Bindable var model = model
         TabView(selection: $model.tab) {
@@ -37,12 +38,13 @@ struct GoopTabs: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.currentPath.isEmpty { GoopTabBar(selected: $model.tab) }
         }
+        .environment(scene)
     }
     private func stack(path: Binding<[Route]>, tab: GoopTab) -> some View {
         NavigationStack(path: path) {
             Group {
-                if model.cached == nil && tab != .more { GoopNoDataState() }
-                else if tab == .home { HomeScreen() }
+                if tab == .home { HomeScreen() }
+                else if model.cached == nil && tab != .more { GoopNoDataState() }
                 else if tab == .health { GoopHealthScreen() }
                 else if tab == .trends { GoopTrendScreen(end: model.defaultDate, root: true) }
                 else { GoopMoreScreen() }
@@ -79,9 +81,14 @@ struct GoopDayContent<Content: View>: View {
 
 struct GoopNoDataState: View {
     @Environment(AppModel.self) private var model
+    var classicBackground = true
     var body: some View {
-        GoopFullState(title: "No data yet", text: "Connect to your Mac to fetch your first snapshot." + (model.error.map { "\n" + $0 } ?? ""), button: "TRY AGAIN") { Task { await model.refresh() } }
-            .frame(maxHeight: .infinity).background(Goop.Gradient.homeBackground.ignoresSafeArea())
+        GoopFullState(title: "No data yet", text: "Connect to your Mac to fetch your first snapshot." + (model.error.map { "\n" + $0 } ?? ""),
+                      button: "TRY AGAIN", groundsArtwork: !classicBackground) { Task { await model.refresh() } }
+            .frame(maxHeight: .infinity)
+            .background {
+                if classicBackground { Color.clear.goopInnerScene { Goop.Gradient.homeBackground.ignoresSafeArea() } }
+            }
             .task { await model.refresh() }
     }
 }

@@ -1,6 +1,9 @@
 package score
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 func ptr[T any](v T) *T { return &v }
 func round(v float64, places int) float64 {
@@ -57,6 +60,7 @@ type sample struct {
 	n        int
 	mean, sd float64
 	floor    bool
+	clipped  int
 }
 
 func stats(values []float64, floor float64, log bool) sample {
@@ -64,10 +68,14 @@ func stats(values []float64, floor float64, log bool) sample {
 	if s.n == 0 {
 		return s
 	}
-	for _, v := range values {
-		if log {
-			v = math.Log(v)
+	values = slices.Clone(values)
+	if log {
+		for i, v := range values {
+			values[i] = math.Log(v)
 		}
+	}
+	s.clipped = winsorize(values)
+	for _, v := range values {
 		s.mean += v
 	}
 	s.mean /= float64(s.n)
@@ -75,9 +83,6 @@ func stats(values []float64, floor float64, log bool) sample {
 		return s
 	}
 	for _, v := range values {
-		if log {
-			v = math.Log(v)
-		}
 		s.sd += (v - s.mean) * (v - s.mean)
 	}
 	s.sd = math.Sqrt(s.sd / float64(s.n-1))
@@ -85,8 +90,42 @@ func stats(values []float64, floor float64, log bool) sample {
 	s.sd = math.Max(s.sd, floor)
 	return s
 }
+
+func winsorize(values []float64) int {
+	if len(values) < BaselineWinsorMinValues {
+		return 0
+	}
+	scratch := slices.Clone(values)
+	center := median(scratch)
+	for i, v := range values {
+		scratch[i] = math.Abs(v - center)
+	}
+	width := BaselineWinsorK * (MADNormalScale * median(scratch))
+	if width == 0 {
+		return 0
+	}
+	low, high := center-width, center+width
+	clipped := 0
+	for i, v := range values {
+		if v < low || v > high {
+			values[i] = clamp(v, low, high)
+			clipped++
+		}
+	}
+	return clipped
+}
+
+func median(values []float64) float64 {
+	slices.Sort(values)
+	mid := len(values) / 2
+	if len(values)%2 == 0 {
+		return (values[mid-1] + values[mid]) / 2
+	}
+	return values[mid]
+}
+
 func (s sample) output() Baseline {
-	b := Baseline{N: s.n}
+	b := Baseline{N: s.n, WinsorizedValues: s.clipped}
 	if s.n > 0 {
 		b.Mean = ptr(round(s.mean, 2))
 	}
@@ -97,7 +136,7 @@ func (s sample) output() Baseline {
 	return b
 }
 func (s sample) hrvOutput() HRVBaseline {
-	b := HRVBaseline{N: s.n}
+	b := HRVBaseline{N: s.n, WinsorizedValues: s.clipped}
 	if s.n > 0 {
 		b.Mean = ptr(round(s.mean, 4))
 		b.MeanMS = ptr(round(math.Exp(s.mean), 1))

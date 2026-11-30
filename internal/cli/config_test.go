@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -135,7 +134,7 @@ func TestConfigCommandsPersistAndRejectInvalidUsage(t *testing.T) {
 		}
 		if exit != 0 {
 			var body commandErrorBody
-			if json.Unmarshal(stderr.Bytes(), &body) != nil || body.Version != 2 || body.Error.Code != "invalid_request" {
+			if json.Unmarshal(stderr.Bytes(), &body) != nil || body.Version != 3 || body.Error.Code != "invalid_request" {
 				t.Fatal(stderr.String())
 			}
 			continue
@@ -220,55 +219,18 @@ func TestConfigParityKeys(t *testing.T) {
 	}
 }
 
-// The default sleep score mode is never echoed, so `config show` stays byte-identical
-// until the owner opts in, and unsetting restores the same bytes (scores.md §0.1).
-func TestConfigSleepScoreMode(t *testing.T) {
+func TestConfigRejectsRetiredSleepMode(t *testing.T) {
 	t.Setenv("HOME", testutil.Dir(t))
-	generated := regexp.MustCompile(`"generated_at":"[^"]*",`)
-	run := func(args ...string) (int, string, string) {
-		var out, stderr bytes.Buffer
-		exit := Run(context.Background(), append([]string{"config"}, args...), nil, &out, &stderr, Options{Vault: &testutil.Vault{}})
-		return exit, generated.ReplaceAllString(out.String(), ""), stderr.String()
-	}
-	_, before, _ := run("show")
-	if strings.Contains(before, "sleep_score_mode") {
-		t.Fatal("default mode echoed", before)
-	}
-	for _, tc := range []struct {
-		args      []string
-		exit      int
-		composite bool
-	}{
-		{[]string{"set", "sleep_score_mode", "composite"}, 0, true},
-		{[]string{"set", "sleep_score_mode", "hourly"}, 2, false},
-		{[]string{"set", "sleep_score_mode", ""}, 2, false},
-		{[]string{"set", "sleep_score_mode", "null"}, 2, false},
-		{[]string{"show"}, 0, true},
-		{[]string{"set", "sleep_score_mode", "sufficiency"}, 0, false},
-		{[]string{"set", "sleep_score_mode", "composite"}, 0, true},
-		{[]string{"unset", "sleep_score_mode"}, 0, false},
+	for _, args := range [][]string{
+		{"config", "set", "sleep_score_mode", "composite"},
+		{"config", "unset", "sleep_score_mode"},
 	} {
-		exit, out, stderr := run(tc.args...)
-		if exit != tc.exit {
-			t.Fatalf("config %v: exit %d %s", tc.args, exit, stderr)
+		var out, stderr bytes.Buffer
+		exit := Run(context.Background(), args, nil, &out, &stderr, Options{Vault: &testutil.Vault{}})
+		var body commandErrorBody
+		if exit != 2 || out.Len() != 0 || json.Unmarshal(stderr.Bytes(), &body) != nil || body.Version != 3 || body.Error.Code != "invalid_request" {
+			t.Fatal("expected an invalid-request error for retired sleep mode", exit, stderr.String())
 		}
-		if exit != 0 {
-			var body commandErrorBody
-			if json.Unmarshal([]byte(stderr), &body) != nil || body.Error.Code != "invalid_request" {
-				t.Fatal("wrong config usage error", stderr)
-			}
-			continue
-		}
-		var body struct{ Values, Defaults config.Values }
-		if json.Unmarshal([]byte(out), &body) != nil || body.Values.CompositeSleep() != tc.composite || body.Defaults.SleepScoreMode != "" {
-			t.Fatal("wrong config response", tc.args, out)
-		}
-		if !tc.composite && strings.Contains(out, "sleep_score_mode") {
-			t.Fatal("default mode echoed", tc.args, out)
-		}
-	}
-	if _, after, _ := run("show"); after != before {
-		t.Fatalf("unset did not restore the default body:\n%s\n%s", before, after)
 	}
 }
 

@@ -7,4 +7,7 @@ public struct StrainTarget: Codable, Sendable {
     public var position: String?
     public var status: ScoreStatus
     public var reason: Reason?
+    public var basis: String?
+    public var chronicTrimp: Double?
+    public var acuteTrimp: Double?
 }

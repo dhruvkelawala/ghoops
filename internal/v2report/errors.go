@@ -63,9 +63,11 @@ type ErrorBody struct {
 	Error *Error `json:"error"`
 }
 
+const SchemaVersion = 3
+
 func (e *Error) Body(now time.Time) ErrorBody {
 	return ErrorBody{Envelope: CommandEnvelope("error", now), Error: e}
 }
 func CommandEnvelope(kind string, now time.Time) Envelope {
-	return Envelope{Version: 2, Kind: kind, Source: health.Source, GeneratedAt: now.UTC(), Timezone: "Europe/London"}
+	return Envelope{Version: SchemaVersion, Kind: kind, Source: health.Source, GeneratedAt: now.UTC(), Timezone: "Europe/London"}
 }

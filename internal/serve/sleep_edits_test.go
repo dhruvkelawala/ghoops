@@ -12,7 +12,7 @@ import (
 	"github.com/dhruvkelawala/ghoops/internal/store2"
 )
 
-func newSleepServer(t *testing.T, fixture, bookName string) *editServer {
+func newSleepServer(t testing.TB, fixture, bookName string) *editServer {
 	t.Helper()
 	s := newEditServer(t)
 	s.now = time.Date(2026, 3, 10, 14, 30, 0, 0, time.UTC)

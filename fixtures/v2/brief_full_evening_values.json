@@ -1,8 +1,8 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "kind": "brief",
   "source": "google_health_v4",
-  "score_version": "2.4.1",
+  "score_version": "3.1.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "synthetic_fixture": true,
@@ -19,7 +19,7 @@
     "reason": null,
     "band": "high",
     "calibrating": false,
-    "value": 73
+    "value": 77
   },
   "strain": {
     "status": "in_progress",
@@ -34,14 +34,14 @@
     "reason": null,
     "intent": "maintain",
     "position": "below",
-    "low": 13.3,
-    "high": 16.3
+    "low": 13.7,
+    "high": 16.7
   },
   "sleep": {
     "status": "ok",
     "reason": null,
     "band": "high",
-    "performance": 94,
+    "performance": 95,
     "asleep_minutes": 415,
     "need_minutes": 443
   },
@@ -57,8 +57,8 @@
       "direction": "near",
       "days_7": 6,
       "days_30": 28,
-      "mean_7": 64,
-      "mean_30": 62.3
+      "mean_7": 65.2,
+      "mean_30": 62.9
     },
     "hrv_rmssd_ms": {
       "direction": "near",
@@ -67,19 +67,19 @@
       "mean_7": 53.1,
       "mean_30": 52.3
     },
-    "resting_hr_bpm": {
+    "non_rem_hr_bpm": {
       "direction": "near",
-      "days_7": 7,
-      "days_30": 30,
-      "mean_7": 56,
-      "mean_30": 56.1
+      "days_7": 6,
+      "days_30": 28,
+      "mean_7": 54.3,
+      "mean_30": 54.3
     },
     "sleep_performance": {
       "direction": "near",
       "days_7": 6,
       "days_30": 28,
-      "mean_7": 94,
-      "mean_30": 93.4
+      "mean_7": 95.3,
+      "mean_30": 94.9
     },
     "asleep_minutes": {
       "direction": "near",

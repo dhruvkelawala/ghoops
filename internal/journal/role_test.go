@@ -12,13 +12,16 @@ import (
 func TestLegacyJournalKeepsEntriesWhenSaved(t *testing.T) {
 	now := time.Date(2026, 3, 10, 14, 30, 0, 0, time.UTC)
 	store := journal.Store{Dir: testutil.Dir(t), Vault: &testutil.Vault{}}
-	want := journal.Book{Entries: []journal.Entry{{
+	startedOn := "2026-03-07"
+	want := journal.Book{StartedOn: &startedOn, Entries: []journal.Entry{{
+		Date: startedOn, Answers: map[string]bool{"late_meal": false}, UpdatedAt: now,
+	}, {
 		Date: "2026-03-09", Answers: map[string]bool{"alcohol": true}, UpdatedAt: now,
 	}}}
-	legacy := map[string]any{"version": 1, "entries": want.Entries, "behaviours": nil}
+	legacy := map[string]any{"version": 1, "entries": []journal.Entry{want.Entries[1], want.Entries[0]}, "behaviours": nil}
 	key := testutil.WriteLegacyV2File(t, store.Dir, journal.FileName, store.Vault, legacy)
 	if got, err := store.Load(); err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatal("legacy journal did not load with its original data", err)
+		t.Fatal("legacy journal did not load with its original data and earliest entry as started_on", err)
 	}
 	want.Behaviours = []string{"alcohol"}
 	if _, err := store.SetBehaviours(t.Context(), want.Behaviours, now); err != nil {

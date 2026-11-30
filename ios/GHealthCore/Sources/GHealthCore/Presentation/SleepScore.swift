@@ -1,33 +1,12 @@
 import Foundation
 
-public struct SleepScore: Sendable {
-    public let performance: Performance
-    private let composite: SleepComposite?
-
-    public var isComposite: Bool { composite != nil }
-    public var comparisonKey: String {
-        isComposite ? "sleep_performance_composite" : TrendMetricKey.sleepPerformance.rawValue
-    }
-
-    public init(_ day: Day) {
-        self.init(day.sleep.performance, composite: day.sleep.performanceComposite, config: day.scoreConfig)
-    }
-
-    public init(_ sleep: Sleep) {
-        self.init(sleep.performance, composite: sleep.performanceComposite, config: sleep.scoreConfig)
-    }
-
-    public static func rowValue(_ row: DayRow, composite: Bool) -> Double? {
-        (composite ? row.sleepPerformanceComposite : row.sleepPerformance).map(Double.init)
-    }
-
+public enum SleepScore {
     static func insight(_ sleep: Sleep, pending: Bool) -> String {
         if pending {
             let hours = sleep.asleepMinutes.map { " You slept \(GoopFormat.duration($0))." } ?? ""
             return Insights.updating("Your Sleep Performance") + hours
         }
-        let score = SleepScore(sleep)
-        let performance = score.performance
+        let performance = sleep.performance
         let need = GoopFormat.duration(sleep.need.totalMinutes)
         guard let asleep = sleep.asleepMinutes, let level = SleepLevel(performance.band) else {
             let reason = ReasonText.score(performance.reason, status: performance.status)
@@ -35,18 +14,16 @@ public struct SleepScore: Sendable {
         }
         var text = "Your Sleep Performance is \(level.rawValue.lowercased()). "
         let short = sleep.need.totalMinutes - asleep
-        if SleepLevel(sleep.performance.band) == .optimal || short <= 0 {
+        if SleepLevel(sleep.sufficiency.band) == .optimal || short <= 0 {
             text += "You got \(GoopFormat.duration(asleep)) of the \(need) you needed."
         } else {
             text += "You were \(GoopFormat.duration(short)) short of the \(need) you needed."
         }
-        if score.isComposite {
-            switch (sleep.consistency.band == .low, sleep.efficiencyBand == .low) {
-            case (true, true): text += " Irregular bed and wake times and time awake in bed lowered it."
-            case (true, false): text += " Irregular bed and wake times lowered it."
-            case (false, true): text += " Time awake in bed lowered it."
-            case (false, false): break
-            }
+        switch (sleep.consistency.band == .low, sleep.efficiencyBand == .low) {
+        case (true, true): text += " Changes in when you slept and woke, plus time awake in bed, lowered it."
+        case (true, false): text += " Changes in when you slept and woke lowered it."
+        case (false, true): text += " Time awake in bed lowered it."
+        case (false, false): break
         }
         if sleep.need.debtExtraMinutes > 0 { text += " Recent short nights added \(GoopFormat.duration(sleep.need.debtExtraMinutes)) to your need." }
         if sleep.need.strainExtraMinutes > 0 { text += " Yesterday's strain added \(GoopFormat.duration(sleep.need.strainExtraMinutes))." }
@@ -65,8 +42,8 @@ public struct SleepScore: Sendable {
         public let rule: String?
     }
 
-    public static func breakdown(_ sleep: Sleep, pending: Bool = false) -> Breakdown? {
-        guard let night = SleepScore(sleep).composite else { return nil }
+    public static func breakdown(_ sleep: Sleep, pending: Bool = false) -> Breakdown {
+        let night = sleep.performance
         let constants = sleep.scoreConstants?.sleep.composite
         let parts = pending ? nil : night.parts
         let weights = pending || constants == nil ? nil : night.weights
@@ -80,11 +57,6 @@ public struct SleepScore: Sendable {
             "Efficiency scores nothing at \($0.efficiencyZeroPct)% and full marks from \($0.efficiencyFullPct)%. The total is rounded to a whole percent."
         }
         return Breakdown(lines: lines, total: total, rule: rule)
-    }
-
-    private init(_ sufficiency: Performance, composite: SleepComposite?, config: ScoreConfig?) {
-        self.composite = config?.sleepScoreMode == "composite" ? composite : nil
-        performance = self.composite.map { Performance(value: $0.value, band: $0.band, status: $0.status, reason: $0.reason) } ?? sufficiency
     }
 
     private static func line(_ label: String, part: Double?, weight: Double?, percent: Int? = nil) -> Breakdown.Line {

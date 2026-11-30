@@ -1,6 +1,6 @@
 {
   "kind": "score_vectors",
-  "score_version": "2.4.1",
+  "score_version": "3.1.0",
   "synthetic_fixture": true,
   "sleep_need": [
     {
@@ -25,7 +25,8 @@
         "nap_credit_minutes": 28,
         "total_minutes": 443,
         "performance": 94,
-        "band": "high"
+        "band": "high",
+        "debt_minutes": 63
       }
     },
     {
@@ -48,7 +49,8 @@
         "nap_credit_minutes": 0,
         "total_minutes": 544,
         "performance": 72,
-        "band": "medium"
+        "band": "medium",
+        "debt_minutes": 360
       }
     },
     {
@@ -71,7 +73,8 @@
         "nap_credit_minutes": 0,
         "total_minutes": 554,
         "performance": 94,
-        "band": "high"
+        "band": "high",
+        "debt_minutes": 520
       }
     },
     {
@@ -97,7 +100,8 @@
         "nap_credit_minutes": 120,
         "total_minutes": 300,
         "performance": 100,
-        "band": "high"
+        "band": "high",
+        "debt_minutes": 0
       }
     },
     {
@@ -120,345 +124,417 @@
         "nap_credit_minutes": 0,
         "total_minutes": 450,
         "performance": null,
-        "band": null
+        "band": null,
+        "debt_minutes": 0
+      }
+    },
+    {
+      "name": "catch_up_repays",
+      "input": {
+        "baseline_need_minutes": 450,
+        "prior_nights_asleep_minutes": [
+          570,
+          330,
+          390
+        ]
+      },
+      "expected": {
+        "debt_minutes": 120,
+        "debt_extra_minutes": 30,
+        "debt_nights_used": 3,
+        "total_minutes": 480
+      }
+    },
+    {
+      "name": "catch_up_second_night",
+      "input": {
+        "baseline_need_minutes": 450,
+        "prior_nights_asleep_minutes": [
+          540,
+          570,
+          330
+        ]
+      },
+      "expected": {
+        "debt_minutes": 15,
+        "debt_extra_minutes": 4,
+        "debt_nights_used": 3,
+        "total_minutes": 454
+      }
+    },
+    {
+      "name": "surplus_never_negative",
+      "input": {
+        "baseline_need_minutes": 450,
+        "prior_nights_asleep_minutes": [
+          450,
+          420,
+          600
+        ]
+      },
+      "expected": {
+        "debt_minutes": 30,
+        "debt_extra_minutes": 8,
+        "debt_nights_used": 3,
+        "total_minutes": 458
       }
     }
   ],
   "consistency": [
     {
-      "name": "regular_week",
+      "name": "regular_four_days",
       "input": {
-        "nights": [
+        "date": "2026-03-10",
+        "sleeps": [
           {
-            "bed_local": "23:10",
-            "wake_local": "07:05"
+            "interval": {
+              "startTime": "2026-03-06T23:00:00Z",
+              "endTime": "2026-03-07T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
           },
           {
-            "bed_local": "23:25",
-            "wake_local": "07:15"
+            "interval": {
+              "startTime": "2026-03-07T23:00:00Z",
+              "endTime": "2026-03-08T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            },
+            "stages": [
+              {
+                "type": "RESTLESS",
+                "startTime": "2026-03-08T02:00:00Z",
+                "endTime": "2026-03-08T02:30:00Z"
+              }
+            ]
           },
           {
-            "bed_local": "23:05",
-            "wake_local": "07:00"
+            "interval": {
+              "startTime": "2026-03-08T23:00:00Z",
+              "endTime": "2026-03-09T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
           },
           {
-            "bed_local": "23:40",
-            "wake_local": "07:30"
-          },
-          {
-            "bed_local": "23:15",
-            "wake_local": "07:10"
-          },
-          {
-            "bed_local": "23:20",
-            "wake_local": "07:05"
-          },
-          {
-            "bed_local": "23:00",
-            "wake_local": "06:55"
+            "interval": {
+              "startTime": "2026-03-09T23:00:00Z",
+              "endTime": "2026-03-10T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
           }
         ]
       },
       "expected": {
-        "value": 90,
-        "status": "ok",
-        "reason": null,
-        "nights_used": 7,
-        "bedtime_sd_minutes": 13.5,
-        "wake_sd_minutes": 11.4,
-        "band": "high"
-      }
-    },
-    {
-      "name": "crosses_midnight",
-      "input": {
-        "nights": [
-          {
-            "bed_local": "23:50",
-            "wake_local": "07:40"
-          },
-          {
-            "bed_local": "00:20",
-            "wake_local": "08:10"
-          },
-          {
-            "bed_local": "01:05",
-            "wake_local": "08:45"
-          },
-          {
-            "bed_local": "23:35",
-            "wake_local": "07:20"
-          }
-        ]
-      },
-      "expected": {
-        "value": 68,
+        "value": 100,
+        "band": "high",
         "status": "ok",
         "reason": null,
         "nights_used": 4,
-        "bedtime_sd_minutes": 39.7,
-        "wake_sd_minutes": 37.1,
-        "band": "medium"
+        "pairs_used": 3,
+        "sri": 100
       }
     },
     {
-      "name": "late_sleeper_irregular",
+      "name": "one_late_night",
       "input": {
-        "nights": [
+        "date": "2026-03-10",
+        "sleeps": [
           {
-            "bed_local": "02:10",
-            "wake_local": "10:05"
+            "interval": {
+              "startTime": "2026-03-06T23:00:00Z",
+              "endTime": "2026-03-07T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
           },
           {
-            "bed_local": "04:30",
-            "wake_local": "12:40"
+            "interval": {
+              "startTime": "2026-03-07T23:00:00Z",
+              "endTime": "2026-03-08T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
           },
           {
-            "bed_local": "01:40",
-            "wake_local": "09:30"
+            "interval": {
+              "startTime": "2026-03-09T02:30:00Z",
+              "endTime": "2026-03-09T10:30:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
           },
           {
-            "bed_local": "05:55",
-            "wake_local": "13:20"
-          },
-          {
-            "bed_local": "03:10",
-            "wake_local": "11:00"
+            "interval": {
+              "startTime": "2026-03-09T23:00:00Z",
+              "endTime": "2026-03-10T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
           }
         ]
       },
       "expected": {
-        "value": 15,
-        "status": "ok",
-        "reason": null,
-        "nights_used": 5,
-        "bedtime_sd_minutes": 104.3,
-        "wake_sd_minutes": 98.6,
-        "band": "low"
-      }
-    },
-    {
-      "name": "evening_wake_wraps",
-      "input": {
-        "nights": [
-          {
-            "bed_local": "14:00",
-            "wake_local": "23:40"
-          },
-          {
-            "bed_local": "15:10",
-            "wake_local": "00:20"
-          },
-          {
-            "bed_local": "14:30",
-            "wake_local": "23:55"
-          },
-          {
-            "bed_local": "15:00",
-            "wake_local": "00:05"
-          }
-        ]
-      },
-      "expected": {
-        "value": 80,
+        "value": 71,
+        "band": "medium",
         "status": "ok",
         "reason": null,
         "nights_used": 4,
-        "bedtime_sd_minutes": 31.6,
-        "wake_sd_minutes": 16.8,
-        "band": "high"
+        "pairs_used": 3,
+        "sri": 70.8
       }
     },
     {
-      "name": "shift_evening_wake",
+      "name": "missing_middle_night",
       "input": {
-        "nights": [
+        "date": "2026-03-10",
+        "sleeps": [
           {
-            "bed_local": "10:00",
-            "wake_local": "17:30"
+            "interval": {
+              "startTime": "2026-03-06T23:00:00Z",
+              "endTime": "2026-03-07T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
           },
           {
-            "bed_local": "10:00",
-            "wake_local": "17:30"
+            "interval": {
+              "startTime": "2026-03-08T23:00:00Z",
+              "endTime": "2026-03-09T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
           },
           {
-            "bed_local": "10:00",
-            "wake_local": "17:30"
-          },
-          {
-            "bed_local": "10:00",
-            "wake_local": "17:30"
-          },
-          {
-            "bed_local": "10:00",
-            "wake_local": "17:30"
-          },
-          {
-            "bed_local": "10:00",
-            "wake_local": "17:30"
-          },
-          {
-            "bed_local": "10:00",
-            "wake_local": "18:05"
-          }
-        ]
-      },
-      "expected": {
-        "value": 94,
-        "status": "ok",
-        "reason": null,
-        "nights_used": 7,
-        "bedtime_sd_minutes": 0.0,
-        "wake_sd_minutes": 13.2,
-        "band": "high"
-      }
-    },
-    {
-      "name": "shift_noon_bedtime",
-      "input": {
-        "nights": [
-          {
-            "bed_local": "11:40",
-            "wake_local": "19:50"
-          },
-          {
-            "bed_local": "11:50",
-            "wake_local": "20:00"
-          },
-          {
-            "bed_local": "12:00",
-            "wake_local": "20:10"
-          },
-          {
-            "bed_local": "12:10",
-            "wake_local": "20:00"
-          },
-          {
-            "bed_local": "12:20",
-            "wake_local": "19:55"
-          },
-          {
-            "bed_local": "11:55",
-            "wake_local": "20:05"
-          },
-          {
-            "bed_local": "12:05",
-            "wake_local": "20:00"
-          }
-        ]
-      },
-      "expected": {
-        "value": 92,
-        "status": "ok",
-        "reason": null,
-        "nights_used": 7,
-        "bedtime_sd_minutes": 13.2,
-        "wake_sd_minutes": 6.5,
-        "band": "high"
-      }
-    },
-    {
-      "name": "irregular_shift_schedule",
-      "input": {
-        "nights": [
-          {
-            "bed_local": "23:00",
-            "wake_local": "07:00"
-          },
-          {
-            "bed_local": "08:00",
-            "wake_local": "16:00"
-          },
-          {
-            "bed_local": "15:00",
-            "wake_local": "23:00"
-          },
-          {
-            "bed_local": "01:00",
-            "wake_local": "09:00"
-          },
-          {
-            "bed_local": "10:00",
-            "wake_local": "18:00"
-          },
-          {
-            "bed_local": "22:00",
-            "wake_local": "06:00"
-          },
-          {
-            "bed_local": "04:00",
-            "wake_local": "12:00"
-          }
-        ]
-      },
-      "expected": {
-        "value": 0,
-        "status": "ok",
-        "reason": null,
-        "nights_used": 7,
-        "bedtime_sd_minutes": 376.3,
-        "wake_sd_minutes": 376.3,
-        "band": "low"
-      }
-    },
-    {
-      "name": "ambiguous_centre",
-      "input": {
-        "nights": [
-          {
-            "bed_local": "00:00",
-            "wake_local": "08:00"
-          },
-          {
-            "bed_local": "06:00",
-            "wake_local": "14:00"
-          },
-          {
-            "bed_local": "12:00",
-            "wake_local": "20:00"
-          },
-          {
-            "bed_local": "18:00",
-            "wake_local": "02:00"
-          }
-        ]
-      },
-      "expected": {
-        "value": 0,
-        "status": "ok",
-        "reason": null,
-        "nights_used": 4,
-        "bedtime_sd_minutes": 464.8,
-        "wake_sd_minutes": 464.8,
-        "band": "low"
-      }
-    },
-    {
-      "name": "three_nights_only",
-      "input": {
-        "nights": [
-          {
-            "bed_local": "23:10",
-            "wake_local": "07:05"
-          },
-          {
-            "bed_local": "23:25",
-            "wake_local": "07:15"
-          },
-          {
-            "bed_local": "23:05",
-            "wake_local": "07:00"
+            "interval": {
+              "startTime": "2026-03-09T23:00:00Z",
+              "endTime": "2026-03-10T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
           }
         ]
       },
       "expected": {
         "value": null,
+        "band": null,
         "status": "unavailable",
         "reason": "insufficient_nights",
         "nights_used": 3,
-        "bedtime_sd_minutes": null,
-        "wake_sd_minutes": null,
-        "band": null
+        "pairs_used": 1,
+        "sri": null
+      }
+    },
+    {
+      "name": "dst_spring_forward",
+      "input": {
+        "date": "2026-03-29",
+        "sleeps": [
+          {
+            "interval": {
+              "startTime": "2026-03-25T23:00:00Z",
+              "endTime": "2026-03-26T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
+          },
+          {
+            "interval": {
+              "startTime": "2026-03-26T23:00:00Z",
+              "endTime": "2026-03-27T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
+          },
+          {
+            "interval": {
+              "startTime": "2026-03-27T23:00:00Z",
+              "endTime": "2026-03-28T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
+          },
+          {
+            "interval": {
+              "startTime": "2026-03-28T23:00:00Z",
+              "endTime": "2026-03-29T06:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
+          }
+        ]
+      },
+      "expected": {
+        "value": 100,
+        "band": "high",
+        "status": "ok",
+        "reason": null,
+        "nights_used": 4,
+        "pairs_used": 3,
+        "sri": 100
+      }
+    },
+    {
+      "name": "nap_counts_asleep",
+      "input": {
+        "date": "2026-03-10",
+        "sleeps": [
+          {
+            "interval": {
+              "startTime": "2026-03-06T23:00:00Z",
+              "endTime": "2026-03-07T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
+          },
+          {
+            "interval": {
+              "startTime": "2026-03-07T23:00:00Z",
+              "endTime": "2026-03-08T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
+          },
+          {
+            "interval": {
+              "startTime": "2026-03-08T23:00:00Z",
+              "endTime": "2026-03-09T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
+          },
+          {
+            "interval": {
+              "startTime": "2026-03-09T23:00:00Z",
+              "endTime": "2026-03-10T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
+          },
+          {
+            "interval": {
+              "startTime": "2026-03-09T12:00:00Z",
+              "endTime": "2026-03-09T12:30:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": false
+            }
+          }
+        ]
+      },
+      "expected": {
+        "value": 99,
+        "band": "high",
+        "status": "ok",
+        "reason": null,
+        "nights_used": 4,
+        "pairs_used": 3,
+        "sri": 98.6
+      }
+    },
+    {
+      "name": "waso_counts_awake",
+      "input": {
+        "date": "2026-03-10",
+        "sleeps": [
+          {
+            "interval": {
+              "startTime": "2026-03-06T23:00:00Z",
+              "endTime": "2026-03-07T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
+          },
+          {
+            "interval": {
+              "startTime": "2026-03-07T23:00:00Z",
+              "endTime": "2026-03-08T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
+          },
+          {
+            "interval": {
+              "startTime": "2026-03-08T23:00:00Z",
+              "endTime": "2026-03-09T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            },
+            "stages": [
+              {
+                "type": "AWAKE",
+                "startTime": "2026-03-09T02:00:00Z",
+                "endTime": "2026-03-09T02:30:00Z"
+              }
+            ]
+          },
+          {
+            "interval": {
+              "startTime": "2026-03-09T23:00:00Z",
+              "endTime": "2026-03-10T07:00:00Z"
+            },
+            "type": "CLASSIC",
+            "metadata": {
+              "mainSleep": true
+            }
+          }
+        ]
+      },
+      "expected": {
+        "value": 97,
+        "band": "high",
+        "status": "ok",
+        "reason": null,
+        "nights_used": 4,
+        "pairs_used": 3,
+        "sri": 97.2
       }
     }
   ]

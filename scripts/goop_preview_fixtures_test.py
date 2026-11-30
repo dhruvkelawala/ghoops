@@ -45,7 +45,7 @@ class PreviewFixturesTest(unittest.TestCase):
                 self.assertEqual(first[name], (directory / name).read_bytes())
                 after = json.loads(first[name])
                 self.assert_preserved(before[name], after)
-                self.assertEqual(after['score_version'], '2.0.0')
+                self.assertEqual(after['schema_version'], 3)
                 self.assert_configs(after)
                 days = after['days']['days'] if after['kind'] == 'snapshot' else after['days']
                 last = days[-1]
@@ -55,6 +55,7 @@ class PreviewFixturesTest(unittest.TestCase):
                     self.assertEqual(after['status']['edit_limits'], status['edit_limits'])
                     journal = json.loads((ROOT / 'fixtures/v2/journal/journal_basic.json').read_text())
                     self.assertEqual((after['journal']['kind'], after['journal']['generated_at']), ('journal', after['generated_at']))
+                    self.assertEqual(after['journal']['started_on'], journal['started_on'])
                     self.assertEqual(after['journal']['entries'], journal['entries'])
                     full = json.loads((ROOT / 'fixtures/v2/day_full.json').read_text())
                     self.assertEqual(after['score_constants'], full['score_constants'])
@@ -69,7 +70,7 @@ class PreviewFixturesTest(unittest.TestCase):
                     self.assertEqual(after['day']['sleep_plan'], full['sleep_plan'])
                     comparison = after['day']['comparison']
                     self.assertEqual((comparison['from'], comparison['to']), ('2026-02-08', '2026-03-09'))
-                    self.assertEqual(len(comparison['metrics']), 15)
+                    self.assertEqual(comparison['metrics']['sleep_sufficiency']['available_days'], 27)
                     self.assertEqual(after['sleep']['stage_typical']['light']['low_minutes'], 196)
 
     def test_monitor_fields_follow_preview_state(self):
@@ -77,7 +78,7 @@ class PreviewFixturesTest(unittest.TestCase):
         import runpy
         add = runpy.run_path(str(ROOT / 'scripts/goop_preview_fixtures.py'))['add_engine_fields']
         full = json.loads((ROOT / 'fixtures/v2/day_full.json').read_text())
-        for count, outside, state in ((0, [], 'building'), (5, [], 'within'), (5, ['resting_hr'], 'outside')):
+        for count, outside, state in ((0, [], 'building'), (5, [], 'within'), (5, ['non_rem_hr'], 'outside')):
             with self.subTest(state=state):
                 body = copy.deepcopy(full)
                 body['vitals'].update(metrics_with_range=count, outside_range=outside)
@@ -92,10 +93,10 @@ class PreviewFixturesTest(unittest.TestCase):
                 self.assertEqual(body['vitals']['monitor_state'], state)
                 self.assertEqual(body['vitals']['persistent'], [])
                 self.assertEqual(body['score_constants']['vitals'], full['score_constants']['vitals'])
-                body['vitals'].update(monitor_state='attention', persistent=['resting_hr', 'respiratory_rate'])
+                body['vitals'].update(monitor_state='attention', persistent=['non_rem_hr', 'respiratory_rate'])
                 add(body, full)
                 self.assertEqual(body['vitals']['monitor_state'], 'attention')
-                self.assertEqual(body['vitals']['persistent'], ['resting_hr', 'respiratory_rate'])
+                self.assertEqual(body['vitals']['persistent'], ['non_rem_hr', 'respiratory_rate'])
 
     def assert_configs(self, value):
         if isinstance(value, dict):
@@ -110,7 +111,9 @@ class PreviewFixturesTest(unittest.TestCase):
 
     def remove_parity(self, value):
         if isinstance(value, dict):
-            for key in ('journal', 'edit_limits', 'strain_target', 'sleep_plan', 'strain_intent', 'wake_target', 'weights', 'score_constants', 'values_needed', 'efficiency_band', 'nights_needed', 'low_percentile', 'high_percentile', 'persistent', 'monitor_state'):
+            if 'weighted_base' in value:
+                value.pop('weights', None)
+            for key in ('journal', 'edit_limits', 'strain_target', 'sleep_plan', 'strain_intent', 'wake_target', 'score_constants', 'values_needed', 'efficiency_band', 'nights_needed', 'low_percentile', 'high_percentile', 'persistent', 'monitor_state'):
                 value.pop(key, None)
             for child in value.values():
                 self.remove_parity(child)

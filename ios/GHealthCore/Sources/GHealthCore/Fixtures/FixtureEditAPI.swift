@@ -14,6 +14,8 @@ public actor FixtureEditAPI: EditAPI {
     private let parity: Bool
     private let sleepEditing: Bool
     private let journalEditing: Bool
+    private let journalSnapshot: Snapshot?
+    private var journalStartedOn: String?
     private var journalEntries: [String: JournalEntry?] = [:]
     public private(set) var state: String
     public private(set) var matchedRequests: [String] = []
@@ -22,16 +24,19 @@ public actor FixtureEditAPI: EditAPI {
 
     public init(directory: URL, state: String = "edited", offline: Bool = false, parity: Bool = false, mutationMode: MutationMode = .answer, limits: LimitsFixture = .mac, sleepEditing: Bool = false, journalEditing: Bool = false) {
         self.sleepEditing = sleepEditing; self.journalEditing = journalEditing
+        journalSnapshot = nil
         self.directory = directory; self.state = state; self.offline = offline; self.parity = parity; self.mutationMode = mutationMode; self.limits = limits
     }
-    public init(bundle: Bundle = .main, state: String = "edited", offline: Bool = false, parity: Bool = false, mutationMode: MutationMode = .answer, limits: LimitsFixture = .mac, sleepEditing: Bool = false, journalEditing: Bool = false) {
+    public init(bundle: Bundle = .main, state: String = "edited", offline: Bool = false, parity: Bool = false, mutationMode: MutationMode = .answer, limits: LimitsFixture = .mac, sleepEditing: Bool = false, journalEditing: Bool = false, journalSnapshot: Snapshot? = nil) {
         self.sleepEditing = sleepEditing; self.journalEditing = journalEditing
+        self.journalSnapshot = journalSnapshot
         directory = bundle.resourceURL!.appendingPathComponent(sleepEditing || journalEditing ? "Fixtures" : parity ? "Fixtures/parity" : "Fixtures/edits")
         self.state = state; self.offline = offline; self.parity = parity; self.mutationMode = mutationMode; self.limits = limits
     }
     public func snapshot() throws -> Snapshot {
         if journalEditing {
-            var snapshot: Snapshot = try read("snapshot_fresh")
+            var snapshot: Snapshot = try journalSnapshot ?? read("snapshot_fresh")
+            if let journalStartedOn { snapshot.journal?.startedOn = journalStartedOn }
             for (date, entry) in journalEntries.sorted(by: { $0.key < $1.key }) {
                 snapshot.journal = snapshot.journal.map { JournalPatch(date: date, answers: entry?.answers ?? [:], updatedAt: entry?.updatedAt ?? snapshot.generatedAt).apply(to: $0) }
             }
@@ -45,7 +50,8 @@ public actor FixtureEditAPI: EditAPI {
             if let limits = snapshot.status.editLimits, let draft = SleepEditDraft(sleep: sleep, limits: limits, now: snapshot.generatedAt) {
                 snapshot.day.sleep = SleepPatch(draft).apply(to: snapshot.day.sleep)
             }
-            snapshot.day.sleep.performance = sleep.performance; snapshot.day.sleep.need = sleep.need
+            snapshot.day.sleep.performance = sleep.performance; snapshot.day.sleep.sufficiency = sleep.sufficiency
+            snapshot.day.sleep.need = sleep.need
             snapshot.day.sleep.consistency = sleep.consistency
             return snapshot
         }
@@ -143,9 +149,12 @@ public actor FixtureEditAPI: EditAPI {
         guard journalEditing, let journal = snapshot.journal, journal.covers(date) else { throw ClientError.notFound }
         let stored = journal.entry(on: date)
         if let stored, stored.answers == body.answers { return stored }
-        guard body.ifUpdatedAt.map({ floor($0.timeIntervalSince1970) }) == stored.map({ floor($0.updatedAt.timeIntervalSince1970) }) else { throw ClientError.conflict }
         try await mutate("journal")
         let entry = body.answers.isEmpty ? nil : JournalEntry(date: date, answers: body.answers, updatedAt: snapshot.generatedAt.addingTimeInterval(Double(mutations)))
+        if entry != nil, journal.startedOn == nil {
+            let yesterday = JournalText.journalDate(forRecovery: GoopFormat.dateKey(snapshot.generatedAt))
+            journalStartedOn = max(date, yesterday)
+        }
         journalEntries[date] = .some(entry)
         return entry
     }

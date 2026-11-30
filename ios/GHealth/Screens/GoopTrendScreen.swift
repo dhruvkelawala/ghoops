@@ -18,19 +18,23 @@ struct GoopTrendScreen: View {
         self.root = root
     }
     var body: some View {
+        let stats = rows.map { window.summary(rows: $0, metric: metric, comparison: comparisonConstants) }
+        let comparison = GoopComparisonReference(mean: prior, band: model.cached?.snapshot.day.comparison?.metrics[metric.comparisonKey], constants: comparisonConstants)
         ScrollView {
             VStack(spacing: 0) {
                 GoopDetailHeader(title: root ? "TRENDS" : "TREND VIEW", back: root ? nil : { dismiss() })
+                if root { WeekReviewCard().padding(.top, 14).padding(.horizontal, 16) }
                 GoopMetricPicker(metric: $metric).padding(.top, 14).padding(.horizontal, 16)
-                summary.padding(.top, 22).padding(.horizontal, 16)
-                if let rows {
-                    let summary = window.summary(rows: rows, metric: metric, composite: composite)
-                    Text(Insights.trend(metric: metric, length: window.range.length, available: summary.available, average: summary.mean, range: typical)).goop(.body).foregroundStyle(Goop.Color.bodyText).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 24).padding(.horizontal, 18)
-                    if summary.available == 0 { GoopPlaceholder(text: "No data in this range").frame(height: 294) }
-                    else {
+                summary(mean: stats?.mean, comparison: comparison).padding(.top, 22).padding(.horizontal, 16)
+                if let rows, let stats {
+                    Text(Insights.trend(metric: metric, length: window.range.length, available: stats.available, average: stats.mean,
+                                        range: typical, week: hrvWeek, comparison: comparisonConstants,
+                                        priorDirection: currentHRVWeek ? nil : comparison.direction(for: stats.mean, metric: metric), omittedOpenDay: stats.omittedOpenDay))
+                        .goop(.body).foregroundStyle(Goop.Color.bodyText).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 24).padding(.horizontal, 18)
+                    if stats.available != 0 || stats.omittedOpenDay {
                         if typical != nil { GoopTypicalKey(trend: true).frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 22).padding(.horizontal, 18).padding(.bottom, 6) }
-                        GoopTrendChart(rows: rows, metric: metric, window: window, typical: typical, composite: composite, dimmed: model.valuesOpacity < 1).padding(.horizontal, 10).padding(.top, typical == nil ? 22 : 0)
-                    }
+                        GoopTrendChart(rows: rows, metric: metric, window: window, typical: typical, dimmed: model.valuesOpacity < 1, comparison: comparisonConstants).padding(.horizontal, 10).padding(.top, typical == nil ? 22 : 0)
+                    } else { GoopPlaceholder(text: "No data in this range").frame(height: 294) }
                 } else if failed {
                     VStack(spacing: 18) {
                         Text("Needs a connection to your Mac").goop(.bodyMid).foregroundStyle(Goop.Color.caution).frame(maxWidth: .infinity, minHeight: 120)
@@ -39,24 +43,31 @@ struct GoopTrendScreen: View {
                 } else { GoopLoading().frame(height: 294) }
                 Color.clear.frame(height: 30)
             }
-        }.contentMargins(.bottom, root ? 84 : 0, for: .scrollContent).background(Goop.Gradient.detailBackground.ignoresSafeArea()).foregroundStyle(.white)
+        }.contentMargins(.bottom, root ? 84 : 0, for: .scrollContent).goopInnerScene { Goop.Gradient.detailBackground.ignoresSafeArea() }.foregroundStyle(.white)
             .accessibilityElement(children: .contain).accessibilityIdentifier(root ? "trends-screen" : "trend-view-screen")
             .toolbarVisibility(.hidden, for: .navigationBar, .tabBar).background(InteractivePopEnabler())
             .task(id: "\(model.bundleRevision)-\(window.end)-\(window.range.rawValue)-\(metric.rawValue)-\(retry)") { await load() }
             .onChange(of: model.defaultDate) { _, date in if root { window.end = date } }
     }
-    private var composite: Bool {
-        guard metric == .sleepPerformance, let day = model.cached?.snapshot.day else { return false }
-        return SleepScore(day).isComposite
+    private var comparisonConstants: ComparisonConstants? { model.cached?.snapshot.day.scoreConstants?.comparison }
+
+    private var currentHRVWeek: Bool {
+        comparisonConstants != nil && metric == .hrv && window.range == .week && window.end == model.defaultDate
+    }
+    private var hrvWeek: String? {
+        guard metric == .hrv, window.end == model.defaultDate,
+              let day = model.cached?.snapshot.day, let days = day.scoreConstants?.hrvTrend?.days,
+              window.range.length == days, let trend = day.vitals.hrvTrend else { return nil }
+        return Insights.hrvWeek(position: trend.position, days: days)
     }
     private var typical: ClosedRange<Double>? {
         guard window.end == model.defaultDate, let vitals = model.cached?.snapshot.day.vitals, let vital = metric.vital(in: vitals), let low = vital.rangeLow, let high = vital.rangeHigh, low <= high else { return nil }
         return low...high
     }
-    private var summary: some View {
+    private func summary(mean: Double?, comparison: GoopComparisonReference) -> some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
         return layout {
-            GoopAverage(metric: metric, mean: rows.flatMap { window.summary(rows: $0, metric: metric, composite: composite).mean }, prior: prior, range: window.range, dimmed: model.valuesOpacity < 1).frame(maxWidth: .infinity, alignment: .leading)
+            GoopAverage(metric: metric, mean: mean, comparison: comparison, range: window.range, dimmed: model.valuesOpacity < 1).frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 20) {
                 GoopRangeSelector(range: $window.range)
                 GoopRangeNavigation(window: window, oldestDate: model.oldestDate, defaultDate: model.defaultDate, previous: { window = window.prior }, next: { window = window.next(defaultDate: model.defaultDate) })
@@ -66,7 +77,7 @@ struct GoopTrendScreen: View {
     @MainActor private func load() async {
         rows = nil; prior = nil; failed = false
         guard let store = model.trendStore else { failed = true; return }
-        let requested = window, key = metric, useComposite = composite
+        let requested = window, key = metric
         do {
             let current = try await store.rows(from: requested.start, to: requested.end)
             try Task.checkCancellation()
@@ -77,6 +88,6 @@ struct GoopTrendScreen: View {
             return
         }
         guard let previous = try? await store.rows(from: requested.prior.start, to: requested.prior.end), !Task.isCancelled else { return }
-        prior = requested.prior.summary(rows: previous, metric: key, composite: useComposite).mean
+        prior = requested.prior.summary(rows: previous, metric: key, comparison: comparisonConstants).mean
     }
 }

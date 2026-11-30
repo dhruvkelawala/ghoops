@@ -1,0 +1,272 @@
+{
+  "kind": "score_vectors",
+  "synthetic_fixture": true,
+  "cases": [
+    {
+      "name": "full_night",
+      "previous": true,
+      "resting": 56,
+      "runs": [
+        [
+          -360,
+          360,
+          70
+        ],
+        [
+          0,
+          50,
+          55
+        ],
+        [
+          50,
+          5,
+          48
+        ],
+        [
+          55,
+          5,
+          55
+        ],
+        [
+          60,
+          10,
+          90
+        ],
+        [
+          70,
+          170,
+          60
+        ]
+      ],
+      "expected": {
+        "status": "ok",
+        "reason": null,
+        "mean_bpm": 59,
+        "lowest_bpm": 48,
+        "lowest_at": "2026-03-10T00:50:00Z",
+        "asleep_after_lowest_minutes": 175,
+        "resting_hr_bpm": 56,
+        "below_resting_pct": 26,
+        "daytime_mean_bpm": 70,
+        "drop_from_daytime_pct": 16,
+        "asleep_covered_minutes": 230,
+        "daytime_covered_minutes": 360
+      }
+    },
+    {
+      "name": "low_coverage",
+      "previous": true,
+      "resting": 56,
+      "runs": [
+        [
+          -360,
+          360,
+          70
+        ],
+        [
+          0,
+          189,
+          55
+        ]
+      ],
+      "expected": {
+        "status": "insufficient",
+        "reason": "low_coverage",
+        "mean_bpm": null,
+        "lowest_bpm": null,
+        "lowest_at": null,
+        "asleep_after_lowest_minutes": null,
+        "resting_hr_bpm": null,
+        "below_resting_pct": null,
+        "daytime_mean_bpm": null,
+        "drop_from_daytime_pct": null,
+        "asleep_covered_minutes": null,
+        "daytime_covered_minutes": null
+      }
+    },
+    {
+      "name": "no_previous_night",
+      "previous": false,
+      "resting": 56,
+      "runs": [
+        [
+          -360,
+          360,
+          70
+        ],
+        [
+          0,
+          50,
+          55
+        ],
+        [
+          50,
+          5,
+          48
+        ],
+        [
+          55,
+          5,
+          55
+        ],
+        [
+          60,
+          10,
+          90
+        ],
+        [
+          70,
+          170,
+          60
+        ]
+      ],
+      "expected": {
+        "status": "ok",
+        "reason": null,
+        "mean_bpm": 59,
+        "lowest_bpm": 48,
+        "lowest_at": "2026-03-10T00:50:00Z",
+        "asleep_after_lowest_minutes": 175,
+        "resting_hr_bpm": 56,
+        "below_resting_pct": 26,
+        "daytime_mean_bpm": null,
+        "drop_from_daytime_pct": null,
+        "asleep_covered_minutes": 230,
+        "daytime_covered_minutes": 0
+      }
+    },
+    {
+      "name": "no_resting_hr",
+      "previous": true,
+      "resting": null,
+      "runs": [
+        [
+          -360,
+          360,
+          70
+        ],
+        [
+          0,
+          50,
+          55
+        ],
+        [
+          50,
+          5,
+          48
+        ],
+        [
+          55,
+          5,
+          55
+        ],
+        [
+          60,
+          10,
+          90
+        ],
+        [
+          70,
+          170,
+          60
+        ]
+      ],
+      "expected": {
+        "status": "ok",
+        "reason": null,
+        "mean_bpm": 59,
+        "lowest_bpm": 48,
+        "lowest_at": "2026-03-10T00:50:00Z",
+        "asleep_after_lowest_minutes": 175,
+        "resting_hr_bpm": null,
+        "below_resting_pct": null,
+        "daytime_mean_bpm": 70,
+        "drop_from_daytime_pct": 16,
+        "asleep_covered_minutes": 230,
+        "daytime_covered_minutes": 360
+      }
+    },
+    {
+      "name": "lowest_bucket_tie",
+      "previous": true,
+      "resting": 56,
+      "runs": [
+        [
+          -359,
+          359,
+          70
+        ],
+        [
+          0,
+          10,
+          55
+        ],
+        [
+          10,
+          5,
+          49
+        ],
+        [
+          15,
+          10,
+          55
+        ],
+        [
+          25,
+          5,
+          49
+        ],
+        [
+          30,
+          210,
+          55
+        ]
+      ],
+      "expected": {
+        "status": "ok",
+        "reason": null,
+        "mean_bpm": 55,
+        "lowest_bpm": 49,
+        "lowest_at": "2026-03-10T00:10:00Z",
+        "asleep_after_lowest_minutes": 215,
+        "resting_hr_bpm": 56,
+        "below_resting_pct": 100,
+        "daytime_mean_bpm": null,
+        "drop_from_daytime_pct": null,
+        "asleep_covered_minutes": 230,
+        "daytime_covered_minutes": 359
+      }
+    },
+    {
+      "name": "negative_daytime_drop",
+      "previous": true,
+      "resting": 56,
+      "runs": [
+        [
+          -360,
+          360,
+          50
+        ],
+        [
+          0,
+          190,
+          60
+        ]
+      ],
+      "expected": {
+        "status": "ok",
+        "reason": null,
+        "mean_bpm": 60,
+        "lowest_bpm": 60,
+        "lowest_at": "2026-03-10T00:00:00Z",
+        "asleep_after_lowest_minutes": 175,
+        "resting_hr_bpm": 56,
+        "below_resting_pct": 0,
+        "daytime_mean_bpm": 50,
+        "drop_from_daytime_pct": -20,
+        "asleep_covered_minutes": 180,
+        "daytime_covered_minutes": 360
+      }
+    }
+  ]
+}

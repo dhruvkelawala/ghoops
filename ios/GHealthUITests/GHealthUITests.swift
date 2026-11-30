@@ -2,6 +2,351 @@ import UIKit
 import XCTest
 
 final class GHealthUITests: XCTestCase {
+    @MainActor func testHomeBackgroundChoicePersistsBeforeFirstSync() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-GHealthFixture", "before_sync"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["No data yet"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["tab-more"].exists)
+        app.buttons["tab-more"].tap()
+        let picker = app.descendants(matching: .any)["background-style"].firstMatch
+        reveal(picker, in: app)
+        XCTAssertEqual(picker.value as? String, "Night ridge")
+        picker.tap()
+        XCTAssertTrue(app.buttons["Classic"].waitForExistence(timeout: 5))
+        app.buttons["Classic"].tap()
+        XCTAssertEqual(picker.value as? String, "Classic")
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-more"].waitForExistence(timeout: 8))
+        app.buttons["tab-more"].tap()
+        reveal(picker, in: app)
+        XCTAssertEqual(picker.value as? String, "Classic")
+        picker.tap()
+        app.buttons["Night ridge"].tap()
+        XCTAssertEqual(picker.value as? String, "Night ridge")
+
+        app.terminate()
+        app.launchArguments = ["-GHealthFixture", "unpaired"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["pairing-screen"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["tab-more"].exists)
+    }
+
+    @MainActor func testHomeDialWellKeepsTheRedArcReadable() throws {
+        let app = XCUIApplication()
+        for (fixture, minimumRed, target) in [("background_low", 0.97, 4.5), ("background_stale_low", 0.7, 3)] {
+            app.launchArguments = ["-GHealthFixture", fixture, "-GHealthBackground", "ridge"]
+            app.launch()
+            let recovery = app.buttons["recovery-link"]
+            XCTAssertTrue(recovery.waitForExistence(timeout: 8))
+            XCTAssertTrue(recovery.label.contains("low"))
+            let dial = recovery.frame
+            let screenshot = try XCTUnwrap(app.screenshot().image.cgImage)
+            let scale = CGFloat(screenshot.width) / app.frame.width
+            let points = (0..<Int(dial.height / 2)).map { offset in
+                CGPoint(x: dial.midX + 22, y: dial.minY + CGFloat(offset))
+            }
+            let arc = try XCTUnwrap(points.first { point in
+                let ink = try Self.pixel(screenshot, at: point, scale: scale)
+                return ink.red > minimumRed && ink.red > 2 * ink.blue
+            })
+            let ink = try Self.pixel(screenshot, at: arc, scale: scale).luminance
+            let inside = CGPoint(x: arc.x - 3, y: arc.y + 6)
+            let well = try Self.pixel(screenshot, at: inside, scale: scale).luminance
+            XCTAssertGreaterThanOrEqual((ink + 0.05) / (well + 0.05), target)
+            app.terminate()
+        }
+    }
+
+    @MainActor func testRecoveryGlowUsesTheMacBandAndGoesSlateWithoutIt() throws {
+        let app = XCUIApplication()
+        for fixture in ["fresh", "background_medium", "background_low", "calibrating", "stale"] {
+            app.launchArguments = ["-GHealthFixture", fixture, "-GHealthBackground", "glow"]
+            app.launch()
+            let recovery = app.buttons["recovery-link"]
+            XCTAssertTrue(recovery.waitForExistence(timeout: 8))
+            let screenshot = try XCTUnwrap(app.screenshot().image.cgImage)
+            let scale = CGFloat(screenshot.width) / app.frame.width
+            let glow = try Self.pixel(screenshot, at: CGPoint(x: recovery.frame.midX - 63, y: recovery.frame.minY - 16), scale: scale)
+            switch fixture {
+            case "fresh":
+                XCTAssertGreaterThan(glow.green, glow.red * 1.3)
+            case "background_medium":
+                XCTAssertGreaterThan(glow.green, glow.blue * 1.5)
+                XCTAssertGreaterThan(glow.red, glow.green)
+            case "background_low":
+                XCTAssertGreaterThan(glow.red, glow.blue)
+                XCTAssertGreaterThan(glow.blue, glow.green * 1.3)
+            default:
+                XCTAssertGreaterThan(glow.blue, glow.red)
+            }
+            app.terminate()
+        }
+    }
+
+    @MainActor func testNightRidgeGoesGreyWithoutStagedMainSleep() throws {
+        let app = XCUIApplication()
+        for fixture in ["fresh", "no_sleep", "sleep_classic"] {
+            app.launchArguments = ["-GHealthFixture", fixture, "-GHealthBackground", "ridge"]
+            app.launch()
+            let dial = app.buttons["recovery-link"]
+            XCTAssertTrue(dial.waitForExistence(timeout: 8))
+            let screenshot = try XCTUnwrap(app.screenshot().image.cgImage)
+            let scale = CGFloat(screenshot.width) / app.frame.width
+            let samples = try [0.25, 0.50, 0.65].map { fraction in
+                let point = CGPoint(x: app.frame.width * fraction, y: dial.frame.minY - 56)
+                return try Self.pixel(screenshot, at: point, scale: scale)
+            }
+            let matchingSky = samples.filter { sample in
+                let blueOverGreen = sample.blue - sample.green
+                return sample.blue > 0.12 && (fixture == "fresh" ? blueOverGreen > 0.16 : blueOverGreen < 0.15)
+            }
+            XCTAssertGreaterThanOrEqual(matchingSky.count, 2, fixture)
+            app.terminate()
+        }
+    }
+
+    @MainActor func testStrainContoursUseBlueWhenTheWeekHasStrain() throws {
+        let app = XCUIApplication()
+        var blues: [Double] = []
+        for fixture in ["fresh", "background_no_strain"] {
+            app.launchArguments = ["-GHealthFixture", fixture, "-GHealthBackground", "contour"]
+            app.launch()
+            XCTAssertTrue(app.buttons["strain-link"].waitForExistence(timeout: 8))
+            let screenshot = try XCTUnwrap(app.screenshot().image.cgImage)
+            let scale = CGFloat(screenshot.width) / app.frame.width
+            let sideSamples = stride(from: 155, to: 752, by: 16).flatMap { y in
+                [CGPoint(x: 6, y: CGFloat(y)), CGPoint(x: app.frame.width - 6, y: CGFloat(y))]
+            }
+            let skySamples = stride(from: 24, to: Int(app.frame.width) - 20, by: 16).map { x in
+                CGPoint(x: CGFloat(x), y: 117)
+            }
+            let excess = try (sideSamples + skySamples).map { point -> Double in
+                let color = try Self.pixel(screenshot, at: point, scale: scale)
+                return color.blue - color.green
+            }
+            blues.append(try XCTUnwrap(excess.max()))
+            app.terminate()
+        }
+        XCTAssertGreaterThan(blues[0], blues[1] + 0.02)
+        XCTAssertLessThan(blues[1], 0.09)
+    }
+
+    @MainActor func testAuroraFollowsTheDateWithoutSleepData() throws {
+        let app = XCUIApplication()
+        var curtains: [[Double]] = []
+        for fixture in ["fresh", "no_sleep"] {
+            app.launchArguments = ["-GHealthFixture", fixture, "-GHealthBackground", "aurora"]
+            app.launch()
+            XCTAssertTrue(app.buttons["recovery-link"].waitForExistence(timeout: 8))
+            let capture = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                guard let scene = try? Self.auroraSamples(in: app) else { return false }
+                return scene.contains { $0 > 0.07 }
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [capture], timeout: 8), .completed, fixture)
+            curtains.append(try Self.auroraSamples(in: app))
+            app.terminate()
+        }
+        XCTAssertEqual(curtains[0], curtains[1])
+    }
+
+    @MainActor private static func auroraSamples(in app: XCUIApplication) throws -> [Double] {
+        let screenshot = try XCTUnwrap(app.screenshot().image.cgImage)
+        let scale = CGFloat(screenshot.width) / app.frame.width
+        return try stride(from: 390, to: 740, by: 8).flatMap { y in
+            try [2.0, app.frame.width - 2].map { x in
+                let ink = try pixel(screenshot, at: CGPoint(x: x, y: CGFloat(y)), scale: scale)
+                return ink.green - ink.red
+            }
+        }
+    }
+
+    @MainActor func testCurrentsChangeWithOvernightHRVAndGoGreyWithoutIt() throws {
+        let app = XCUIApplication()
+        var scenes: [[Double]] = []
+        for fixture in ["fresh", "background_changed_hrv", "background_no_hrv"] {
+            app.launchArguments = ["-GHealthFixture", fixture, "-GHealthBackground", "currents"]
+            app.launch()
+            XCTAssertTrue(app.buttons["recovery-link"].waitForExistence(timeout: 8))
+            let screenshot = try XCTUnwrap(app.screenshot().image.cgImage)
+            let scale = CGFloat(screenshot.width) / app.frame.width
+            let colors = try stride(from: 390, to: 740, by: 5).flatMap { y in
+                try [3.0, 9.0, app.frame.width - 9, app.frame.width - 3].map { x in
+                    let ink = try Self.pixel(screenshot, at: CGPoint(x: x, y: CGFloat(y)), scale: scale)
+                    return ink.blue - ink.red
+                }
+            }
+            scenes.append(colors)
+            app.terminate()
+        }
+        let colorChanges = zip(scenes[0], scenes[1]).filter { abs($0 - $1) > 0.015 }
+        XCTAssertGreaterThan(colorChanges.count, scenes[0].count / 5)
+        let colouredPeak = max(scenes[0].max() ?? 0, scenes[1].max() ?? 0)
+        XCTAssertGreaterThan(colouredPeak, (scenes[2].max() ?? 0) + 0.02)
+    }
+
+    @MainActor func testBreathePersistsAndUsesOnlyAMeasuredNightlyRate() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-GHealthFixture", "fresh", "-GHealthBackground", "glow"]
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-more"].waitForExistence(timeout: 8))
+        app.buttons["tab-more"].tap()
+        let picker = app.descendants(matching: .any)["background-motion"].firstMatch
+        reveal(picker, in: app)
+        XCTAssertEqual(picker.value as? String, "Still")
+        picker.tap()
+        app.buttons["Breathe"].tap()
+        app.buttons["tab-home"].tap()
+        XCTAssertGreaterThan(try Self.glowBrightnessSwing(in: app), 0.003)
+
+        app.terminate()
+        app.launchArguments = ["-GHealthFixture", "no_sleep", "-GHealthBackground", "glow"]
+        app.launch()
+        XCTAssertLessThan(try Self.glowBrightnessSwing(in: app), 0.001)
+        app.buttons["tab-more"].tap()
+        reveal(picker, in: app)
+        XCTAssertEqual(picker.value as? String, "Breathe")
+        picker.tap()
+        app.buttons["Still"].tap()
+        XCTAssertEqual(picker.value as? String, "Still")
+    }
+
+    @MainActor func testHomeArtCardsBlendReduceTransparencyAndMostlyInRange() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+
+        // 1. Classic keeps neutral slate on monitor cards.
+        app.launchArguments = ["-GHealthFixture", "fresh", "-GHealthBackground", "classic"]
+        app.launch()
+        let classicMonitor = app.buttons["monitor-health-link"]
+        XCTAssertTrue(classicMonitor.waitForExistence(timeout: 8))
+        let classicShot = try XCTUnwrap(app.screenshot().image.cgImage)
+        let classicScale = CGFloat(classicShot.width) / app.frame.width
+        let classicSample = try Self.pixel(classicShot, at: CGPoint(x: classicMonitor.frame.maxX - 24, y: classicMonitor.frame.minY + 12), scale: classicScale)
+        XCTAssertLessThan(abs(classicSample.blue - classicSample.red), 0.05)
+        app.terminate()
+
+        // 2. Night ridge blends cards with violet tint; Activities sheet and Health tab stay neutral slate.
+        app.launchArguments = ["-GHealthFixture", "fresh", "-GHealthBackground", "ridge"]
+        app.launch()
+        let ridgeMonitor = app.buttons["monitor-health-link"]
+        XCTAssertTrue(ridgeMonitor.waitForExistence(timeout: 8))
+        let ridgeReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let img = app.screenshot().image.cgImage,
+                  let px = try? Self.pixel(img, at: CGPoint(x: ridgeMonitor.frame.maxX - 24, y: ridgeMonitor.frame.minY + 12),
+                                           scale: CGFloat(img.width) / app.frame.width) else { return false }
+            return px.blue - px.green > 0.05
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [ridgeReady], timeout: 8), .completed)
+        let ridgeShot = try XCTUnwrap(app.screenshot().image.cgImage)
+        let ridgeScale = CGFloat(ridgeShot.width) / app.frame.width
+        let ridgeCard = try Self.pixel(ridgeShot, at: CGPoint(x: ridgeMonitor.frame.maxX - 24, y: ridgeMonitor.frame.minY + 12), scale: ridgeScale)
+        let ridgeRim = try Self.pixel(ridgeShot, at: CGPoint(x: ridgeMonitor.frame.midX, y: ridgeMonitor.frame.minY + 0.5), scale: ridgeScale)
+        XCTAssertGreaterThan(ridgeCard.blue, ridgeCard.green + 0.05)
+        XCTAssertGreaterThan(ridgeRim.luminance, ridgeCard.luminance + 0.01)
+
+        // The Health tab sits on Night ridge's echo, so its status card takes the violet veil too (background-spec.md §15).
+        app.buttons["tab-health"].tap()
+        let healthStatus = app.descendants(matching: .any)["health-status"]
+        XCTAssertTrue(healthStatus.waitForExistence(timeout: 5))
+        let healthShot = try XCTUnwrap(app.screenshot().image.cgImage)
+        let healthScale = CGFloat(healthShot.width) / app.frame.width
+        let healthCard = try Self.pixel(healthShot, at: CGPoint(x: healthStatus.frame.maxX - 16, y: healthStatus.frame.minY + 12), scale: healthScale)
+        XCTAssertGreaterThan(healthCard.blue, healthCard.green + 0.02)
+        app.terminate()
+
+        // 3. Recovery glow card tint follows the Mac's Recovery band (high teal-green, medium amber, low rose, calibrating slate).
+        for fixture in ["fresh", "background_medium", "background_low", "calibrating"] {
+            app.launchArguments = ["-GHealthFixture", fixture, "-GHealthBackground", "glow"]
+            app.launch()
+            let monitor = app.buttons["monitor-health-link"]
+            XCTAssertTrue(monitor.waitForExistence(timeout: 8))
+            Thread.sleep(forTimeInterval: 0.6)
+            let shot = try XCTUnwrap(app.screenshot().image.cgImage)
+            let scale = CGFloat(shot.width) / app.frame.width
+            let sample = try Self.pixel(shot, at: CGPoint(x: monitor.frame.maxX - 24, y: monitor.frame.minY + 12), scale: scale)
+            switch fixture {
+            case "fresh":
+                XCTAssertGreaterThan(sample.green, sample.red + 0.02, fixture)
+            case "background_medium":
+                XCTAssertGreaterThan(sample.red, sample.blue + 0.04, fixture)
+            case "background_low":
+                XCTAssertGreaterThan(sample.red, sample.green + 0.04, fixture)
+            default:
+                XCTAssertLessThan(abs(sample.red - sample.blue), 0.05, fixture)
+            }
+            app.terminate()
+        }
+
+        // 4. Reduce Transparency draws opaque Option 2 tinted fill with no rim light.
+        app.launchArguments = ["-GHealthFixture", "fresh", "-GHealthBackground", "ridge", "-GHealthReduceTransparency"]
+        app.launch()
+        let rtMonitor = app.buttons["monitor-health-link"]
+        XCTAssertTrue(rtMonitor.waitForExistence(timeout: 8))
+        let rtShot = try XCTUnwrap(app.screenshot().image.cgImage)
+        let rtScale = CGFloat(rtShot.width) / app.frame.width
+        let rtCard = try Self.pixel(rtShot, at: CGPoint(x: rtMonitor.frame.maxX - 24, y: rtMonitor.frame.minY + 12), scale: rtScale)
+        let rtRim = try Self.pixel(rtShot, at: CGPoint(x: rtMonitor.frame.midX, y: rtMonitor.frame.minY + 0.5), scale: rtScale)
+        XCTAssertGreaterThan(rtCard.blue, rtCard.green + 0.05)
+        XCTAssertLessThan(abs(rtRim.luminance - rtCard.luminance), 0.015)
+        app.terminate()
+
+        // 5. MOSTLY IN RANGE (C4) uses text2 (brighter than neutral) on both Classic and art.
+        for bg in ["classic", "ridge"] {
+            app.launchArguments = ["-GHealthFixture", "honest", "-GHealthBackground", bg]
+            app.launch()
+            let monitor = app.buttons["monitor-health-link"]
+            XCTAssertTrue(monitor.waitForExistence(timeout: 8))
+            XCTAssertTrue(monitor.label.contains("mostly in range"))
+            let shot = try XCTUnwrap(app.screenshot().image.cgImage)
+            let scale = CGFloat(shot.width) / app.frame.width
+            // Sample the MOSTLY IN RANGE label band (x: minX+54..maxX-16, y: minY+48..minY+60) for peak glyph luminance.
+            var peak = 0.0
+            for y in stride(from: monitor.frame.minY + 46, through: monitor.frame.minY + 62, by: 1) {
+                for x in stride(from: monitor.frame.minX + 52, through: monitor.frame.maxX - 16, by: 1) {
+                    let px = try Self.pixel(shot, at: CGPoint(x: x, y: y), scale: scale)
+                    if px.luminance > peak { peak = px.luminance }
+                }
+            }
+            // text2 (#A4A8AB) luminance is ~0.39; neutral (#848586) is ~0.23.
+            XCTAssertGreaterThan(peak, 0.32, "MOSTLY IN RANGE on \(bg) should render in text2, got peak lum \(peak)")
+            app.terminate()
+        }
+    }
+
+    @MainActor private static func glowBrightnessSwing(in app: XCUIApplication) throws -> Double {
+        let dial = app.buttons["recovery-link"]
+        XCTAssertTrue(dial.waitForExistence(timeout: 8))
+        let point = CGPoint(x: dial.frame.midX - 63, y: dial.frame.minY - 16)
+        let width = app.frame.width
+        var brightness: [Double] = []
+        for _ in 0..<8 {
+            let screenshot = try XCTUnwrap(app.screenshot().image.cgImage)
+            brightness.append(try pixel(screenshot, at: point, scale: CGFloat(screenshot.width) / width).luminance)
+            Thread.sleep(forTimeInterval: 0.55)
+        }
+        return (brightness.max() ?? 0) - (brightness.min() ?? 0)
+    }
+
+    private static func pixel(_ image: CGImage, at point: CGPoint, scale: CGFloat) throws -> (red: Double, green: Double, blue: Double, luminance: Double) {
+        let crop = CGRect(x: Int(point.x * scale), y: Int(point.y * scale), width: 1, height: 1)
+        let pixel = try XCTUnwrap(image.cropping(to: crop))
+        var rgba = [UInt8](repeating: 0, count: 4)
+        try rgba.withUnsafeMutableBytes { buffer in
+            let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+            let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                                                  bytesPerRow: 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        }
+        let rgb = rgba.prefix(3).map { Double($0) / 255 }
+        let linear = rgb.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+        return (rgb[0], rgb[1], rgb[2], 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2])
+    }
+
     @MainActor func testSleepEditFlow() {
         continueAfterFailure = false
         let app = sleepApp("detail")
@@ -47,7 +392,7 @@ final class GHealthUITests: XCTestCase {
         settle.buttons["back-button"].tap()
         let settledTile = settle.buttons["tile-sleep_performance"]
         reveal(settledTile, in: settle)
-        XCTAssertTrue(settledTile.label.contains("88"))
+        XCTAssertTrue(settledTile.label.contains("91"))
         XCTAssertTrue(settle.buttons["tile-hours"].label.contains("6:31"))
         capture("sleep-edit-short-settled-home", app: settle)
         settle.terminate()
@@ -135,7 +480,7 @@ final class GHealthUITests: XCTestCase {
             app.buttons["back-button"].tap()
             let tile = app.buttons["tile-sleep_performance"]
             reveal(tile, in: app)
-            XCTAssertEqual(tile.label.contains("94"), key == "rollback")
+            XCTAssertEqual(tile.label.contains("95"), key == "rollback")
             if key == "waiting" { XCTAssertTrue(tile.waitForLabel(containing: "updating", timeout: 5)) }
             XCTAssertTrue(app.buttons["tile-hours"].label.contains(hours))
             capture("sleep-edit-short-\(key)-home", app: app)
@@ -214,7 +559,7 @@ final class GHealthUITests: XCTestCase {
         reveal(row, in: app)
         XCTAssertEqual(row.label, "Unstaged, 15 percent, 1 hour 12 minutes")
         let chart = app.descendants(matching: .any)["hypnogram"]
-        XCTAssertEqual(chart.value as? String, "Unstaged 06:29 to 07:41, 72 minutes")
+        XCTAssertEqual(chart.value as? String, "Unstaged 06:29 to 07:41, 72 minutes; Fitbit resting heart rate, 56 beats per minute")
         capture("sleep-unstaged-card", app: app)
         row.tap()
         XCTAssertTrue(row.isSelected)
@@ -261,7 +606,7 @@ final class GHealthUITests: XCTestCase {
         capture("fresh-home-2", app: app)
         scrollPage(app, up: true)
         capture("fresh-home-3", app: app)
-        let tiles = ["hrv", "sleep_performance", "hours", "resting_hr", "steps"].map { app.buttons["tile-\($0)"] }
+        let tiles = ["hrv", "sleep_performance", "hours", "non_rem_hr", "steps"].map { app.buttons["tile-\($0)"] }
         XCTAssertTrue(tiles.allSatisfy { $0.exists })
         XCTAssertEqual(tiles.map { $0.frame.minY }, tiles.map { $0.frame.minY }.sorted())
         scrollPage(app, up: false)
@@ -290,6 +635,8 @@ final class GHealthUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["strain-screen"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Strain, 12.8 of 21, moderate, so far")).firstMatch.exists)
         XCTAssertTrue(app.buttons["contributor-zones_1_3"].exists)
+        XCTAssertTrue(app.buttons["contributor-strength"].exists)
+        XCTAssertTrue(app.buttons["contributor-steps"].label.contains("since midnight"))
         XCTAssertTrue(app.staticTexts["SO FAR"].exists)
         XCTAssertTrue(app.staticTexts["EXPLORE MY STRAIN"].exists)
         capture("fresh-strain", app: app)
@@ -372,12 +719,12 @@ final class GHealthUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["trend-view-screen"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["metric-picker"].label, "Heart Rate Variability")
         app.buttons["metric-picker"].tap()
-        XCTAssertTrue(app.buttons["metric-resting_hr"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["metric-non_rem_hr"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["metric-hrv"].isSelected)
         capture("fresh-metric-sheet", app: app)
-        app.buttons["metric-resting_hr"].tap()
-        XCTAssertTrue(app.buttons["metric-resting_hr"].waitForNonExistence(timeout: 5))
-        XCTAssertEqual(app.buttons["metric-picker"].label, "Resting Heart Rate")
+        app.buttons["metric-non_rem_hr"].tap()
+        XCTAssertTrue(app.buttons["metric-non_rem_hr"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["metric-picker"].label, "Non-REM Heart Rate")
         app.buttons["back-button"].tap()
         app.buttons["tab-more"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["more-screen"].waitForExistence(timeout: 5))
@@ -604,7 +951,11 @@ final class GHealthUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.scrollViews["component-gallery"].waitForExistence(timeout: 15))
         let heading = app.staticTexts["gallery-heading-Missing values"]
-        for _ in 0..<40 where !(heading.isHittable && heading.frame.minY < app.frame.midY) { scrollPage(app, up: true) }
+        for _ in 0..<40 where !heading.isHittable { scrollPage(app, up: true) }
+        XCTAssertTrue(heading.isHittable)
+        if heading.frame.minY >= app.frame.midY {
+            scrollPage(app, up: true, distance: 0.25)
+        }
         XCTAssertTrue(heading.isHittable)
         capture("missing-gallery", app: app)
         app.terminate()
@@ -897,11 +1248,12 @@ final class GHealthUITests: XCTestCase {
         capture("health-attention-home", app: app)
         let homeLabel = app.buttons["monitor-health-link"].label
         app.buttons["tab-health"].tap()
-        XCTAssertTrue(app.buttons["vital-resting_hr"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["vital-non_rem_hr"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts[message].exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "vitals_outside_range").firstMatch.exists)
         capture("health-attention", app: app)
         XCTAssertTrue(homeLabel.hasSuffix(phrase))
-        XCTAssertTrue(app.buttons["vital-resting_hr"].label.hasSuffix(phrase))
+        XCTAssertTrue(app.buttons["vital-non_rem_hr"].label.hasSuffix(phrase))
         XCTAssertTrue(app.descendants(matching: .any)["health-status"].label.hasSuffix(phrase))
         XCTAssertFalse(app.buttons["vital-hrv_rmssd"].label.hasSuffix(phrase))
         app.terminate()
@@ -912,10 +1264,188 @@ final class GHealthUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts[message].exists)
         XCTAssertFalse(app.buttons["monitor-health-link"].label.contains(phrase))
         app.buttons["tab-health"].tap()
-        XCTAssertTrue(app.buttons["vital-resting_hr"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["vital-non_rem_hr"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts[message].exists)
-        XCTAssertFalse(app.buttons["vital-resting_hr"].label.contains(phrase))
+        XCTAssertFalse(app.buttons["vital-non_rem_hr"].label.contains(phrase))
         capture("health-one-night", app: app)
+        app.terminate()
+    }
+
+    @MainActor func testHRVTrend() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let tile = app.buttons["vital-hrv_trend"]
+        let skin = app.buttons["vital-skin_temp_deviation"]
+        let status = app.descendants(matching: .any)["health-status"]
+        let banner = app.descendants(matching: .any).matching(identifier: "vitals_outside_range").firstMatch
+        let sentence = app.staticTexts["Your 7-day HRV average is below your usual range. 6 of 7 days have data."]
+        let cases = [
+            ("fresh", "within", "52.7 milliseconds, within typical range 47.0 to 57.4"),
+            ("hrv_trend_below", "below", "46.1 milliseconds, below typical range 48.5 to 62.7"),
+            ("hrv_trend_building", "building", "54.9 milliseconds, building baseline"),
+            ("hrv_trend_few_nights", "few-nights", "no data, 3 of 7 nights")
+        ]
+        for style in ["ridge", "classic"] {
+            var freshStatus = ""
+            for (fixture, state, label) in cases {
+                app.launchArguments = ["-GHealthFixture", fixture, "-GHealthBackground", style]
+                app.launch()
+                XCTAssertTrue(app.buttons["tab-health"].waitForExistence(timeout: 15))
+                app.buttons["tab-health"].tap()
+                XCTAssertTrue(tile.waitForExistence(timeout: 5))
+                XCTAssertEqual(tile.label, "HRV 7-day average, " + label)
+                XCTAssertGreaterThan(tile.frame.minX, skin.frame.minX)
+                XCTAssertEqual(tile.frame.minY, skin.frame.minY, accuracy: 1)
+                XCTAssertFalse(banner.exists)
+                if fixture == "fresh" { freshStatus = status.label }
+                XCTAssertFalse(freshStatus.isEmpty)
+                XCTAssertEqual(status.label, freshStatus)
+                capture("hrv-trend-\(style)-\(state)", app: app)
+                if fixture == "hrv_trend_below" {
+                    tile.tap()
+                    XCTAssertTrue(app.descendants(matching: .any)["trend-view-screen"].waitForExistence(timeout: 5))
+                    XCTAssertEqual(app.buttons["metric-picker"].label, "Heart Rate Variability")
+                    XCTAssertTrue(app.buttons["range-W"].isSelected)
+                    XCTAssertTrue(sentence.waitForExistence(timeout: 5))
+                    capture("hrv-trend-\(style)-week-below", app: app)
+                    if style == "classic" {
+                        app.buttons["range-prev"].tap()
+                        let oldWeek = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Your average HRV over these 7 days")).firstMatch
+                        XCTAssertTrue(oldWeek.waitForExistence(timeout: 5))
+                        XCTAssertFalse(sentence.exists)
+                        app.buttons["range-next"].tap()
+                        XCTAssertTrue(sentence.waitForExistence(timeout: 5))
+                        app.buttons["range-M"].tap()
+                        let month = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Your average HRV over these 30 days")).firstMatch
+                        XCTAssertTrue(month.waitForExistence(timeout: 5))
+                        XCTAssertFalse(sentence.exists)
+                    }
+                }
+                app.terminate()
+            }
+        }
+
+        app.launchArguments = ["-GHealthFixture", "hrv_trend_few_nights", "-GHealthBackground", "ridge", "-GHealthAccessibility5"]
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-health"].waitForExistence(timeout: 15))
+        app.buttons["tab-health"].tap()
+        reveal(tile, in: app)
+        XCTAssertEqual(tile.frame.minX, skin.frame.minX, accuracy: 1)
+        XCTAssertGreaterThan(tile.frame.minY, skin.frame.maxY)
+        XCTAssertEqual(tile.label, "HRV 7-day average, no data, 3 of 7 nights")
+        capture("hrv-trend-ridge-few-nights-ax5", app: app)
+        app.terminate()
+    }
+
+    @MainActor func testHRVTrendUsesMacWindow() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let tile = app.buttons["vital-hrv_trend"]
+        app.launchArguments = ["-GHealthFixture", "engine_odd"]
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-health"].waitForExistence(timeout: 15))
+        app.buttons["tab-health"].tap()
+        XCTAssertTrue(tile.waitForExistence(timeout: 5))
+        XCTAssertTrue(tile.label.hasPrefix("HRV 10-day average,"), tile.label)
+        tile.tap()
+        let fallback = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Your average HRV over these 7 days")).firstMatch
+        XCTAssertTrue(fallback.waitForExistence(timeout: 5))
+        app.terminate()
+
+        app.launchArguments = ["-GHealthFixture", "engine_none"]
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-health"].waitForExistence(timeout: 15))
+        app.buttons["tab-health"].tap()
+        XCTAssertTrue(app.buttons["vital-skin_temp_deviation"].waitForExistence(timeout: 5))
+        XCTAssertFalse(tile.exists)
+        app.terminate()
+    }
+
+    @MainActor func testWeekReview() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let card = app.buttons["week-review-card"]
+        let any = app.descendants(matching: .any)
+        func open(_ extra: [String]) {
+            app.launchArguments = ["-GHealthFixture", "fresh"] + extra
+            app.launch()
+            XCTAssertTrue(app.buttons["tab-trends"].waitForExistence(timeout: 15))
+            app.buttons["tab-trends"].tap()
+            XCTAssertTrue(any["trends-screen"].waitForExistence(timeout: 10))
+        }
+        func sheet(last: Bool) {
+            card.tap()
+            XCTAssertTrue(any["week-tile-sleep"].waitForExistence(timeout: 10))
+            if last {
+                app.buttons["week-last"].tap()
+                XCTAssertTrue(any["week-span"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.staticTexts["Mon 2 – Sun 8 Mar"].waitForExistence(timeout: 5))
+            }
+        }
+
+        for style in ["ridge", "classic"] {
+            open(["-GHealthBackground", style])
+            XCTAssertTrue(card.waitForExistence(timeout: 10))
+            XCTAssertEqual(card.label, "Week in review, Monday 9 to Sunday 15 March, so far. 5 days left. 0 of 3 targets met so far. Sleep, 1 of 5 nights. Zone minutes, 2 hours 25 of 2 hours 30. Strength, 0 of 2 days.")
+            XCTAssertLessThan(card.frame.maxY, app.buttons["metric-picker"].frame.minY)
+            capture("week-review-\(style)-card", app: app)
+            sheet(last: false)
+            XCTAssertEqual(any["week-headline"].label, "5 days left. 0 of 3 targets met so far.")
+            XCTAssertEqual(any["week-tile-sleep"].label, "Sleep, 1 of 5 nights of 7 h or more, so far")
+            XCTAssertEqual(any["week-tile-activity"].label, "Zone minutes, 2 hours 25 of 2 hours 30, so far")
+            XCTAssertTrue(app.staticTexts["VS SAME DAYS LAST WEEK"].exists)
+            capture("week-review-\(style)-this-week", app: app)
+            app.buttons["week-last"].tap()
+            XCTAssertTrue(app.staticTexts["Mon 2 – Sun 8 Mar"].waitForExistence(timeout: 5))
+            XCTAssertEqual(any["week-headline"].label, "1 of 3 targets met.")
+            XCTAssertEqual(any["week-tile-sleep"].label, "Sleep, 4 of 5 nights of 7 h or more, no data, 1 night missing")
+            XCTAssertEqual(any["week-tile-activity"].label, "Zone minutes, 3 hours 42 of 2 hours 30, met")
+            XCTAssertEqual(any["week-tile-strength"].label, "Strength, 0 of 2 days, not met")
+            XCTAssertEqual(any["week-tile-workouts"].label, "Workouts, 4, week before 5. Kickboxing 2, Boxing 1, Walking 1")
+            XCTAssertTrue(app.staticTexts["VS WEEK BEFORE"].exists)
+            XCTAssertEqual(any["week-strip-note"].label, "Averages leave out 1 missing night.")
+            capture("week-review-\(style)-last-week", app: app)
+            app.buttons["week-this"].tap()
+            XCTAssertTrue(app.staticTexts["Mon 9 – Sun 15 Mar · so far"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+
+        open(["-GHealthBackground", "ridge", "-GHealthWeekFixture", "empty"])
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        capture("week-review-ridge-no-data-card", app: app)
+        sheet(last: true)
+        XCTAssertEqual(any["week-headline"].label, "No data this week.")
+        XCTAssertEqual(any["week-tile-sleep"].label, "Sleep, 0 of 5 nights of 7 h or more, no data, 7 nights missing")
+        XCTAssertEqual(any["week-tile-activity"].label, "Zone minutes, no data of 2 hours 30, no data, 7 days missing")
+        XCTAssertEqual(any["week-strip-note"].label, "No nights or days recorded this week.")
+        capture("week-review-ridge-no-data", app: app)
+        app.terminate()
+
+        open(["-GHealthBackground", "ridge", "-GHealthReduceTransparency"])
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        sheet(last: true)
+        capture("week-review-ridge-reduce-transparency", app: app)
+        app.terminate()
+
+        open(["-GHealthWeekFixture", "missing"])
+        XCTAssertTrue(app.buttons["metric-picker"].waitForExistence(timeout: 5))
+        XCTAssertFalse(card.waitForExistence(timeout: 2))
+        app.terminate()
+
+        open(["-GHealthWeekFixture", "offline"])
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Needs a connection to your Mac"].waitForExistence(timeout: 5))
+        card.tap()
+        XCTAssertTrue(app.buttons["week-retry"].waitForExistence(timeout: 5))
+        app.terminate()
+
+        open(["-GHealthBackground", "ridge", "-GHealthAccessibility5", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        capture("week-review-ridge-ax5-card", app: app)
+        sheet(last: true)
+        let workouts = any["week-tile-workouts"]
+        XCTAssertGreaterThan(workouts.frame.minY, any["week-tile-strength"].frame.maxY)
+        capture("week-review-ridge-ax5-last-week", app: app)
         app.terminate()
     }
 
@@ -990,7 +1520,8 @@ final class GHealthUITests: XCTestCase {
         open("stale", clock: "2026-03-10T15:00:00Z")
         XCTAssertFalse(app.staticTexts["now"].exists)
         XCTAssertTrue(app.staticTexts["52m"].exists)
-        XCTAssertTrue(app.staticTexts["14:08 · 64%"].exists)
+        XCTAssertTrue(app.staticTexts["14:08"].exists)
+        XCTAssertFalse(app.staticTexts["14:08 · 64%"].exists)
         XCTAssertTrue(labelled("==", "Recovery, 73%, as of 14:08").exists)
         capture("widgets-stale-download", app: app)
         app.terminate()
@@ -1022,8 +1553,10 @@ final class GHealthUITests: XCTestCase {
         let rating = ratingApp("ask", extra: ["-GHealthAccessibility5", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         XCTAssertTrue(rating.descendants(matching: .any)["rating-sheet"].waitForExistence(timeout: 15))
         capture("rating-ask-ax5", app: rating)
-        reveal(rating.buttons["rating-10"], in: rating)
-        XCTAssertTrue(rating.buttons["rating-10"].isHittable)
+        let meter = rating.descendants(matching: .any)["rating-meter"]
+        reveal(meter, in: rating)
+        XCTAssertTrue(meter.isHittable)
+        XCTAssertTrue(rating.staticTexts["Your rating stays on your Mac. It doesn't change Strain."].isHittable)
         capture("rating-ask-ax5-2", app: rating)
         rating.terminate()
         let app = XCUIApplication()
@@ -1148,7 +1681,7 @@ final class GHealthUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Saved on your phone.")).firstMatch.exists)
         capture("activity-flow-pending", app: app)
         app.buttons["back-button"].tap()
-        XCTAssertTrue(app.staticTexts["WAITING FOR MAC"].exists)
+        XCTAssertTrue(app.staticTexts["PENDING"].exists)
         let pending = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS[c] %@", "workout-link-", "Boxing")).firstMatch
         reveal(pending, in: app)
         pending.tap()
@@ -1161,7 +1694,7 @@ final class GHealthUITests: XCTestCase {
         delete.tap()
         app.alerts.buttons["Delete"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["today-screen"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["WAITING FOR MAC"].exists)
+        XCTAssertFalse(app.staticTexts["PENDING"].exists)
         app.terminate()
     }
 
@@ -1276,7 +1809,7 @@ final class GHealthUITests: XCTestCase {
         capture("activity-too-short", app: app)
         XCTAssertTrue(toast.waitForNonExistence(timeout: 6))
         XCTAssertFalse(app.buttons["activity-live-row"].exists)
-        XCTAssertFalse(app.staticTexts["WAITING FOR MAC"].exists)
+        XCTAssertFalse(app.staticTexts["PENDING"].exists)
         app.terminate()
     }
 
@@ -1320,11 +1853,58 @@ final class GHealthUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["live-widget-preview"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.descendants(matching: .any)["live-activity-view"].exists)
+        XCTAssertTrue(app.staticTexts["EST. STRAIN"].firstMatch.exists)
         capture("activity-d", app: app)
         scrollPage(app, up: true)
         XCTAssertTrue(app.descendants(matching: .any)["live-island-preview"].exists)
         capture("activity-island", app: app)
         app.terminate()
+    }
+
+    @MainActor func testLiveEnded() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        let elements = app.descendants(matching: .any)
+        let lock = elements["live-activity-view"].firstMatch
+        app.launchArguments = ["-GHealthWidgetPreview", "live"]
+        app.launch()
+        XCTAssertTrue(lock.waitForExistence(timeout: 15))
+        let liveHeight = lock.frame.height
+        XCTAssertTrue(lock.descendants(matching: .any)["live-activity-bpm"].firstMatch.exists)
+        app.terminate()
+
+        for (preview, note, strain) in [
+            ("live_ended", "Saved on your phone. Final Strain comes from your Mac.", "7.9"),
+            ("live_ended_no_strain", "Saved on your phone. Strain needs your Mac.", "—")
+        ] {
+            app.launchArguments = ["-GHealthWidgetPreview", preview]
+            app.launch()
+            XCTAssertTrue(lock.waitForExistence(timeout: 15))
+            let content = lock.descendants(matching: .any)
+            XCTAssertFalse(content["live-activity-bpm"].firstMatch.exists)
+            XCTAssertFalse(content["live-activity-zone-meter"].firstMatch.exists)
+            XCTAssertEqual(content["live-activity-sport"].firstMatch.label, "Boxing")
+            XCTAssertEqual(content["live-activity-status"].firstMatch.label, "Ended")
+            XCTAssertEqual(content["live-activity-note"].firstMatch.label, note)
+            XCTAssertEqual(lock.frame.height, liveHeight, accuracy: 0.5)
+            XCTAssertTrue(lock.staticTexts["23:14"].exists)
+            XCTAssertTrue(lock.staticTexts[strain].exists)
+            XCTAssertTrue(lock.staticTexts["146"].exists)
+            print("LIVE_ENDED_HEIGHT \(preview)=\(lock.frame.height) live=\(liveHeight)")
+            capture("live-ended-\(preview)", app: app)
+
+            scrollPage(app, up: true)
+            let island = elements["live-island-preview"].firstMatch
+            let compact = island.descendants(matching: .any)
+            XCTAssertEqual(compact["live-island-bpm"].firstMatch.label, "Ended")
+            XCTAssertEqual(compact["live-island-minimal"].firstMatch.label, "Ended")
+            XCTAssertTrue(island.staticTexts["23:14"].firstMatch.exists)
+            let expanded = compact["live-island-expanded"].firstMatch
+            XCTAssertEqual(expanded.descendants(matching: .any)["live-activity-sport"].firstMatch.label, "Boxing")
+            XCTAssertFalse(expanded.descendants(matching: .any)["live-activity-note"].firstMatch.exists)
+            capture("live-ended-\(preview)-island", app: app)
+            app.terminate()
+        }
     }
 
     @MainActor func testLiveHeartStates() {
@@ -1392,13 +1972,14 @@ final class GHealthUITests: XCTestCase {
                 XCTAssertEqual(elements["activity-bpm"].firstMatch.label, "No heart rate")
                 XCTAssertEqual(elements["activity-zone-label"].firstMatch.label, "Zone unknown")
                 XCTAssertEqual(elements["activity-zones45"].firstMatch.label, "—")
-                XCTAssertEqual(elements["activity-ring-caption"].firstMatch.label, "Activity Strain")
+                XCTAssertEqual(elements["activity-ring-caption"].firstMatch.label, "Est. Activity Strain")
                 capture("live-hr-app-no-hr", app: app)
             case (_, "boxing_23m"):
                 XCTAssertNotNil(elements["activity-zone-label"].firstMatch.label.range(of: "^Zone [0-5]$", options: .regularExpression))
                 XCTAssertNotNil(elements["activity-zones45"].firstMatch.label.range(of: "^[0-9]+:[0-9]{2}$", options: .regularExpression))
                 app.buttons["activity-minimise"].tap()
                 XCTAssertTrue(app.buttons["activity-live-row"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["activity-live-row"].label.contains("estimated activity strain"))
                 XCTAssertTrue(app.buttons["activity-live-row"].label.hasSuffix(" bpm"))
             default:
                 XCTAssertEqual(elements["activity-ring-caption"].firstMatch.label, "Paused")
@@ -1428,6 +2009,22 @@ final class GHealthUITests: XCTestCase {
         app.terminate()
     }
 
+    @MainActor func testLoadAwareStrainTargetShowsMacRange() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-GHealthFixture", "strain_load"]
+        app.launch()
+        XCTAssertTrue(app.buttons["strain-link"].waitForExistence(timeout: 15))
+        app.buttons["strain-link"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["strain-screen"].waitForExistence(timeout: 5))
+        let insight = app.staticTexts["insight-text"]
+        reveal(insight, in: app)
+        XCTAssertTrue(insight.label.hasPrefix("Today's target is 0.0 to 1.5"))
+        XCTAssertTrue(insight.label.contains("You are above it."))
+        capture("strain-load-insight", app: app)
+        app.terminate()
+    }
+
     @MainActor func testSparseStrainShowsScoreAndCoverageWithoutTargetVerdict() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -1437,6 +2034,7 @@ final class GHealthUITests: XCTestCase {
         app.buttons["strain-link"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["strain-screen"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Strain, 0.2 of 21")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["contributor-strength"].exists)
         let insight = app.staticTexts["insight-text"]
         reveal(insight, in: app)
         XCTAssertTrue(insight.label.contains("target is"))
@@ -1500,16 +2098,16 @@ final class GHealthUITests: XCTestCase {
             let hours = app.buttons["contributor-sleep_performance"]
             XCTAssertEqual(hours.label, "HOURS VS. NEEDED, \(composite ? 94 : 93)%, optimal")
             if composite {
-                XCTAssertEqual(app.staticTexts["insight-text"].label, "Your Sleep Performance is sufficient. You got 7:24 of the 7:52 you needed. Irregular bed and wake times and time awake in bed lowered it.")
+                XCTAssertEqual(app.staticTexts["insight-text"].label, "Your Sleep Performance is sufficient. You got 7:24 of the 7:52 you needed. Changes in when you slept and woke, plus time awake in bed, lowered it.")
             }
             capture("\(set)-sleep", app: app)
 
             app.buttons["info-button"].tap()
             let total = app.descendants(matching: .any)["sleep-performance-total"]
             let hoursScale = app.descendants(matching: .any)["scale-hours"]
+            reveal(total, in: app)
+            XCTAssertEqual(total.value as? String, "\(score)%")
             if composite {
-                reveal(total, in: app)
-                XCTAssertEqual(total.value as? String, "84%")
                 for (label, value) in [
                     ("Hours vs. needed, 94% · 70% weight", "+65.8"),
                     ("Consistency, 52% · 15% weight", "+7.8"),
@@ -1528,7 +2126,6 @@ final class GHealthUITests: XCTestCase {
             } else {
                 reveal(hoursScale, in: app)
                 XCTAssertTrue(hoursScale.label.hasPrefix("Hours vs. needed, 93%."))
-                XCTAssertFalse(total.exists)
                 capture("fresh-sleep-sheet", app: app)
             }
             app.buttons["sheet-close"].tap()
@@ -1537,8 +2134,7 @@ final class GHealthUITests: XCTestCase {
             let tile = app.buttons["tile-sleep_performance"]
             reveal(tile, in: app)
             if composite {
-                XCTAssertTrue(tile.label.contains("84%, down"), tile.label)
-                XCTAssertTrue(tile.label.hasSuffix("86%"), tile.label)
+                XCTAssertEqual(tile.label, "Sleep Performance, 84%, versus prior 30 days average 86%")
             }
             capture("\(set)-home-dashboard", app: app)
             if composite {
@@ -1554,6 +2150,138 @@ final class GHealthUITests: XCTestCase {
         let widgetScore = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Sleep, 84%")).firstMatch
         XCTAssertTrue(widgetScore.waitForExistence(timeout: 15))
         app.terminate()
+    }
+
+    @MainActor func testHonestSleepAndHealthReadMacVitals() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-GHealthFixture", "honest"]
+        app.launch()
+
+        let monitor = app.buttons["monitor-health-link"]
+        XCTAssertTrue(monitor.waitForExistence(timeout: 15))
+        XCTAssertTrue(monitor.label.contains("mostly in range, 4 of 5 metrics"), monitor.label)
+        monitor.tap()
+        let status = app.descendants(matching: .any)["health-status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.label.hasPrefix("MOSTLY IN RANGE, Non-REM heart rate was above its typical range last night."), status.label)
+        let oxygen = app.buttons["vital-spo2"]
+        XCTAssertTrue(oxygen.label.contains("96.4 percent"), oxygen.label)
+        XCTAssertTrue(oxygen.label.contains("95.8% to 97.6%"), oxygen.label)
+
+        app.buttons["tab-home"].tap()
+        app.buttons["sleep-link"].tap()
+        app.buttons["info-button"].tap()
+        XCTAssertTrue(app.buttons["sheet-close"].waitForExistence(timeout: 5))
+        for section in ["SLEEPING HEART RATE", "BLOOD OXYGEN", "OVERNIGHT HRV"] {
+            reveal(app.staticTexts[section], in: app)
+            XCTAssertTrue(app.staticTexts[section].isHittable)
+        }
+        let deepSleepHRV = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND value == %@", "Deep sleep HRV", "61 ms")).firstMatch
+        XCTAssertTrue(deepSleepHRV.exists)
+
+        app.buttons["sheet-close"].tap()
+        let chart = app.descendants(matching: .any)["hypnogram"]
+        reveal(chart, in: app)
+        XCTAssertTrue((chart.value as? String)?.contains("Fitbit resting heart rate, 56 beats per minute") == true)
+    }
+
+    @MainActor func testHonestComparisonsAndTrendsUseDayStatus() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-GHealthFixture", "honest"]
+        app.launch()
+        XCTAssertTrue(app.buttons["sleep-link"].waitForExistence(timeout: 15))
+
+        let hrv = app.buttons["tile-hrv"]
+        reveal(hrv, in: app)
+        XCTAssertTrue(hrv.label.contains("54 ms, same versus"), hrv.label)
+        let heartRate = app.buttons["tile-non_rem_hr"]
+        reveal(heartRate, in: app)
+        XCTAssertTrue(heartRate.label.contains("59 bpm, up versus"), heartRate.label)
+        let steps = app.buttons["tile-steps"]
+        reveal(steps, in: app)
+        XCTAssertEqual(steps.label, "Steps, 6,904, versus prior 30 days average 8,190")
+        capture("honest-home-dashboard", app: app)
+
+        reveal(hrv, in: app)
+        hrv.tap()
+        XCTAssertTrue(app.staticTexts["Your 7-day HRV average is within your usual range. 6 of 7 days have data."].waitForExistence(timeout: 5))
+        let chart = app.descendants(matching: .any)["trend-chart"]
+        let key = app.staticTexts["Not final: in progress, calibrating or low data"]
+        XCTAssertFalse(key.exists)
+        capture("honest-trends-hrv", app: app)
+
+        app.buttons["back-button"].tap()
+        app.buttons["tab-trends"].tap()
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        XCTAssertTrue((chart.value as? String)?.contains("7 Mar, 10 Mar") == true)
+        capture("honest-trends-recovery", app: app)
+        app.buttons["metric-picker"].tap()
+        let strain = app.buttons["metric-strain"]
+        reveal(strain, in: app)
+        strain.tap()
+        let average = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Your average day strain over these 7 days was 11.3.")).firstMatch
+        XCTAssertTrue(average.waitForExistence(timeout: 5))
+        XCTAssertTrue(average.label.contains("Today is still in progress and isn't in the average."))
+        XCTAssertTrue(key.exists)
+        XCTAssertTrue((chart.value as? String)?.contains("7 Mar, 10 Mar") == true)
+        capture("honest-trends-strain", app: app)
+
+        app.buttons["range-M"].tap()
+        let month = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "That's about the same as the 30 days before.")).firstMatch
+        XCTAssertTrue(month.waitForExistence(timeout: 5))
+        capture("honest-trends-strain-month", app: app)
+
+        app.terminate()
+        app.launch()
+        let strainDial = app.buttons["strain-link"]
+        XCTAssertTrue(strainDial.waitForExistence(timeout: 15))
+        strainDial.tap()
+        let weekly = app.buttons["weekly-trend-strain"]
+        reveal(weekly, in: app)
+        XCTAssertTrue(key.exists)
+        capture("honest-weekly-strain", app: app)
+    }
+
+    @MainActor func testHonestWorkoutUsesMacComparison() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-GHealthFixture", "honest"]
+        app.launch()
+        XCTAssertTrue(app.buttons["date-prev"].waitForExistence(timeout: 15))
+        app.buttons["date-prev"].tap()
+
+        let walk = app.buttons["workout-link-7000000000000000001"]
+        reveal(walk, in: app)
+        walk.tap()
+        let note = app.staticTexts["workout-comparison-note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertEqual(note.label, "Compared with your usual Walking: 14 sessions in the last 90 days. A higher heart rate isn't better or worse on its own.")
+        let strain = app.descendants(matching: .any)["workout-comparison-strain"]
+        let averageHR = app.descendants(matching: .any)["workout-comparison-hr"]
+        XCTAssertEqual(strain.label, "0.8 above usual")
+        XCTAssertEqual(averageHR.label, "6 bpm above usual")
+        let screenshot = try XCTUnwrap(app.screenshot().image.cgImage)
+        let scale = CGFloat(screenshot.width) / app.frame.width
+        let mark = CGPoint(x: averageHR.frame.minX + 12, y: averageHR.frame.midY)
+        let ink = try Self.pixel(screenshot, at: mark, scale: scale)
+        XCTAssertEqual(ink.red, 0.52, accuracy: 0.04)
+        XCTAssertEqual(ink.green, ink.red, accuracy: 0.02)
+        XCTAssertEqual(ink.blue, ink.red, accuracy: 0.02)
+        capture("honest-workout", app: app)
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["sleep-link"].waitForExistence(timeout: 15))
+        let kickboxing = app.buttons["workout-link-7000000000000000002"]
+        reveal(kickboxing, in: app)
+        kickboxing.tap()
+        XCTAssertTrue(app.staticTexts["AVERAGE HR"].waitForExistence(timeout: 5))
+        XCTAssertFalse(strain.exists)
+        XCTAssertFalse(averageHR.exists)
+        XCTAssertFalse(note.exists)
+        capture("honest-workout-no-comparison", app: app)
     }
 
     @MainActor func testExplanationSheets() {
@@ -1597,7 +2325,7 @@ final class GHealthUITests: XCTestCase {
             let hrv = app.descendants(matching: .any)["recovery-hrv"]
             XCTAssertEqual(hrv.label, "HRV, 56 ms · usual 52 · 55% weight")
             XCTAssertEqual(hrv.value as? String, "+42.1")
-            XCTAssertEqual(app.descendants(matching: .any)["recovery-resting-hr"].value as? String, "+10.1")
+            XCTAssertEqual(app.descendants(matching: .any)["recovery-non-rem-hr"].value as? String, "+10.1")
             XCTAssertEqual(app.descendants(matching: .any)["recovery-sleep"].value as? String, "+23.3")
             XCTAssertFalse(app.descendants(matching: .any)["recovery-inputs"].exists)
             XCTAssertTrue(app.descendants(matching: .any)["scale-recovery"].label.hasSuffix("Today: High"))
@@ -1735,69 +2463,109 @@ final class GHealthUITests: XCTestCase {
         }
     }
 
-    @MainActor func testJournalFlow() {
+    @MainActor func testJournalHomeTap() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-GHealthFixture", "fresh", "-GHealthJournalFixture", "answer"]
+        app.launchArguments = ["-GHealthFixture", "fresh", "-GHealthClock", "2026-03-10T07:42:00Z"]
         app.launch()
         XCTAssertTrue(app.buttons["recovery-link"].waitForExistence(timeout: 15))
-        app.buttons["recovery-link"].tap()
-        let open = app.buttons["journal-open"]
-        reveal(open, in: app)
-        let status = app.descendants(matching: .any)["journal-status"]
-        XCTAssertTrue(status.label.contains("MON 9 MAR") && status.label.contains("1 OF 5 ANSWERED"), status.label)
-        XCTAssertTrue(app.descendants(matching: .any)["journal-answer-alcohol"].label.contains("NO"))
-        XCTAssertTrue(app.descendants(matching: .any)["journal-answer-stress"].label.contains("Not answered"))
-        capture("journal-recovery", app: app)
-        open.tap()
-        let save = app.buttons["journal-save"]
-        XCTAssertTrue(save.waitForExistence(timeout: 5))
-        XCTAssertFalse(save.isEnabled)
-        XCTAssertTrue(app.staticTexts["MONDAY 9 MARCH"].exists)
-        XCTAssertTrue(app.staticTexts["Did you drink any alcohol?"].exists)
-        XCTAssertTrue(app.buttons["journal-alcohol-no"].isSelected)
-        XCTAssertFalse(app.buttons["journal-stress-yes"].isSelected || app.buttons["journal-stress-no"].isSelected)
-        app.buttons["journal-alcohol-yes"].tap()
-        app.buttons["journal-late_caffeine-no"].tap()
-        app.buttons["journal-late_meal-yes"].tap()
-        XCTAssertTrue(save.isEnabled)
-        capture("journal-sheet", app: app)
-        save.tap()
-        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
-        reveal(status, in: app)
-        XCTAssertTrue(status.waitForLabel(containing: "3 OF 5 ANSWERED", timeout: 10), status.label)
-        XCTAssertTrue(app.descendants(matching: .any)["journal-answer-alcohol"].label.contains("YES"))
-        XCTAssertTrue(app.descendants(matching: .any)["journal-answer-late_meal"].label.contains("YES"))
-        XCTAssertTrue(app.buttons["journal-open"].waitForExistence(timeout: 10))
-        capture("journal-saved", app: app)
+        let lastNight = app.buttons["journal-day-last-night"]
+        let tonight = app.buttons["journal-day-tonight"]
+        let alcohol = app.switches["journal-habit-alcohol"]
+        reveal(alcohol, in: app)
+        XCTAssertTrue(lastNight.isSelected)
+        XCTAssertEqual(alcohol.label, "Alcohol, Mon 9 Mar")
+        XCTAssertEqual(alcohol.value as? String, "0")
+        alcohol.tap()
+        XCTAssertTrue(alcohol.waitForValue("1", timeout: 5))
+        capture("journal-taps-home", app: app)
+        alcohol.tap()
+        XCTAssertTrue(alcohol.waitForValue("0", timeout: 5))
+        tonight.tap()
+        XCTAssertTrue(tonight.isSelected)
+        XCTAssertEqual(alcohol.label, "Alcohol, Tue 10 Mar")
+        XCTAssertEqual(alcohol.value as? String, "0")
+        capture("journal-taps-tonight", app: app)
+        lastNight.tap()
+        XCTAssertTrue(lastNight.isSelected)
+        XCTAssertEqual(alcohol.value as? String, "0")
         app.terminate()
 
         app.launchArguments = ["-GHealthFixture", "fresh", "-GHealthJournalFixture", "waiting"]
         app.launch()
         XCTAssertTrue(app.buttons["recovery-link"].waitForExistence(timeout: 15))
-        app.buttons["recovery-link"].tap()
-        reveal(app.buttons["journal-open"], in: app)
-        app.buttons["journal-open"].tap()
-        XCTAssertTrue(app.buttons["journal-save"].waitForExistence(timeout: 5))
-        app.buttons["journal-stress-yes"].tap()
-        app.buttons["journal-save"].tap()
-        let banner = app.descendants(matching: .any)["journal-waiting-banner"]
-        XCTAssertTrue(banner.waitForExistence(timeout: 8))
-        reveal(banner, in: app)
-        XCTAssertTrue(app.descendants(matching: .any)["journal-status"].label.contains("WAITING FOR MAC"))
-        XCTAssertTrue(app.descendants(matching: .any)["journal-answer-stress"].label.contains("YES"))
-        XCTAssertFalse(app.buttons["journal-open"].exists)
-        capture("journal-waiting", app: app)
-        app.terminate()
+        let lateMeal = app.switches["journal-habit-late_meal"]
+        reveal(lateMeal, in: app)
+        XCTAssertTrue(tonight.isSelected)
+        lateMeal.tap()
+        XCTAssertTrue(lateMeal.waitForValue("1", timeout: 5))
+        XCTAssertTrue(app.staticTexts["journal-pending"].waitForLabel(containing: "PENDING", timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["pending-changes-banner"].exists)
+        capture("journal-taps-waiting", app: app)
+    }
 
+    @MainActor func testJournalRecoveryTap() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-GHealthFixture", "fresh", "-GHealthClock", "2026-03-10T07:42:00Z"]
+        app.launch()
+        let recovery = app.buttons["recovery-link"]
+        XCTAssertTrue(recovery.waitForExistence(timeout: 15))
+        recovery.tap()
+        let section = app.descendants(matching: .any)["recovery-journal"]
+        let alcohol = section.switches["journal-habit-alcohol"]
+        reveal(alcohol, in: app)
+        XCTAssertEqual(alcohol.label, "Alcohol, Mon 9 Mar")
+        XCTAssertEqual(alcohol.value as? String, "0")
+        alcohol.tap()
+        XCTAssertTrue(alcohol.waitForValue("1", timeout: 5))
+        XCTAssertTrue(section.staticTexts["The day before this Recovery. Anything you don't tap counts as no. Your taps stay on your Mac."].exists)
+        let impact = section.descendants(matching: .any)["journal-impact-card"]
+        let footnote = impact.staticTexts["journal-impact-footnote"]
+        reveal(footnote, in: app)
+        XCTAssertTrue(impact.staticTexts["10 yes · 18 no"].exists)
+        XCTAssertTrue(impact.staticTexts["−33.0"].exists)
+        XCTAssertTrue(impact.staticTexts["No clear difference yet: 13 mornings after yes, 15 after no."].exists)
+        XCTAssertTrue(impact.staticTexts["4 yes · 24 no · needs 10 of each"].exists)
+        XCTAssertTrue(footnote.label.contains("over the last 90 days. Days you didn't tap count as no."))
+        capture("journal-taps-recovery", app: app)
+        let back = app.buttons["back-button"]
+        for _ in 0..<4 where !back.isHittable { scrollPage(app, up: false) }
+        back.tap()
+        let homeAlcohol = app.descendants(matching: .any)["journal-card"].switches["journal-habit-alcohol"]
+        reveal(homeAlcohol, in: app)
+        XCTAssertTrue(app.buttons["journal-day-last-night"].isSelected)
+        XCTAssertTrue(homeAlcohol.waitForValue("1", timeout: 5))
+
+        app.terminate()
         app.launchArguments = ["-GHealthFixture", "journal_first"]
         app.launch()
-        XCTAssertTrue(app.buttons["recovery-link"].waitForExistence(timeout: 15))
-        app.buttons["recovery-link"].tap()
-        reveal(app.buttons["journal-open"], in: app)
-        XCTAssertTrue(app.descendants(matching: .any)["journal-status"].label.contains("NOT ANSWERED"))
-        capture("journal-first", app: app)
+        XCTAssertTrue(recovery.waitForExistence(timeout: 15))
+        recovery.tap()
+        reveal(footnote, in: app)
+        XCTAssertTrue(section.staticTexts["The day before this Recovery. This day counts only if you tap something. Your taps stay on your Mac."].exists)
+        XCTAssertEqual(impact.staticTexts.matching(identifier: "0 yes · 0 no · needs 10 of each").count, 3)
+
         app.terminate()
+        app.launchArguments = ["-GHealthFixture", "engine_none"]
+        app.launch()
+        XCTAssertTrue(recovery.waitForExistence(timeout: 15))
+        recovery.tap()
+        reveal(footnote, in: app)
+        XCTAssertEqual(footnote.label, "Days you didn't tap count as no. Associated with, not caused by. Fewer mornings make it less certain.")
+        XCTAssertTrue(impact.staticTexts["4 yes · 24 no"].exists)
+
+        app.terminate()
+        app.launchArguments = ["-GHealthFixture", "fresh", "-GHealthJournalFixture", "waiting"]
+        app.launch()
+        XCTAssertTrue(recovery.waitForExistence(timeout: 15))
+        recovery.tap()
+        reveal(alcohol, in: app)
+        alcohol.tap()
+        XCTAssertTrue(alcohol.waitForValue("1", timeout: 5))
+        reveal(footnote, in: app)
+        XCTAssertTrue(impact.staticTexts["journal-impact-updating"].exists)
+        XCTAssertTrue(impact.staticTexts["−33.0"].exists)
     }
 
     @MainActor func testJournalHidden() {
@@ -1806,11 +2574,11 @@ final class GHealthUITests: XCTestCase {
         app.launchArguments = ["-GHealthFixture", "journal_none"]
         app.launch()
         XCTAssertTrue(app.buttons["recovery-link"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.descendants(matching: .any)["journal-card"].exists)
         app.buttons["recovery-link"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["recovery-screen"].waitForExistence(timeout: 5))
         for _ in 0..<4 { scrollPage(app, up: true) }
-        XCTAssertFalse(app.descendants(matching: .any)["journal-status"].exists)
-        XCTAssertFalse(app.buttons["journal-open"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["recovery-journal"].exists)
     }
 
     @MainActor func testRecoveryWeightsFromMac() {
@@ -1826,7 +2594,7 @@ final class GHealthUITests: XCTestCase {
         XCTAssertTrue(hrv.waitForExistence(timeout: 5))
         for (id, label, value) in [
             ("recovery-hrv", "HRV, 56 ms · usual 52 · 40% weight", "+30.6"),
-            ("recovery-resting-hr", "Resting heart rate, 56 bpm · usual 56 · 30% weight", "+15.2"),
+            ("recovery-non-rem-hr", "Non-REM heart rate, 56 bpm · usual 56 · 30% weight", "+15.2"),
             ("recovery-sleep", "Sleep performance, 93% · 30% weight", "+27.9")
         ] {
             let row = app.descendants(matching: .any)[id]
@@ -1849,7 +2617,7 @@ final class GHealthUITests: XCTestCase {
         XCTAssertEqual(hrv.label, "HRV, 56 ms · usual 52")
         XCTAssertEqual(hrv.value as? String, "—")
         let inputs = app.descendants(matching: .any)["recovery-inputs"]
-        XCTAssertEqual(inputs.label, "HRV, resting HR and sleep, Update ghoops on your Mac to see each part")
+        XCTAssertEqual(inputs.label, "HRV, non-REM heart rate and sleep, Update ghoops on your Mac to see each part")
         XCTAssertEqual(inputs.value as? String, "+75.5")
         XCTAssertEqual(app.descendants(matching: .any)["recovery-total"].value as? String, "73")
         capture("recovery-no-weights-sheet", app: app)
@@ -2522,24 +3290,88 @@ final class GHealthUITests: XCTestCase {
         effort.terminate()
     }
 
-    @MainActor func testRatingSheet() {
-        continueAfterFailure = false
-        let app = ratingApp("rated")
+    /// The point over step `step` of the effort meter (effort-rating-spec.md §14.2, direction 2).
+    @MainActor private func meterStep(_ step: Int, in app: XCUIApplication, dy: CGFloat = 0.5) -> XCUICoordinate {
+        app.descendants(matching: .any)["rating-meter"].coordinate(withNormalizedOffset: CGVector(dx: (CGFloat(step) + 0.5) / 11, dy: dy))
+    }
+
+    @MainActor private func openRatingSheet(_ app: XCUIApplication) -> XCUIElement {
         let row = app.buttons["workout-rating-row"]
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         row.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["rating-sheet"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["rating-7"].isSelected)
-        XCTAssertFalse(app.buttons["rating-save"].isEnabled)
-        XCTAssertEqual(app.buttons["rating-6"].label, "6")
+        let sheet = app.descendants(matching: .any)["rating-sheet"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        return sheet
+    }
+
+    @MainActor func testRatingSheet() {
+        continueAfterFailure = false
+        let app = ratingApp("rated")
+        let sheet = openRatingSheet(app)
+        let meter = app.descendants(matching: .any)["rating-meter"]
+        XCTAssertEqual(meter.label, "How hard it felt")
+        XCTAssertEqual(meter.value as? String, "7, very hard")
+        XCTAssertFalse(app.buttons["rating-save"].exists)
         XCTAssertTrue(app.staticTexts["Your rating stays on your Mac. It doesn't change Strain."].exists)
-        app.buttons["rating-5"].tap()
-        XCTAssertTrue(app.buttons["rating-5"].isSelected)
-        XCTAssertTrue(app.buttons["rating-save"].isEnabled)
-        capture("rating-chosen", app: app)
-        app.buttons["rating-save"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["rating-sheet"].waitForNonExistence(timeout: 8))
+        XCTAssertLessThanOrEqual(sheet.frame.height, app.frame.height / 2)
+        meterStep(5, in: app).tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 8))
         XCTAssertTrue(app.buttons["workout-rating-row"].waitForLabel(containing: "5, hard", timeout: 8))
+        app.terminate()
+    }
+
+    @MainActor func testRatingSlide() {
+        continueAfterFailure = false
+        let app = ratingApp("rated")
+        let sheet = openRatingSheet(app)
+        meterStep(2, in: app).press(forDuration: 0.2, thenDragTo: meterStep(6, in: app))
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["workout-rating-row"].waitForLabel(containing: "How hard it felt, 6", timeout: 8))
+        let reopened = openRatingSheet(app)
+        meterStep(3, in: app).press(forDuration: 0.2, thenDragTo: meterStep(3, in: app, dy: 3))
+        _ = reopened.waitForNonExistence(timeout: 3)
+        XCTAssertTrue(app.buttons["workout-rating-row"].waitForLabel(containing: "How hard it felt, 6", timeout: 3))
+        XCTAssertFalse(app.buttons["workout-rating-row"].label.contains("3"))
+        app.terminate()
+    }
+
+    /// The meter's states on Night ridge's echo and on Classic, for docs/goop/screenshots/effort-rating/ (spec §14.2,
+    /// direction 2). `-GHealthRatingValue` holds the value a finger would show mid-slide, unsaved.
+    @MainActor func testRatingMeterTour() {
+        continueAfterFailure = false
+        for style in ["ridge", "classic"] {
+            let ask = ratingApp("ask", extra: ["-GHealthBackground", style])
+            XCTAssertTrue(ask.descendants(matching: .any)["rating-sheet"].waitForExistence(timeout: 15))
+            sleep(1)
+            capture("rating-meter-\(style)-open", app: ask)
+            ask.terminate()
+            for value in [3, 7, 10] {
+                let app = ratingApp("rated", extra: ["-GHealthBackground", style, "-GHealthRatingValue", "\(value)"])
+                _ = openRatingSheet(app)
+                XCTAssertEqual(app.descendants(matching: .any)["rating-meter"].value as? String, ["3, moderate", "7, very hard", "10, maximal"][[3, 7, 10].firstIndex(of: value) ?? 0])
+                sleep(1)
+                capture("rating-meter-\(style)-\(value)", app: app)
+                app.terminate()
+            }
+            let app = ratingApp("rated", extra: ["-GHealthBackground", style])
+            let sheet = openRatingSheet(app)
+            meterStep(5, in: app).tap()
+            XCTAssertTrue(sheet.waitForNonExistence(timeout: 8))
+            XCTAssertTrue(app.buttons["workout-rating-row"].waitForLabel(containing: "5, hard", timeout: 8))
+            sleep(1)
+            capture("rating-meter-\(style)-saved", app: app)
+            app.terminate()
+        }
+    }
+
+    @MainActor func testRatingTapStored() {
+        continueAfterFailure = false
+        let app = ratingApp("rated", extra: ["-GHealthMutationMode", "offline"])
+        let sheet = openRatingSheet(app)
+        meterStep(7, in: app).tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 8))
+        XCTAssertFalse(app.descendants(matching: .any)["change-waiting-banner"].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.buttons["workout-rating-row"].label, "How hard it felt, 7, very hard")
         app.terminate()
     }
 
@@ -2547,8 +3379,8 @@ final class GHealthUITests: XCTestCase {
         continueAfterFailure = false
         let app = ratingApp("ask")
         XCTAssertTrue(app.descendants(matching: .any)["rating-sheet"].waitForExistence(timeout: 15))
-        XCTAssertFalse(app.buttons["rating-save"].isEnabled)
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "rating-")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["rating-save"].exists)
+        XCTAssertEqual(app.descendants(matching: .any)["rating-meter"].value as? String, "Not rated")
         capture("rating-ask", app: app)
         app.buttons["rating-close"].tap()
         let row = app.buttons["workout-rating-row"]
@@ -2569,8 +3401,8 @@ final class GHealthUITests: XCTestCase {
         let waiting = ratingApp("rated", extra: ["-GHealthMutationMode", "offline"])
         XCTAssertTrue(waiting.buttons["workout-rating-row"].waitForExistence(timeout: 15))
         waiting.buttons["workout-rating-row"].tap()
-        waiting.buttons["rating-4"].tap()
-        waiting.buttons["rating-save"].tap()
+        XCTAssertTrue(waiting.descendants(matching: .any)["rating-meter"].waitForExistence(timeout: 5))
+        meterStep(4, in: waiting).tap()
         XCTAssertTrue(waiting.descendants(matching: .any)["change-waiting-banner"].waitForExistence(timeout: 8))
         XCTAssertTrue(waiting.descendants(matching: .any)["workout-rating-row"].waitForLabel(containing: "4, somewhat hard", timeout: 5))
         capture("rating-waiting", app: waiting)
@@ -2578,8 +3410,8 @@ final class GHealthUITests: XCTestCase {
         let refused = ratingApp("rated", extra: ["-GHealthMutationMode", "reject-400"])
         XCTAssertTrue(refused.buttons["workout-rating-row"].waitForExistence(timeout: 15))
         refused.buttons["workout-rating-row"].tap()
-        refused.buttons["rating-2"].tap()
-        refused.buttons["rating-save"].tap()
+        XCTAssertTrue(refused.descendants(matching: .any)["rating-meter"].waitForExistence(timeout: 5))
+        meterStep(2, in: refused).tap()
         let banner = refused.descendants(matching: .any)["change-rollback-banner"]
         XCTAssertTrue(banner.waitForExistence(timeout: 8))
         XCTAssertTrue(refused.staticTexts["Your Mac couldn't save your rating for Boxing. It's back as it was."].exists)
@@ -2588,9 +3420,177 @@ final class GHealthUITests: XCTestCase {
         refused.terminate()
     }
 
-    @MainActor private func scrollPage(_ app: XCUIApplication, up: Bool) {
+    /// background-spec.md §15.8: every inner screen and one sheet on each style and Classic, then a low, a no-data
+    /// and a stale day. Captures are named `inner-<style>-<screen>`; the contrast script reads them.
+    @MainActor func testInnerScreensEchoTour() throws {
+        for style in ["ridge", "contour", "aurora", "currents", "glow", "classic"] {
+            try innerTour(style: style, fixture: "fresh", prefix: "inner-\(style)", full: true)
+        }
+        try innerTour(style: "glow", fixture: "background_low", prefix: "inner-glow-low", full: false)
+        try innerTour(style: "ridge", fixture: "background_low", prefix: "inner-ridge-low", full: false)
+        try innerTour(style: "ridge", fixture: "no_sleep", prefix: "inner-ridge-nodata", full: false)
+        try innerTour(style: "currents", fixture: "background_no_hrv", prefix: "inner-currents-nodata", full: false)
+        try innerTour(style: "ridge", fixture: "stale", prefix: "inner-ridge-stale", full: false)
+        try innerTour(style: "aurora", fixture: "stale", prefix: "inner-aurora-stale", full: false)
+        try innerTour(style: "ridge", fixture: "fresh", prefix: "inner-ridge-rt", full: false, extra: ["-GHealthReduceTransparency"])
+    }
+
+    /// background-spec.md §15.9: a task sheet's commit bar and notes field take the glass on art and keep their slate on
+    /// Classic; Aurora keeps its tint on inner screens when values are stale.
+    @MainActor func testInnerTaskSheetAndAuroraStale() throws {
+        let app = XCUIApplication()
+        for style in ["ridge", "classic"] {
+            app.launchArguments = ["-GHealthFixture", "edit", "-GHealthEditFixture", "edit", "-GHealthBackground", style]
+            app.launch()
+            XCTAssertTrue(app.buttons["edit-save"].waitForExistence(timeout: 15))
+            Thread.sleep(forTimeInterval: 1.0)
+            innerCapture("inner-\(style)-edit-sheet", app: app)
+            let save = app.buttons["edit-save"].frame
+            let probe = CGPoint(x: 6, y: save.minY - 4)
+            let shot = try XCTUnwrap(app.screenshot().image.cgImage)
+            let scale = CGFloat(shot.width) / app.frame.width
+            let bar = try Self.pixel(shot, at: probe, scale: scale)
+            if style == "classic" {
+                // sheetBottom #151A1D, unchanged.
+                XCTAssertEqual(bar.red * 255, 0x15, accuracy: 1.5)
+                XCTAssertEqual(bar.green * 255, 0x1A, accuracy: 1.5)
+                XCTAssertEqual(bar.blue * 255, 0x1D, accuracy: 1.5)
+            } else {
+                // The edit fixture has no sleep, so Night ridge draws its grey no-data look and the bar its neutral glass.
+                XCTAssertLessThan(max(bar.red, bar.green, bar.blue) - min(bar.red, bar.green, bar.blue), 0.04,
+                                  "No sleep: the commit bar is the grey no-data glass")
+            }
+            reveal(app.descendants(matching: .any)["edit-notes"], in: app)
+            Thread.sleep(forTimeInterval: 0.5)
+            innerCapture("inner-\(style)-edit-sheet-2", app: app)
+            // Opaque: the form scrolled under the bar, and the bar reads the same.
+            let after = try Self.pixel(try XCTUnwrap(app.screenshot().image.cgImage), at: probe, scale: scale)
+            XCTAssertEqual(after.red, bar.red, accuracy: 1.5 / 255, "The commit bar hides the form scrolling under it")
+            XCTAssertEqual(after.green, bar.green, accuracy: 1.5 / 255)
+            XCTAssertEqual(after.blue, bar.blue, accuracy: 1.5 / 255)
+            app.terminate()
+        }
+        try innerTour(style: "aurora", fixture: "stale", prefix: "inner-aurora-stale", full: false)
+        app.launchArguments = ["-GHealthFixture", "stale", "-GHealthBackground", "aurora"]
+        app.launch()
+        XCTAssertTrue(app.buttons["recovery-link"].waitForExistence(timeout: 10))
+        app.buttons["recovery-link"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["recovery-screen"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.5)
+        let shot = try XCTUnwrap(app.screenshot().image.cgImage)
+        let scale = CGFloat(shot.width) / app.frame.width
+        let echo = try Self.pixel(shot, at: CGPoint(x: 8, y: 120), scale: scale)
+        XCTAssertGreaterThan(max(echo.green, echo.blue) - echo.red, 0.01, "Aurora's stale echo keeps its tint, not grey")
+        app.terminate()
+    }
+
+    @MainActor private func innerTour(style: String, fixture: String, prefix: String, full: Bool, extra: [String] = []) throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-GHealthFixture", fixture, "-GHealthBackground", style] + extra
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.buttons["recovery-link"].waitForExistence(timeout: 10))
+        app.buttons["recovery-link"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["recovery-screen"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.0)
+        innerCapture("\(prefix)-recovery", app: app)
+        scrollPage(app, up: true)
+        innerCapture("\(prefix)-recovery-2", app: app)
+        if app.buttons["insight-action"].exists {
+            app.buttons["insight-action"].tap()
+            XCTAssertTrue(app.buttons["sheet-close"].waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 0.8)
+            innerCapture("\(prefix)-sheet", app: app)
+            app.buttons["sheet-close"].tap()
+        }
+        app.buttons["back-button"].tap()
+        guard full else {
+            app.buttons["tab-trends"].tap()
+            Thread.sleep(forTimeInterval: 1.0)
+            innerCapture("\(prefix)-trends", app: app)
+            return
+        }
+        for (link, screen) in [("sleep-link", "sleep"), ("strain-link", "strain")] {
+            XCTAssertTrue(app.buttons[link].waitForExistence(timeout: 5))
+            app.buttons[link].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["\(screen)-screen"].waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 0.6)
+            innerCapture("\(prefix)-\(screen)", app: app)
+            scrollPage(app, up: true)
+            innerCapture("\(prefix)-\(screen)-2", app: app)
+            if screen == "sleep" {
+                scrollPage(app, up: true)
+                innerCapture("\(prefix)-sleep-3", app: app)
+                for _ in 0..<3 { scrollPage(app, up: false) }
+                app.buttons["info-button"].tap()
+                XCTAssertTrue(app.buttons["sheet-close"].waitForExistence(timeout: 5))
+                Thread.sleep(forTimeInterval: 0.8)
+                innerCapture("\(prefix)-sleep-sheet", app: app)
+                app.buttons["sheet-close"].tap()
+            }
+            app.buttons["back-button"].tap()
+        }
+        let workout = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "workout-link-")).firstMatch
+        reveal(workout, in: app)
+        workout.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["workout-screen"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        innerCapture("\(prefix)-workout", app: app)
+        scrollPage(app, up: true)
+        innerCapture("\(prefix)-workout-2", app: app)
+        app.buttons["back-button"].tap()
+        app.buttons["tab-health"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["health-status"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        innerCapture("\(prefix)-health", app: app)
+        scrollPage(app, up: true)
+        innerCapture("\(prefix)-health-2", app: app)
+        app.buttons["tab-trends"].tap()
+        XCTAssertTrue(app.buttons["metric-picker"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        innerCapture("\(prefix)-trends", app: app)
+        app.buttons["metric-picker"].tap()
+        XCTAssertTrue(app.buttons["metric-hrv"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.6)
+        innerCapture("\(prefix)-metric-sheet", app: app)
+        app.buttons["metric-hrv"].tap()
+        Thread.sleep(forTimeInterval: 0.8)
+        innerCapture("\(prefix)-trends-hrv", app: app)
+        scrollPage(app, up: true)
+        innerCapture("\(prefix)-trends-hrv-2", app: app)
+        app.buttons["tab-more"].tap()
+        Thread.sleep(forTimeInterval: 0.6)
+        innerCapture("\(prefix)-more", app: app)
+        for _ in 0..<3 { scrollPage(app, up: true) }
+        innerCapture("\(prefix)-more-2", app: app)
+    }
+
+    /// A capture plus the frames of every labelled element on screen, for the §12 contrast measurement.
+    @MainActor private func innerCapture(_ name: String, app: XCUIApplication) {
+        capture(name, app: app)
+        guard let root = try? app.snapshot() else { return }
+        var items: [[String: Any]] = []
+        func walk(_ node: XCUIElementSnapshot) {
+            let frame = node.frame
+            if !frame.isEmpty, frame.width < app.frame.width * 0.95 || frame.height < 80,
+               [.staticText, .image, .button, .other, .cell].contains(node.elementType), !(node.label.isEmpty && node.identifier.isEmpty) {
+                items.append(["type": node.elementType.rawValue, "label": node.label, "id": node.identifier,
+                              "x": frame.minX, "y": frame.minY, "w": frame.width, "h": frame.height])
+            }
+            node.children.forEach(walk)
+        }
+        walk(root)
+        let payload: [String: Any] = ["width": app.frame.width, "height": app.frame.height, "items": items]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
+        let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
+        attachment.name = name + ".json"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor private func scrollPage(_ app: XCUIApplication, up: Bool, distance: CGFloat = 0.5) {
         let lower = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        let upper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8 - distance))
         (up ? lower : upper).press(forDuration: 0.05, thenDragTo: up ? upper : lower,
                                   withVelocity: .slow, thenHoldForDuration: 0.4)
         _ = app.wait(for: .runningForeground, timeout: 5)
@@ -2598,7 +3598,7 @@ final class GHealthUITests: XCTestCase {
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<6 {
-            let bottom = ["tab-home", "edit-save", "edit-merge-commit", "edit-sport-use", "add-commit", "activity-start", "rating-save"].map { app.buttons[$0] }.filter { $0.exists && !$0.frame.isEmpty && app.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }.map { $0.frame.minY }.min() ?? app.frame.maxY
+            let bottom = ["tab-home", "edit-save", "edit-merge-commit", "edit-sport-use", "add-commit", "activity-start"].map { app.buttons[$0] }.filter { $0.exists && !$0.frame.isEmpty && app.frame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }.map { $0.frame.minY }.min() ?? app.frame.maxY
             if element.isHittable && element.frame.maxY < bottom - 12 { return }
             scrollPage(app, up: true)
         }
@@ -2615,6 +3615,9 @@ final class GHealthUITests: XCTestCase {
 }
 
 private extension XCUIElement {
+    func waitForValue(_ value: String, timeout: TimeInterval) -> Bool {
+        XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: self)], timeout: timeout) == .completed
+    }
     func waitForLabel(prefix: String, timeout: TimeInterval) -> Bool {
         XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", prefix), object: self)], timeout: timeout) == .completed
     }

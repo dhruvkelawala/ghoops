@@ -1,6 +1,6 @@
 # ghoops v2: JSON and HTTP contract
 
-Status: design spec. `schema_version` **2**. Every example value here is synthetic. The concrete, complete examples are the files in [`fixtures/v2/`](../../fixtures/v2/); where a table and a fixture disagree, the table wins and the fixture is a bug.
+Status: design spec. `schema_version` **3**. Every example value here is synthetic. The concrete, complete examples are the files in [`fixtures/v2/`](../../fixtures/v2/); where a table and a fixture disagree, the table wins and the fixture is a bug.
 
 Readers: the Go builder (who produces these bodies), the iOS builder (who decodes them) and assistants that read the CLI's JSON. Formulas are in [scores.md](scores.md); collection in [data.md](data.md).
 
@@ -129,13 +129,13 @@ Every body starts with these keys, in this order:
 
 | Field | Type | Value |
 | --- | --- | --- |
-| `schema_version` | int | `2` |
+| `schema_version` | int | `3` |
 | `kind` | string | `day`, `sleep`, `days`, `workouts`, `status`, `snapshot`, `brief`, `collect`, `pair`, `pair_redeem`, `pair_status`, `pair_devices`, `schedule`, `config`, `export`, `activity`, `activity_deleted`, `activities_compact`, `edit`, `edits`, `heart_rate`, `sleep_edit`, `sleep_edits`, `journal`, `journal_entry`, `journal_behaviours`, `rating`, `week`, `error` |
 | `source` | string | `"google_health_v4"` |
-| `score_version` | string | `"2.4.1"`; `"2.4.1+composite.1"` (`<Version>+composite.1`) when `sleep_score_mode` is `composite` (scores.md §4.5a), on every body that carries it, `brief` included (omitted from `collect`, `pair`, `pair_redeem`, `pair_status`, `pair_devices`, `schedule`, `config`, `export`, `activities_compact`, `error`) |
+| `score_version` | string | `"3.1.0"`, on every body that carries it, `brief` included (omitted from `collect`, `pair`, `pair_redeem`, `pair_status`, `pair_devices`, `schedule`, `config`, `export`, `activities_compact`, `error`) |
 | `generated_at` | Time | when the body was built |
 | `timezone` | string | `"Europe/London"` |
-| `score_config` | object | `{max_hr_override_bpm: int?, sleep_base_need_minutes: int, trimp_profile: string, sport_aliases: {string: string}, strain_intent: string, wake_target: string?, sleep_score_mode: "composite" (present only when composite)}` (scores.md §0.1). Present on `day`, `sleep`, `days`, `workouts`, `status`, `snapshot` and `heart_rate`. |
+| `score_config` | object | `{max_hr_override_bpm: int?, sleep_base_need_minutes: int, trimp_profile: string, sport_aliases: {string: string}, strain_intent: string, wake_target: string?}` (scores.md §0.1). Present on `day`, `sleep`, `days`, `workouts`, `status`, `snapshot` and `heart_rate`. |
 | `score_constants` | object | The engine numbers the app shows or computes with (§5.1.1), on exactly the bodies carrying `score_config`. Added on 2026-11-16. |
 | `synthetic_fixture` | bool | present and `true` only when the store contains any record with `synthetic_fixture: true`; omitted otherwise. Production consumers (assistants, the app's live mode) must reject bodies that carry it. |
 
@@ -145,19 +145,28 @@ Every body starts with these keys, in this order:
 | --- | --- | --- |
 | `recovery.bands` | `{medium: int, high: int}` | lowest value of each band; below `medium` is `low` (scores.md §2.4) |
 | `recovery.penalty_max` | num | the most each optional-input penalty subtracts (§2.3) |
+| `recovery.penalty_onset_sd` | num | The number of standard deviations above baseline where each optional-input penalty starts (scores.md §2.3). |
+| `baseline` | `{winsor_k: num, mad_normal_scale: num, winsor_min_values: int, non_rem_hr_sd_floor: num, non_rem_hr_min_bpm: int, non_rem_hr_max_bpm: int}` | Clipping multiplier, scale for median absolute deviation, and minimum sample count for clipping. It also carries the non-REM heart-rate SD floor and accepted range (scores.md §1.3 and §2.1). |
 | `strain.bands` | `{moderate, strenuous, all_out}` num | lowest rounded Strain of each band; below `moderate` is `light` (§3.6) |
 | `strain.zones_hrr` | `{z1…z5}` num | lowest heart-rate reserve of each zone. Below `z1` counts as `below` and adds no TRIMP (§3.5) |
 | `strain.trimp` | `{a, b}` num | the coefficients of the effective `trimp_profile` (§3.5) |
 | `strain.scale` | `{k, trimp_cap}` num | `strain = min(21, 21 × ln(1 + trimp / k) / ln(1 + trimp_cap / k))`, 1 dp (§3.6) |
 | `strain.coverage` | `{medium, high}` num | `confidence` cut-offs on unrounded covered ÷ expected minutes (§3.7) |
+| `strain.peak_minute_rank` | int | Rank of the displayed covered-minute maximum, highest first. The edit preview uses the last available rank if there are fewer covered minutes (scores.md §3.7). |
+| `strain_target.load` | `{chronic_days: int, acute_days: int, min_loads: int, recovery_gain: num, fatigue_gain: num}` | Load smoothing periods, minimum count and gains (scores.md §3.12). Present from `3.1.0-ff.1`. |
 | `sleep.unstaged_counts_as` | string | `"asleep"`: how minutes inside a sleep window with no stage count (scores.md §4.2a). Added on 2026-11-19. An older Mac omits it; a client treats it as unknown and omits the sentence naming the rule. |
 | `sleep.*_bands` | `{medium: int, high: int}` | lowest value of each band for performance (§4.5), consistency (§4.6) and efficiency (§4.2) |
-| `sleep.composite` | `{weights: {sufficiency, consistency, efficiency} (num), efficiency_zero_pct: int, efficiency_full_pct: int}` | present only in composite mode (scores.md §4.5a), last key of `sleep`. Added on 2026-11-22. A client that finds it missing treats the composite's rules as unknown and leaves out the sentences that name them. |
+| `sleep.composite` | `{weights: {sufficiency, consistency, efficiency} (num), efficiency_zero_pct: int, efficiency_full_pct: int}` | Sleep Performance weights and efficiency cutoffs (scores.md §4.5a). Present whenever `score_constants` is present. |
+| `sleep.debt` | `{nights: int, factor: num, repay_factor: num, max_minutes: int}` | The number of nights in the balance, the share of a surplus that repays it, and the factor and cap for extra minutes of need (scores.md §4.4). |
+| `sleep.consistency` | `{days: int, min_pairs: int}` | The length of the Sleep Regularity Index window and the minimum number of adjacent day pairs (scores.md §4.6). |
+| `sleep.sleeping_hr` | `{min_asleep_minutes: int, min_daytime_minutes: int}` | Minimum covered minutes for the sleeping and daytime heart-rate means (scores.md §4.12). |
 | `workouts.recorded_hidden_overlap` | num | a goop entry hides a recorded entry it overlaps by at least this share of the shorter window (§3.8a) |
 | `workouts.effort_hidden_overlap` | num | recorded and goop windows hide a detected effort they cover by at least this share (§3.9) |
+| `workouts.comparison_days`, `workouts.comparison_min` | int | Days of workout history and the minimum peer count for a comparison (§5.8). |
 | `vitals` | `{range_sd: num, attention_nights: int, attention_min_vitals: int}` | scores.md §5 and §6. Added on 2026-11-18. |
 | `hrv_trend` | `{days: int, min_nights: int, band_sd: num, min_baseline: int}` | scores.md §5.3. Added on 2026-11-22. |
-| `journal` | `{window_days: int, min_answers: int}` | the journal impact window and the fewest "yes" and "no" mornings before a difference is reported (scores.md §11c). Added on 2026-11-23; an older Mac omits it. |
+| `journal` | `{window_days: int, min_answers: int, se_factor: num}` | the journal impact window, minimum count per answer and standard-error multiplier (scores.md §11c). Added on 2026-11-23; an older Mac omits it. |
+| `comparison.steady_sd` | num | Fraction of a sample standard deviation that defines the steady band (scores.md §11a). |
 
 `score_constants.vitals` was added on 2026-11-18. A Mac built before that date omits `vitals`, and a client treats it as unknown.
 
@@ -200,7 +209,7 @@ New key in the `day` body (and therefore `snapshot.day`), after `health_flags`. 
   "to": "2026-03-09",
   "min_days": 7,
   "metrics": {
-    "recovery": { "mean": 61.4, "available_days": 27 },
+    "recovery": { "mean": 61.4, "available_days": 27, "steady": 8.25, "scale": "linear" },
     "...": {}
   }
 }
@@ -211,9 +220,11 @@ New key in the `day` body (and therefore `snapshot.day`), after `health_flags`. 
 | `window_days` | int | `ComparisonDays` (30) |
 | `from`, `to` | Date | `D − 30`, `D − 1` |
 | `min_days` | int | `ComparisonMinDays` (7) |
-| `metrics.<key>` | object | `{mean: num?, available_days: int}` for each key below, in this order: `recovery`, `strain`, `sleep_performance`, `asleep_minutes`, `efficiency_pct`, `restorative_minutes`, `hrv_rmssd_ms`, `resting_hr_bpm`, `respiratory_rate_bpm`, `spo2_pct`, `skin_temp_deviation_c`, `steps`, `zones_1_3_minutes`, `zones_4_5_minutes`, `strength_minutes`, and `sleep_performance_composite` last, present only in composite mode (added on 2026-11-22) |
-| `mean` | `num?` | arithmetic mean of the non-null `days`-row values of that key for `from … to` (§5.10 defines the new row keys), 1 decimal (`steps`: 0 decimals; `skin_temp_deviation_c`: 2 decimals); null when `available_days < min_days` |
-| `available_days` | int | count of non-null row values in the window |
+| `metrics.<key>` | object | `{mean: num?, available_days: int, steady: num?, scale: string}` for each key below, in this order: `recovery`, `strain`, `sleep_performance`, `asleep_minutes`, `efficiency_pct`, `restorative_minutes`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `respiratory_rate_bpm`, `spo2_pct`, `skin_temp_deviation_c`, `steps`, `zones_1_3_minutes`, `zones_4_5_minutes`, `strength_minutes`, and `sleep_sufficiency` |
+| `mean` | `num?` | Mean of the available `days`-row values for `from … to`. HRV uses a geometric mean. The others use arithmetic means. Round to 1 dp, 0 for steps and 2 for skin temperature. Null when `available_days < min_days`. |
+| `available_days` | int | Count of values used. Null values and nonpositive HRV values are skipped. |
+| `steady` | `num?` | `ComparisonSteadySD` times the sample SD of the same values, with the floor for that vital where applicable (scores.md §11a). One more decimal place than `mean`. Null when `mean` is null. |
+| `scale` | string | `ratio` for HRV, where `steady` is in natural-log units, and `linear` for all other keys. |
 
 Use a Go struct (not a map) so key order is stable.
 
@@ -226,8 +237,10 @@ Use a Go struct (not a map) so key order is stable.
 | `position` | string? | `below`, `within`, or `above`. Null when `strain.confidence` is `low` or when `low` or `strain.value` is null. |
 | `status` | ScoreStatus | `ok`, `pending` or `unavailable` |
 | `reason` | Reason | `low_coverage` when `strain.confidence` is `low`. Otherwise, Recovery's reason when Recovery is null, or null. |
+| `basis` | string | `load` after at least `score_constants.strain_target.load.min_loads` qualifying prior cycles. Otherwise `recovery`. |
+| `chronic_trimp`, `acute_trimp` | `num?` | Smoothed TRIMP from qualifying closed cycles before the report date (scores.md §3.12), rounded to 1 dp. Both are null before the first qualifying cycle. |
 
-`low_coverage` applies to the position. The target range still uses Recovery, and the day still carries its observed Strain and coverage.
+`low_coverage` applies to the position. The day still carries its observed Strain and coverage, and a target range when Recovery is available.
 
 Always present (§1.3). Not added to `days` rows.
 
@@ -262,13 +275,13 @@ Null unless `cycle.status == "open"`. The planner is defined in scores.md §4.11
 | `reason` | Reason | first of `missing_inputs`; null when `value` is present |
 | `missing_inputs` | string[] | scores.md §2.2 order; `[]` when present |
 | `confidence` | `Confidence` | null when `value` is null |
-| `calibrating` | bool | `min(hrv_values, resting_hr_values) < 14` |
-| `calibration` | object | `{values_needed: 7, values_for_full_confidence: 14, hrv_values: int, resting_hr_values: int}` |
-| `inputs` | object | `{hrv_rmssd_ms: num? (1 dp), resting_hr_bpm: int?, respiratory_rate_bpm: num? (1 dp), skin_temp_deviation_c: num? (2 dp), sleep_performance: int?}` |
-| `baseline` | object | `{window_days: 42, hrv: {values_used: int, ln_mean: num? (4 dp), ln_sd: num? (4 dp, after floor), sd_floor_applied: bool?, mean_ms: num? (1 dp, = exp(ln_mean))}, resting_hr: {values_used, mean (2 dp), sd (2 dp, after floor), sd_floor_applied}, respiratory_rate: {same as resting_hr}}`. `sd`/`ln_sd`/`sd_floor_applied` are null when `values_used < 2`; `mean`/`ln_mean` null when 0. |
-| `components` | object or null | null when `value` is null; else `{hrv_z (2 dp), hrv_score (1 dp), resting_hr_z, resting_hr_score, sleep_score (int), weighted_base (1 dp), weights: {hrv, resting_hr, sleep} (num, 2 dp, sum 1.00), respiratory_rate_z (num?), respiratory_rate_penalty (1 dp), skin_temp_z (num?), skin_temp_penalty (1 dp), optional_missing: string[]}` |
+| `calibrating` | bool | `min(hrv_values, non_rem_hr_values) < 14` |
+| `calibration` | object | `{values_needed: 7, values_for_full_confidence: 14, hrv_values: int, non_rem_hr_values: int}` |
+| `inputs` | object | `{hrv_rmssd_ms: num? (1 dp), non_rem_hr_bpm: int?, respiratory_rate_bpm: num? (1 dp), skin_temp_deviation_c: num? (2 dp), sleep_performance: int?}` |
+| `baseline` | object | `{window_days: 42, hrv: {values_used: int, winsorized_values: int, ln_mean: num? (4 dp), ln_sd: num? (4 dp, after floor), sd_floor_applied: bool?, mean_ms: num? (1 dp, = exp(ln_mean))}, non_rem_hr: {values_used, winsorized_values, mean (2 dp), sd (2 dp, after floor), sd_floor_applied}, respiratory_rate: {same as non_rem_hr}}`. `winsorized_values` counts values clipped before calculating the mean and SD. `sd`/`ln_sd`/`sd_floor_applied` are null when `values_used < 2`; `mean`/`ln_mean` null when 0. |
+| `components` | object or null | null when `value` is null; else `{hrv_z (2 dp), hrv_score (1 dp), non_rem_hr_z, non_rem_hr_score, sleep_score (int), weighted_base (1 dp), weights: {hrv, non_rem_hr, sleep} (num, 2 dp, sum 1.00), respiratory_rate_z (num?), respiratory_rate_penalty (1 dp), skin_temp_z (num?), skin_temp_penalty (1 dp), optional_missing: string[]}` |
 
-In composite mode (scores.md §4.5a), `inputs.sleep_performance` and `components.sleep_score` hold `sleep.performance_composite.value`, the sleep input Recovery used; `score_config.sleep_score_mode` and `score_version` say so.
+`inputs.sleep_performance` and `components.sleep_score` carry `sleep.performance.value`, the Sleep Performance that Recovery used.
 
 `weights` was added on 2026-11-16. A Mac built before then omits it. A client must treat a missing `weights` as unknown and must not substitute its own values.
 
@@ -285,11 +298,11 @@ In composite mode (scores.md §4.5a), `inputs.sleep_performance` and `components
 | `hr_coverage` | `num?` | 0.00 to 1.00, 2 dp; null when not computed |
 | `covered_minutes`, `expected_minutes` | `int?` | scores.md §3.4 |
 | `coverage_until` | `Time?` | end used for coverage (open cycles: `min(now, device_last_sync_at)`; closed: cycle end) |
-| `avg_hr_bpm`, `peak_hr_bpm` | `int?` | |
+| `avg_hr_bpm`, `peak_hr_bpm` | `int?` | Mean of covered minute averages and the second-highest covered minute maximum. When only one minute is covered, use its maximum. |
 | `resting_hr_bpm` | `int?` | |
 | `resting_hr_source` | string? | `"daily_resting_heart_rate"`, `"baseline_mean"` |
 | `max_hr_bpm` | `int?` | |
-| `max_hr_source` | string? | `"override"`, `"age_predicted_profile"`, `"fitbit_zone_peak"`, `"observed"` |
+| `max_hr_source` | string? | `"override"`, `"age_predicted_profile"`, `"fitbit_zone_peak"`, `"observed"`. The observed source requires two qualifying visible sessions (scores.md §3.3). |
 | `zones_minutes` | `Zones?` | |
 
 ### 5.4.1 Strength duration in `day`
@@ -306,20 +319,22 @@ Sleep summary fields:
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `performance` | object | `{value: int? (0 to 100), band: Band3?, status: "ok"\|"pending"\|"unavailable", reason: "no_sleep"\|null}` |
-| `performance_composite` | object, composite mode only | `{value: int? (0 to 100), band: Band3?, status, reason` (as `performance`)`, weights: {sufficiency, consistency, efficiency} (num, sum 1.00) or null, parts: {sufficiency: int, consistency: int?, efficiency: num? (1 dp)} or null}`; scores.md §4.5a. `weights` and `parts` are null when `value` is null. Absent in default mode. Added on 2026-11-22. |
+| `performance` | object | Composite rating with `value`, `band`, `status` and `reason` as below. `weights` holds the shares for sufficiency, consistency and efficiency. `parts` holds `{sufficiency: int, consistency: int?, efficiency: num? (1 dp)}`. Both are null when the value is null. See scores.md §4.5a. |
+| `sufficiency` | object | `{value: int? (0 to 100), band: Band3?, status: "ok"\|"pending"\|"unavailable", reason: "no_sleep"\|null}` |
 | `asleep_minutes` | `int?` | main sleep; includes unstaged minutes (scores.md §4.2a); null when Google's totals don't reconcile with the window |
 | `time_in_bed_minutes` | `int?` | |
-| `need` | object | `{total_minutes: int, baseline_minutes: int, strain_extra_minutes: int, debt_extra_minutes: int, nap_credit_minutes: int, previous_cycle_strain: num?, debt_nights_used: int}`; always computed |
+| `need` | object | `{total_minutes: int, baseline_minutes: int, strain_extra_minutes: int, debt_minutes: int, debt_extra_minutes: int, nap_credit_minutes: int, previous_cycle_strain: num?, debt_nights_used: int}`. Always computed. `debt_minutes` is the rounded balance before the factor and cap for `debt_extra_minutes`. |
 | `efficiency_pct` | `int?` | |
 | `efficiency_band` | `Band3?` | null when `efficiency_pct` is null; scores.md §4.2. Added on 2026-11-16. |
-| `consistency` | object | `{value: int?, band: Band3?, status: "ok"\|"unavailable", reason: "insufficient_nights"\|null, nights_used: int, bedtime_sd_minutes: num? (1 dp), wake_sd_minutes: num? (1 dp)}` |
+| `consistency` | object | `{value: int?, band: Band3?, status: "ok"\|"unavailable", reason: "insufficient_nights"\|null, nights_used: int, pairs_used: int, sri: num? (1 dp)}`. The score is the rounded SRI clipped to 0 through 100. |
 | `stage_typical` | object | prior stage ranges, §5.5.1 |
 | `stages` | object or null | null without a main sleep; else `{light, deep, rem, awake, unstaged}`, each `{minutes: int?, segments: int?, pct_of_asleep: num? (1 dp; always null for awake)}`. Unstaged fields are null when the main sleep has no stage segments (scores.md §4.2a). |
 | `disturbances` | object or null | `{total: int, awake_segments: int, short_awakenings: int}` |
-| `minutes_to_fall_asleep` | `int?` | |
+| `minutes_to_fall_asleep` | `int?` | Google's latency when the effective start is Google's start. A reported 0 on a `STAGES` night is null. |
 | `bedtime`, `wake_time` | `Time?` | effective main sleep window start and end |
 | `naps` | array | `[{start: Time, end: Time, asleep_minutes: int?}]` for naps ending on D |
+| `sleeping_hr` | object | `{status: "ok"\|"unavailable"\|"insufficient", reason: "no_sleep"\|"low_coverage"\|null, mean_bpm: int?, lowest_bpm: int?, lowest_at: Time?, asleep_after_lowest_minutes: int?, resting_hr_bpm: int?, below_resting_pct: int?, daytime_mean_bpm: int?, drop_from_daytime_pct: int?, asleep_covered_minutes: int?, daytime_covered_minutes: int?}`. Supporting values are null unless status is `ok`. See scores.md §4.12. |
+| `hrv_detail` | object | `{average_ms: num? (0 dp), deep_sleep_ms: num? (0 dp), entropy: num? (1 dp)}`. Missing or conflicting daily readings are null per field. |
 
 `ghoops sleep` / `GET /v2/sleep` body (fixtures `sleep_full.json`, `sleep_no_sleep.json`) = envelope + `freshness` + `date` + every sleep-summary field above at the top level, plus:
 
@@ -339,7 +354,7 @@ The session also carries these additive keys:
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `google` | object | `{start: Time, end: Time, asleep_minutes: int?, minutes_to_fall_asleep: int?, stage_minutes: {light, deep, rem, awake: int?}, stage_segments: {light, deep, rem, awake: int?}}`, Google's night before the rule or edit |
+| `google` | object | `{start: Time, end: Time, asleep_minutes: int?, minutes_to_fall_asleep: int?, stage_minutes: {light, deep, rem, awake: int?}, stage_segments: {light, deep, rem, awake: int?}}`, Google's night before window edits. A reported 0 for `minutes_to_fall_asleep` on a `STAGES` night is null. |
 | `edit` | object or null | `{start: Time, end: Time, updated_at: Time}` when a stored edit applies |
 | `edit_range` | object or null | `{earliest_start: Time, latest_end: Time}`, available only inside the horizon with stage segments. It intersects the shift bound with neighbouring effective sleeps, naps and visible workouts, the London wake day and now. A workout inside Google's night caps `latest_end` at its start. |
 
@@ -382,7 +397,7 @@ Classic sessions and nights without a main sleep are excluded. Values are comput
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `metrics` | object | keys `hrv_rmssd`, `resting_hr`, `respiratory_rate`, `spo2`, `skin_temp_deviation`, each a VitalMetric |
+| `metrics` | object | keys `hrv_rmssd`, `non_rem_hr`, `respiratory_rate`, `spo2`, `skin_temp_deviation`, each a VitalMetric |
 | `outside_range` | string[] | keys with `position` `above` or `below` |
 | `adverse` | string[] | keys outside in their less favourable direction (scores.md §5; skin temperature: above only) |
 | `persistent` | string[] | scores.md §5.1. Added on 2026-11-18. |
@@ -391,7 +406,22 @@ Classic sessions and nights without a main sleep are excluded. Values are comput
 | `monitor_state` | string | `building`, `within`, `outside` or `attention` (scores.md §5.2). Added on 2026-11-18. |
 | `hrv_trend` | object | a VitalMetric plus `nights: int` (scores.md §5.3). `baseline_values` counts the baseline before the week. Display only. Added on 2026-11-22. |
 
-VitalMetric: `{value: num?, unit, status: MetricStatus, range_low: num?, range_high: num?, baseline_values: int? (null for skin temperature), position: "above"|"below"|"within"|"no_baseline"|null}`. Units: `ms`, `bpm`, `breaths_per_minute`, `percent`, `celsius_deviation`. `resting_hr.value` is an integer; the others use the decimals in scores.md §5.
+VitalMetric: `{value: num?, unit, status: MetricStatus, range_low: num?, range_high: num?, baseline_values: int? (null for skin temperature), position: "above"|"below"|"within"|"no_baseline"|null}`. Units: `ms`, `bpm`, `breaths_per_minute`, `percent`, `celsius_deviation`.
+
+| Metric | Decimal places for value and range |
+| --- | --- |
+| `hrv_rmssd` | 0 |
+| `non_rem_hr` | 0 |
+| `respiratory_rate` | 1 |
+| `spo2` | 1 |
+| `skin_temp_deviation` | 1 |
+| `hrv_trend` | 1 |
+
+For each metric in `metrics`, compare the rounded value and range to determine `position`. The range edges are inclusive. The weekly `hrv_trend` compares its unrounded numbers as before.
+
+The SpO2 metric also has `night_low: num?` and `night_high: num?`. These are Google's `lowerBoundPercentage` and `upperBoundPercentage` for the night, rounded to 1 dp. Both are null when SpO2 is unavailable or stored bounds disagree. A missing bound is null.
+
+Personal ranges and the HRV trend range use the clipped baselines in scores.md §1.3. `baseline_values` counts all values used, including clipped values. Skin temperature uses Google's baseline.
 
 `range_low` and `range_high` are mean ± `VitalRangeSD` × `sd_eff` (scores.md §5).
 
@@ -420,7 +450,7 @@ Workout object:
 | `strain`, `trimp` | `num?` | 1 dp |
 | `hr_coverage` | `num?` | 2 dp |
 | `confidence` | Confidence | |
-| `avg_hr_bpm`, `peak_hr_bpm` | `int?` | from roll-ups |
+| `avg_hr_bpm`, `peak_hr_bpm` | `int?` | From covered minute roll-ups in the effective window, with paused slots removed. The peak uses the same rule as Day Strain (§5.4). |
 | `zones_minutes` | `Zones?` | |
 | `provider` | object or null | recorded: `{avg_hr_bpm: int?, calories_kcal: num?, active_zone_minutes: int?}` from `metricsSummary`; detected: null |
 | `source` | object or null | recorded: `{recording_method: string?, platform: string?, form_factor: string?}`; detected: null |
@@ -435,6 +465,9 @@ Workout object:
 | `origin` | string? | `"live"` or `"added"` for goop; null otherwise. |
 | `pauses` | array | `[{start, end}]`: goop pauses that intersect the effective window, clipped to it. `[]` for others. The phone needs them for preview parity. |
 | `suggested` | object or null | `{exercise_type: string, display_name: string, matches: int, window_days: int}`. Non-null only for detected efforts passing scores.md §3.9a. Present wherever workouts appear, including `day.workouts` and `snapshot`. |
+| `comparison` | object or null | `{basis: "sport"\|"detected", sport: string?, window_days: int, count: int, strain_mean: num?, strain_steady: num?, avg_hr_mean: num?, avg_hr_steady: num?}`. Present on each workout in `day`, `workouts` and `snapshot`. |
+
+Workout comparisons use visible workouts starting in the `WorkoutComparisonDays` (90) days before the workout's effective start. Recorded and ghoops workouts use their effective sport after aliases and edits. Detected efforts use earlier detected efforts and report null for `sport`. `count` is the number of peers with a Strain or average heart rate. Each metric needs `WorkoutComparisonMin` (3) values for its mean and steady band. The comparison is null when neither metric meets that minimum. Strain means use 1 dp and average heart-rate means use 0 dp. Steady bands use `ComparisonSteadySD` times the metric's sample SD, without a floor, to 2 dp for Strain and 1 dp for heart rate.
 
 The `start`, `end`, `exercise_type`, `display_name`, `category`, `cycle_date`, `elapsed_minutes` and score fields are effective values after alias, edit and merge. `cycle_date` follows the effective start. `provider`, `source`, `id` and `kind` remain unchanged. Hidden and absorbed entries are absent from every body, including `day.workouts`, `snapshot`, `brief`, `days` counts and `strength_minutes`. See scores.md §3.8a.
 
@@ -448,22 +481,24 @@ The `start`, `end`, `exercise_type`, `display_name`, `category`, `cycle_date`, `
 
 Fixtures: `days_full.json` (golden), `preview/days_30.json`. Envelope + `freshness` + `from` + `to` + `days[]` (one row per date, ascending, every date in the range even when empty) + `summary`.
 
-Row fields (all values are the same numbers `day` would return for that date; null for every non-available reason; use `day` for reasons):
+These row fields match the corresponding `day` values for that date. Unavailable values are null. See `day` for reasons.
 
-`date`, `cycle_status`, `recovery` (int?), `recovery_band`, `recovery_status`, `recovery_reason`, `strain` (num?), `strain_band`, `strain_status`, `hr_coverage`, `sleep_performance` (int?), `sleep_performance_band`, `asleep_minutes`, `sleep_need_minutes` (int), `time_in_bed_minutes`, `efficiency_pct`, `hrv_rmssd_ms`, `resting_hr_bpm`, `respiratory_rate_bpm`, `spo2_pct`, `skin_temp_deviation_c`, `steps`, `active_zone_minutes`, `calories_kcal`, `workouts` (int, recorded only), `detected_efforts` (int), `vitals_adverse` (int, `len(adverse)`).
+`date`, `cycle_status`, `recovery` (int?), `recovery_band`, `recovery_status`, `recovery_reason`, `recovery_calibrating` (bool), `strain` (num?), `strain_band`, `strain_status`, `strain_confidence` (Confidence?), `hr_coverage`, `sleep_performance` (int?), `sleep_performance_band`, `sleep_sufficiency` (int?, hours vs. needed), `asleep_minutes`, `sleep_need_minutes` (int), `time_in_bed_minutes`, `efficiency_pct`, `hrv_rmssd_ms`, `resting_hr_bpm` (Fitbit resting heart rate), `non_rem_hr_bpm` (non-REM heart rate), `respiratory_rate_bpm`, `spo2_pct`, `skin_temp_deviation_c`, `steps`, `active_zone_minutes`, `calories_kcal`, `workouts` (int, recorded only), `detected_efforts` (int), `vitals_adverse` (int, `len(adverse)`).
+
+`recovery_calibrating` and `strain_confidence` come from the corresponding fields in that date's `day` body.
 
 Additional row fields:
 
 | Field | Type | Rule |
 | --- | --- | --- |
+| `non_rem_hr_bpm` | `int?` | Google's non-REM heart rate from daily HRV. Null when no value is within 25 to 200 bpm or the values within that range disagree. |
 | `zones_1_3_minutes` | `int?` | `z1 + z2 + z3` of that date's `strain.zones_minutes`; null when `zones_minutes` is null |
 | `zones_4_5_minutes` | `int?` | `z4 + z5`; null likewise |
 | `strength_minutes` | `int?` | §5.4.1 |
 | `restorative_minutes` | `int?` | `stages.deep.minutes + stages.rem.minutes` of that date's sleep summary; null when `stages` is null or either is null |
 | `sleep_consistency` | `int?` | that date's `sleep.consistency.value` |
-| `sleep_performance_composite` | `int?` | composite mode only: that date's `sleep.performance_composite.value`. Absent in default mode. Added on 2026-11-22. |
 
-`summary`: for each of `recovery`, `strain`, `sleep_performance`, `asleep_minutes`, `hrv_rmssd_ms`, `resting_hr_bpm`, `steps`: `{mean: num? (1 dp; steps 0 dp), min, max, available_days: int}` over non-null row values.
+`summary`: for each of `recovery`, `strain`, `sleep_performance`, `asleep_minutes`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `steps`: `{mean: num? (1 dp; steps 0 dp), min, max, available_days: int}` over non-null row values. HRV uses the geometric mean of positive row values. The other means are arithmetic.
 
 ### 5.11 `status`
 
@@ -477,7 +512,7 @@ Fixtures: `status_full.json`, `status_new_user.json`.
 | `collector` | object | `{schedule_installed: bool (both LaunchAgent plists exist), interval_minutes: 30, last_run: {started_at, finished_at, status, pass, core_complete, requests, failed_streams: string[]} or null, last_core_success_at: Time?, streams: [{stream, last_date: Date?, status: coverage status or "never", last_success_at: Time?, error: string?}]}`; `streams` lists the 17 streams of data.md §2 in table order, using each stream's most recent coverage row |
 | `device` | object | `{status: "ok"\|"scope_missing"\|"error"\|"no_tracker", name: string? (deviceVersion), battery_level: int?, battery_status: string?, last_sync_at: Time?}` for the tracker with the latest `lastSyncTime` |
 | `store` | object | `{oldest_date: Date?, newest_date: Date?, heart_rate_days: int}` |
-| `calibration` | object | `{status: "insufficient"\|"calibrating"\|"ready", hrv_values, resting_hr_values, values_needed: 7, values_for_full_confidence: 14}` for `default_date` |
+| `calibration` | object | `{status: "insufficient"\|"calibrating"\|"ready", hrv_values, non_rem_hr_values, values_needed: 7, values_for_full_confidence: 14}` for `default_date` |
 | `user_resources` | object | `profile`, `settings`, `paired_devices`, `irn_profile`, each `{status, fetched_at}`; `irn_profile` adds `onboarded: bool?`, `enrolled: bool?` |
 | `provider_timezone` | string? | `settings.timeZone` when available |
 | `server` | object | `{version, revision, profile_id}`. The first two identify the binary. `profile_id` is a stable 22-character base64url identifier for the Mac's encrypted store, or null before the store has a key. Older builds omit it. |
@@ -512,7 +547,7 @@ Envelope + `freshness` + `default_date` + six complete nested bodies, each with 
 | `sleep` | `ghoops sleep --date <default_date>` |
 | `days` | `ghoops days --from <default_date − 29> --to <default_date>` |
 | `workouts` | `ghoops workouts --from <default_date − 13> --to <default_date>` |
-| `journal` | `ghoops journal show` (30 days). The owner's private answers ([journal-spec.md](../goop/journal-spec.md) §6.4); added on 2026-11-22, so an older Mac omits it. |
+| `journal` | `ghoops journal show` (30 days), including `started_on`. The owner's private answers ([journal-spec.md](../goop/journal-spec.md) §6.4). A Mac from before 2026-11-22 omits the body. |
 
 All six use the same `now`, so their `generated_at` values are equal. Expected size: under 200 KB.
 
@@ -546,7 +581,7 @@ In `status_only` mode the value keys are absent, not null. No timestamps of work
 
 `review.workouts` counts recorded and goop entries on D; `detected_efforts` counts detected entries. `new_flags` lists D’s health-flag codes absent on D−1, in health-flag table order. Zone sums come from D’s strain. Morning and week omit `review` entirely; morning and evening omit `week`. `bedtime` is a value key and is absent in status-only mode.
 
-The six trend keys are `recovery`, `hrv_rmssd_ms`, `resting_hr_bpm`, `sleep_performance`, `asleep_minutes`, `strain`, in that order.
+The six trend keys are `recovery`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `sleep_performance`, `asleep_minutes`, `strain`, in that order.
 
 `hrv_trend` and `trend.hrv_rmssd_ms` differ. The first compares a 7-day ln mean with a range built before the week (scores.md §5.3). The second compares two arithmetic means (scores.md §11b).
 
@@ -557,7 +592,7 @@ The six trend keys are `recovery`, `hrv_rmssd_ms`, `resting_hr_bpm`, `sleep_perf
 "trend": {
   "recovery":          { "direction": "<golden>", "days_7": "<golden>", "days_30": "<golden>" },
   "hrv_rmssd_ms":      { "direction": "near", "days_7": 6, "days_30": 28 },
-  "resting_hr_bpm":    { "direction": "near", "days_7": 7, "days_30": 30 },
+  "non_rem_hr_bpm":    { "direction": "near", "days_7": 6, "days_30": 28 },
   "sleep_performance": { "direction": "<golden>", "days_7": "<golden>", "days_30": "<golden>" },
   "asleep_minutes":    { "direction": "near", "days_7": 6, "days_30": 28 },
   "strain":            { "direction": null, "days_7": 2, "days_30": 2 } },
@@ -570,12 +605,12 @@ The six trend keys are `recovery`, `hrv_rmssd_ms`, `resting_hr_bpm`, `sleep_perf
 | --- | --- |
 | `collect` | data.md §4.4 |
 | `schedule` | `{schema_version, kind, source, generated_at, timezone, profile: "default", agents: [{label: "io.ghealth.collect"\|"io.ghealth.serve", installed: bool, loaded: bool, path: string}]}` |
-| `config` | `{…envelope without score_version, values: {max_hr_override_bpm, sleep_base_need_minutes, trimp_profile, sport_aliases, strain_intent, wake_target, sleep_score_mode (only when "composite"), week_targets: {sleep_minutes, sleep_nights, activity_minutes, strength_days}}, defaults: {the first six keys and week_targets}, path: string}`. `week_targets` was added on 2026-11-22. It changes no score, so `score_config` (§5.1) does not carry it. |
+| `config` | `{…envelope without score_version, values: {max_hr_override_bpm, sleep_base_need_minutes, trimp_profile, sport_aliases, strain_intent, wake_target, week_targets: {sleep_minutes, sleep_nights, activity_minutes, strength_days}}, defaults: {the first six keys and week_targets}, path: string}`. `week_targets` was added on 2026-11-22. It changes no score, so `score_config` (§5.1) does not carry it. |
 | `export` | `{…envelope without score_version, exported: "tcx", id, path, bytes: int, plaintext_export: true}` |
 | `pair` | §8.3 |
 | `edit` | `{…envelope, id, edit: {id, exercise_type, start, end, notes, hidden, merge_with, updated_at} or null}`; PUT and restore (§7.2) |
 | `edits` | envelope plus stored edits updated within `--days N`, default 30; each edit has `applies: bool`, false for an orphan whose entry is missing |
-| `journal` | envelope with `score_version` and without `score_config`, then `default_date`, `from`, `to`, `behaviours: [{key, name, question}]` (the enabled set in catalogue order) `entries: [{date, answers: {key: bool}, updated_at}]` (stored dates in the range, ascending) and `impact: {from, to, behaviours: [{key, status, yes_mornings, no_mornings, yes_mean, no_mean, difference, direction}]}` (scores.md §11c; added on 2026-11-23). [journal-spec.md](../goop/journal-spec.md) §6.1 and §6.3. Fixtures `journal/journal_basic.json`, `journal/journal_empty.json`. |
+| `journal` | envelope with `score_version` and without `score_config`, then `default_date`, `from`, `to`, `started_on` (date or null before the first entry), `behaviours: [{key, name, question}]` (the enabled set in catalogue order), `entries: [{date, answers: {key: bool}, updated_at}]` (stored dates in the range, ascending) and `impact: {from, to, behaviours: [{key, status, yes_mornings, no_mornings, yes_mean, no_mean, difference, se, direction}]}` (scores.md §11c). [journal-spec.md](../goop/journal-spec.md) §6.1 and §6.3. Fixtures `journal/journal_basic.json`, `journal/journal_empty.json`. |
 | `journal_entry` | envelope, `date`, `entry: {date, answers, updated_at}` or null when no answer is left |
 | `journal_behaviours` | envelope, `behaviours: [{key, name, question, enabled, default}]` for the whole catalogue |
 
@@ -629,7 +664,7 @@ Fixtures: `week_full.json`, `week_current.json`, `week_config.json`. Added on 20
 
 Every value comes from the `days` rows (§5.10) of the dates named, so edits, hidden workouts and the unstaged-sleep rule apply as on the day bodies. The current day counts as it is.
 
-`metrics` keys, in order: means `recovery`, `strain`, `sleep_performance`, `asleep_minutes`, `sleep_consistency`, `hrv_rmssd_ms`, `resting_hr_bpm`; totals `zones_1_3_minutes`, `zones_4_5_minutes`, `strength_minutes`, `steps`. Each is `{value: num?, available_days: int, last_week: num?, change: num?, usual: num?}`:
+`metrics` keys, in order: means `recovery`, `strain`, `sleep_performance`, `asleep_minutes`, `sleep_consistency`, `hrv_rmssd_ms`, `non_rem_hr_bpm`; totals `zones_1_3_minutes`, `zones_4_5_minutes`, `strength_minutes`, `steps`. Each is `{value: num?, available_days: int, last_week: num?, change: num?, usual: num?}`:
 
 - A mean is the mean of the non-null row values from `from` to `to`, 1 dp. A total is their sum, an integer. Either is null when no row has a value.
 - `last_week` is the same over `last_week`. `change` is `value − last_week`, null when either is null.
@@ -652,7 +687,7 @@ Every value comes from the `days` rows (§5.10) of the dates named, so edits, hi
 One object, on stderr for the CLI, as the HTTP body for the API (fixtures in `fixtures/v2/errors/`):
 
 ```json
-{ "schema_version": 2, "kind": "error", "source": "google_health_v4", "generated_at": "…", "timezone": "Europe/London",
+{ "schema_version": 3, "kind": "error", "source": "google_health_v4", "generated_at": "…", "timezone": "Europe/London",
   "error": { "code": "invalid_request", "message": "date must be a valid YYYY-MM-DD", "http_status": 400 } }
 ```
 
@@ -690,7 +725,7 @@ Edit validation returns `invalid_request` with `Invalid edit field: <field>.`, f
 | TLS | terminated by Tailscale with its tailnet certificate |
 | Methods | GET on reads; POST `/v2/activities`; DELETE `/v2/activities/<id>`; PUT and DELETE `/v2/edits/<id>` and `/v2/sleep-edits/<date>`; PUT `/v2/journal/<date>` |
 | Request limits | Header 8 KiB. JSON bodies are at most 64 KiB on activity POST and edit, rating, sleep edit and journal PUT, and 1 KiB on pairing redeem. `ReadHeaderTimeout` 5 s, `ReadTimeout` 15 s, `WriteTimeout` 30 s and `IdleTimeout` 60 s. |
-| Response headers | `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Ghealth-Schema: 2` |
+| Response headers | `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Ghealth-Schema: 3` |
 | Compression | gzip when the request's `Accept-Encoding` lists `gzip` with a non-zero q value and the body is at least 1,024 bytes. Such responses carry `Content-Encoding: gzip` and `Vary: Accept-Encoding`. Otherwise the body is identity. Applies to every route and to error bodies. |
 | Logging | One JSON line per request to stderr with time, method, route template in `path`, status and duration in milliseconds. This applies to rejected requests too. |
 
@@ -796,7 +831,7 @@ These numbers are reported in `status.edit_limits` (§5.11).
 
 ghoops workouts have `id: "goop-<uuid>"`, `source: "goop"`, null provider, and sport/name from the activity. Their scoring window excludes paused slots. Their effective windows hide recorded entries overlapping at least 50% of the shorter window; hidden goop entries keep suppressing those replacements, and absorber pairs are exempt. Visible and hidden windows suppress detected efforts under scores.md §3.9. Day Strain is unchanged.
 
-CLI equivalents are `ghoops activity list [--days N]`, `activity add --type T --start RFC3339 --end RFC3339 [--name S] [--origin added] [--notes S]` and `activity delete --id ID`. They emit schema-2 JSON, use the same validation, and add generates a UUID.
+CLI equivalents are `ghoops activity list [--days N]`, `activity add --type T --start RFC3339 --end RFC3339 [--name S] [--origin added] [--notes S]` and `activity delete --id ID`. They emit schema-3 JSON and use the same validation. `activity add` generates a UUID.
 
 Unknown query parameters are `invalid_request`. A trailing slash is `not_found`.
 
@@ -880,7 +915,7 @@ An assistant may also use `brief --part evening` for an evening review (parity1-
 
 Agent rules (put these in any skill that reads v2):
 
-1. Check `schema_version == 2` and that `synthetic_fixture` is absent.
+1. Check `schema_version == 3` and that `synthetic_fixture` is absent.
 2. If `freshness.collector_stale` is true, say the data is stale and give `collected_at`; do not present scores as today's.
 3. Report `status`/`reason` when a value is null. Never substitute another day's value.
 4. Never call the numbers diagnoses; repeat `note` when giving advice.

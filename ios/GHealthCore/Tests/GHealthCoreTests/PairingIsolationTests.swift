@@ -57,10 +57,10 @@ final class TwoMacs: @unchecked Sendable {
         case ("POST", "/v2/activities"):
             guard var activity = request.httpBody.flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) else { return .success((400, Data())) }
             activity["created_at"] = "2026-03-10T14:30:00Z"
-            return .success((201, (try? JSONSerialization.data(withJSONObject: ["schema_version": 2, "kind": "activity", "activity": activity])) ?? Data()))
+            return .success((201, (try? JSONSerialization.data(withJSONObject: ["schema_version": 3, "kind": "activity", "activity": activity])) ?? Data()))
         case ("DELETE", let path) where path.hasPrefix("/v2/activities/"):
             let id = String(path.dropFirst("/v2/activities/".count))
-            return .success((200, (try? JSONSerialization.data(withJSONObject: ["schema_version": 2, "kind": "activity_deleted", "id": id])) ?? Data()))
+            return .success((200, (try? JSONSerialization.data(withJSONObject: ["schema_version": 3, "kind": "activity_deleted", "id": id])) ?? Data()))
         case ("GET", "/v2/snapshot"):
             return .success((200, mac.snapshot))
         case ("GET", "/v2/status"):

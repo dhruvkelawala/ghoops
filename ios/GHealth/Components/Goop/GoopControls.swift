@@ -37,26 +37,57 @@ struct GoopDateControl: View {
 }
 
 struct GoopHomeHeader: View {
+    static let rowHeight: CGFloat = 30
+    static let topPadding: CGFloat = 6
+
     var date: String
     var defaultDate: String
     var oldestDate: String?
     var battery: Int?
+    var avatarGround: Color? = nil
+    var batteryGround: Color? = nil
     var select: (String) -> Void
     var more: () -> Void
     var body: some View {
         ZStack {
             GoopDateControl(date: date, defaultDate: defaultDate, oldestDate: oldestDate, select: select)
             HStack {
-                Button(action: more) { GoopSymbol(name: "person.crop.circle.fill", size: 28, color: Goop.Color.avatar).frame(width: 28, height: 44).contentShape(Rectangle().inset(by: -8)) }.accessibilityLabel("More and settings")
+                Button(action: more) {
+                    GoopSymbol(name: "person.crop.circle.fill", size: 28, color: Goop.Color.avatar)
+                        .frame(width: 28, height: 44).contentShape(Rectangle().inset(by: -8))
+                }
+                .accessibilityLabel("More and settings")
                 Spacer()
                 if let battery {
                     HStack(spacing: 7) {
                         Text("\(battery)%").goop(.battery).foregroundStyle(Goop.Color.text2)
                         GoopSymbol(name: "battery.\(battery < 13 ? 0 : battery < 38 ? 25 : battery < 63 ? 50 : battery < 88 ? 75 : 100)percent", size: 15, color: Goop.Color.battery)
-                    }.accessibilityElement(children: .ignore).accessibilityLabel("Band battery \(battery) percent")
+                    }
+                    .background {
+                        if let batteryGround {
+                            RoundedRectangle(cornerRadius: Goop.Metric.radiusBatteryGround).fill(batteryGround.opacity(0.90))
+                                .padding(.horizontal, -5).padding(.vertical, -3).blur(radius: 4)
+                                .allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                    }
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Band battery \(battery) percent")
                 } else { Color.clear.frame(width: 28) }
-            }.allowsHitTesting(true)
-        }.frame(height: 30).padding(.horizontal, 20).padding(.top, 6).buttonStyle(.plain)
+            }
+            .background(alignment: .leading) {
+                if let avatarGround { avatarFade(avatarGround).frame(width: 28, height: 44) }
+            }
+            .allowsHitTesting(true)
+        }.frame(height: Self.rowHeight).padding(.horizontal, 20).padding(.top, Self.topPadding).buttonStyle(.plain)
+    }
+
+    private func avatarFade(_ color: Color) -> some View {
+        let radius: CGFloat = 64
+        return RadialGradient(stops: [
+            .init(color: color.opacity(0.87), location: 0),
+            .init(color: color.opacity(0.87), location: 0.58),
+            .init(color: color.opacity(0), location: 1)
+        ], center: .center, startRadius: 0, endRadius: radius)
+            .frame(width: radius * 2, height: radius * 2).allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -214,7 +245,7 @@ struct GoopBanner<Accessory: View>: View {
             accessory()
         }.padding(.vertical, neutral ? 12 : 11).padding(.horizontal, neutral ? 14 : 13).frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                if neutral { RoundedRectangle(cornerRadius: Goop.Metric.radiusBanner).fill(Goop.Gradient.tile) }
+                if neutral { GoopCardGround(kind: .tile, radius: Goop.Metric.radiusBanner) }
                 else { RoundedRectangle(cornerRadius: Goop.Metric.radiusBannerTinted).fill(tone.color.opacity(0.12)) }
             }
             .overlay {
@@ -234,6 +265,7 @@ struct GoopFullState: View {
     var title: String
     var text: String
     var button: String?
+    var groundsArtwork = false
     var action: () -> Void = {}
     var body: some View {
         VStack(spacing: 0) {
@@ -241,7 +273,15 @@ struct GoopFullState: View {
             Text(title).goop(.heading).multilineTextAlignment(.center).padding(.top, 20)
             Text(text).goop(.bodyMid).foregroundStyle(Goop.Color.text2).multilineTextAlignment(.center).frame(maxWidth: 300).padding(.top, 8)
             if let button { GoopButton(title: button, action: action).frame(width: 240).padding(.top, 20) }
-        }.frame(maxWidth: .infinity)
+        }
+        .background {
+            if groundsArtwork {
+                RoundedRectangle(cornerRadius: Goop.Metric.radiusCard).fill(Goop.Color.dialWell.opacity(0.80))
+                    .padding(.horizontal, -14).padding(.vertical, -12).blur(radius: 10)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -268,6 +308,6 @@ struct GoopSheet<Content: View>: View {
                 HStack { Spacer(); Button { dismiss() } label: { GoopSymbol(name: "xmark", size: 13).frame(width: 44, height: 44) }.accessibilityIdentifier("sheet-close").accessibilityLabel("Close") }
             }.frame(height: 50)
             content().padding(.horizontal, 16).padding(.bottom, 30)
-        }.foregroundStyle(.white).presentationDetents([.large]).presentationDragIndicator(.visible).presentationBackground(Goop.Color.sheetFill).buttonStyle(.plain)
+        }.foregroundStyle(.white).presentationDetents([.large]).presentationDragIndicator(.visible).goopInnerScene(.sheet) { Goop.Color.sheetFill }.buttonStyle(.plain)
     }
 }

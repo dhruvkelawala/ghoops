@@ -17,7 +17,8 @@ func TestVitalVectors(t *testing.T) {
 				Tonight   vitalNightVector
 				LastNight *vitalNightVector `json:"last_night"`
 			}
-			Expected json.RawMessage
+			Expected       json.RawMessage
+			ExpectedValues map[string]float64 `json:"expected_values"`
 		}
 	}
 	raw, err := os.ReadFile("../../fixtures/v2/scores/vitals.json")
@@ -38,7 +39,7 @@ func TestVitalVectors(t *testing.T) {
 			}
 			return VitalInput{v, status, baseline}
 		}
-		return NightInput{HRV: metric(r.HRV, r.HRVBaseline), RHR: metric(r.RHR, r.RHRBaseline), RR: metric(r.RR, r.RRBaseline), SpO2: metric(r.SpO2, r.SpO2Baseline), Temp: r.Temperature, TempStatus: "missing"}
+		return NightInput{HRV: metric(r.HRV, r.HRVBaseline), NonREMHR: metric(r.NonREMHR, r.NonREMHRBaseline), RR: metric(r.RR, r.RRBaseline), SpO2: metric(r.SpO2, r.SpO2Baseline), Temp: r.Temperature, TempStatus: "missing"}
 	}
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
@@ -55,6 +56,11 @@ func TestVitalVectors(t *testing.T) {
 					ranges[key] = [2]float64{*m.Low, *m.High}
 				}
 				positions[key] = m.Position
+			}
+			for key, want := range tc.ExpectedValues {
+				if value := v.Metrics[key].Value; value == nil || *value != want {
+					t.Errorf("%s value = %v, want %v", key, value, want)
+				}
 			}
 			flags := []map[string]string{}
 			for _, f := range vitalFlags(v, tc.Input.Tonight.SpO2, tc.Input.Tonight.SpO2Baseline) {

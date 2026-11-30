@@ -11,7 +11,7 @@ public struct SnapshotMeta: Codable, Sendable {
         self.fetchedAt = fetchedAt
         self.serverUrl = serverURL
         self.profileId = profileId
-        self.schemaVersion = 2
+        self.schemaVersion = JSONCoding.schemaVersion
     }
 
     public var mac: PairedMac { PairedMac(url: serverUrl, name: "", profile: profileId) }
@@ -51,7 +51,7 @@ public actor SnapshotStore {
         let file: CacheFile
         do { file = try JSONCoding.decoder().decode(CacheFile.self, from: data) }
         catch { throw ClientError.incompatibleVersion }
-        guard file.meta.schemaVersion == 2 else { throw ClientError.incompatibleVersion }
+        guard file.meta.schemaVersion == JSONCoding.schemaVersion else { throw ClientError.incompatibleVersion }
         try validate(file.snapshot)
         guard file.meta.mac.matches(pairedMac()) else { return nil }
         return CachedSnapshot(snapshot: file.snapshot, meta: file.meta)
@@ -151,7 +151,7 @@ public actor SnapshotStore {
     private func validate(_ snapshot: Snapshot) throws {
         let bodies = [snapshot.schemaVersion, snapshot.status.schemaVersion, snapshot.day.schemaVersion, snapshot.sleep.schemaVersion, snapshot.days.schemaVersion, snapshot.workouts.schemaVersion]
         let markers = [snapshot.syntheticFixture, snapshot.status.syntheticFixture, snapshot.day.syntheticFixture, snapshot.sleep.syntheticFixture, snapshot.days.syntheticFixture, snapshot.workouts.syntheticFixture]
-        guard bodies.allSatisfy({ $0 == 2 }), allowSynthetic || markers.allSatisfy({ $0 == nil }) else { throw ClientError.incompatibleVersion }
+        guard bodies.allSatisfy({ $0 == JSONCoding.schemaVersion }), allowSynthetic || markers.allSatisfy({ $0 == nil }) else { throw ClientError.incompatibleVersion }
     }
 
     private func write(_ data: Data) throws {

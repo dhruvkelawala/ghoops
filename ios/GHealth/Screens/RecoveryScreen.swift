@@ -14,7 +14,7 @@ struct RecoveryScreen: View {
                 if bundle != nil {
                     contributor(.hrv, value: recovery?.inputs.hrvRmssdMs, day: bundle?.day)
                     GoopDivider()
-                    contributor(.restingHR, value: recovery?.inputs.restingHrBpm.map(Double.init), day: bundle?.day)
+                    contributor(.nonREMHR, value: recovery?.inputs.nonRemHrBpm.map(Double.init), day: bundle?.day)
                     GoopDivider()
                     contributor(.respiratoryRate, value: recovery?.inputs.respiratoryRateBpm, day: bundle?.day)
                     GoopDivider()
@@ -23,7 +23,7 @@ struct RecoveryScreen: View {
                 } else { GoopDayPlaceholder().frame(minHeight: 279) }
             }.padding(.horizontal, 16).padding(.top, 26)
             if let recovery {
-                GoopInsightCard(text: Insights.recovery(recovery, pending: pending.contains("recovery")), actionTitle: "BREAK DOWN MY RECOVERY") { info = true }.padding(.horizontal, 16).padding(.top, 12)
+                GoopInsightCard(text: Insights.recovery(recovery, pending: pending.contains("recovery"), constants: bundle?.day.scoreConstants), actionTitle: "BREAK DOWN MY RECOVERY") { info = true }.padding(.horizontal, 16).padding(.top, 12)
                 if recovery.calibrating || recovery.reason == .insufficientBaseline {
                     GoopCard {
                         Text("CALIBRATING").goop(.labelCard)
@@ -33,7 +33,7 @@ struct RecoveryScreen: View {
             } else {
                 GoopCard { GoopDayPlaceholder() }.padding(.horizontal, 16).padding(.top, 12)
             }
-            if GoopFeature.journal, let journal = model.cached?.snapshot.journal, journal.covers(JournalText.journalDate(forRecovery: model.selectedDate)) {
+            if let journal = model.journal, journal.covers(JournalText.journalDate(forRecovery: model.selectedDate)) {
                 JournalSection(journal: journal, recoveryDate: model.selectedDate).padding(.horizontal, 16).padding(.top, 30)
             }
             GoopWeeklySection(metric: .recovery)
@@ -44,7 +44,7 @@ struct RecoveryScreen: View {
     }
     private func contributor(_ metric: TrendMetricKey, value: Double?, day: Day?) -> some View {
         let waiting = metric == .sleepPerformance && pending.contains("sleep")
-        return GoopMetricRow(metric: metric, value: waiting ? nil : value, mean: day?.comparison?.metrics[metric.comparisonKey]?.mean, windowDays: day?.comparison?.windowDays, status: waiting && updating.contains("sleep") ? "UPDATING" : nil, dimmed: model.valuesOpacity < 1) { model.push(.trend(metric: metric, end: model.selectedDate)) }
+        return GoopMetricRow(metric: metric, value: waiting ? nil : value, reference: model.comparison(for: metric.comparisonKey, day: day), windowDays: day?.comparison?.windowDays, status: waiting && updating.contains("sleep") ? "UPDATING" : nil, dimmed: model.valuesOpacity < 1) { model.push(.trend(metric: metric, end: model.selectedDate)) }
     }
 }
 

@@ -471,17 +471,17 @@ Day Heart Rate content (from `day.strain`): badge `dayHR` tint, 34×28, number `
 
 **Row**: `activityRow`, corner 13, min height 58, horizontal padding 9. Left to right:
 
-1. Value block 98×41 fixed, corner 8, content centred with 10 pt gap: symbol (22 pt, white) + value in S 21 white.
+1. Value block 98×41 fixed, corner 8, content centred with 10 pt gap: symbol (22 pt, white) + value in S 21 white. Missing values use `missingFill` and a `text2` dash. The detected effort keeps its dashed border.
 2. Name in `labelActivity`, 17 pt left margin, flexible, single line, truncates tail.
 3. Times, right-aligned, `time` style `text2`, two lines (start, end), 8 pt right margin.
 4. Interval marker: 2×26, corner 1, block colour.
 
 | Row kind | Block fill | Symbol | Value | Name | Tap |
 | --- | --- | --- | --- | --- | --- |
-| Main sleep (`day.sleep.bedtime` non-null) | `sleep` | `moon.fill` | `time_in_bed_minutes` as `h:mm` | `SLEEP` | Sleep detail |
+| Main sleep (`day.sleep.bedtime` non-null) | `sleep` | `moon.fill` | `time_in_bed_minutes` as `h:mm`, or `—` on `missingFill` | `SLEEP` | Sleep detail |
 | Nap (`day.sleep.naps[]`) | `sleep` at 60 % | `moon.fill` | `end − start` in minutes as `h:mm` | `NAP` | none |
-| Recorded workout | `strain` | §2.3 | `strain` (1 dp) or `—` | `display_name` uppercased, else `WORKOUT` | Workout detail |
-| Detected effort | clear, 1.5 pt dashed (`[4, 3]`) `strain` border | `heart` | `strain` or `—` | `DETECTED EFFORT` | Workout detail |
+| Recorded workout | `strain` | §2.3 | `strain` (1 dp), or `—` on `missingFill` | `display_name` uppercased, else `WORKOUT` | Workout detail |
+| Detected effort | clear, 1.5 pt dashed (`[4, 3]`) `strain` border | `heart` | `strain`, or `—` on `missingFill` | `DETECTED EFFORT` | Workout detail |
 
 Order: the main-sleep row first, then naps and workouts together by `start` descending. Home shows at most 3 rows; the expand button opens the full list (§8.9). Identifiers: `sleep-activity-link`, `workout-link-<id>`, `nap-row-<index>`.
 
@@ -942,6 +942,7 @@ Pushed with a workout ID and its date; reads the workout (with `hr_series`) from
    - Chip (§5.21 style): difference from the mean of the other workouts in the loaded list (`S.workouts.workouts` plus any fetched bundle workouts) with the same `category` and a non-null value, excluding this workout; text = absolute difference at display precision; indicator per §4.4/§4.5. No other workouts → no chip.
 2. HR chart (padding 14 top, 16 sides), height 190 + 26: grid 4 lines `plotGrid` at 0, h/3, 2h/3, h; y domain `lo = floor(min/10)·10 − 10`, `hi = ceil(max/10)·10 + 10`; labels (S 11 `textSoft`) for the three upper grid values, drawn 4 pt above their line at x 4. Line: 2 pt `workoutLine`, round joins, through `hr_series` points (one per covered minute; split where consecutive points are > 60 s apart). Area under each run: `workoutArea`. Start and end markers: dashed white verticals `[3, 3]` at x 1 and W − 1 with white dots radius 2.5 on the baseline; time labels `HH:mm` (`axisTime`) under them. Empty series → `No heart rate recorded for this workout` placeholder.
 3. Stats line (padding 14 top, 18 sides, 4 bottom): left `MAX HR` (`labelSmall` `iconMuted`) + `peak_hr_bpm` (`valueSmall` white); right `DURATION` (`labelSmall` `textSoft`) + `elapsed_minutes` as `h:mm`.
+3a. `HOW HARD IT FELT` row (`workout-rating-row`, a `GoopRow`, 14 top, 16 sides, 8 bottom), when the Mac sends `edit_limits.rpe_scale` `cr10` and the workout isn't a detected effort or a refused live session. Value `7 · Very hard` (`EffortScale.rowValue`), or `Rate` in `bodySmall` `text2` when unrated; a chevron and a tap that opens the rating sheet inside the edit horizon; outside it, the value alone and no row when unrated. The rating sheet is a fitted `GoopTaskSheet` titled `HOW HARD IT FELT` (`rating-sheet`, × `rating-close`): the number in `scoreLive` (`—` until touched), Foster's word or `How hard was the whole session?`, the 0 to 10 `GoopEffortMeter` (`rating-meter`, bars lit in the zone ramp) and `Your rating stays on your Mac. It doesn't change Strain.` Lifting a finger on a step saves it and closes the sheet; there is no commit. The sheet opens on its own once after END and after ADD. [effort-rating-spec.md](effort-rating-spec.md) §3 and §14.2 (direction 2)
 4. Zone rows (§5.20) from `zones_minutes`, BPM ranges from `D.strain.resting_hr_bpm` and `max_hr_bpm` of the workout's cycle. Null zones → placeholder `No heart-rate zones for this workout`.
 5. Footnote (`bodySmall` `iconMuted`, 14 pt top): `Zones use heart rate reserve (resting {R}, max {M}). Change max HR on the Mac with ghoops config.` (`ghoops config` in `textSoft`). Then, recorded workouts with a `provider`: `Fitbit says: avg {avg} bpm · {kcal} kcal · {azm} active zone minutes.` Then: `Based on {coverage}% heart-rate coverage.` Detected efforts: `Not logged as a workout. ghoops found a stretch of high heart rate.`
 6. 30 pt spacer.

@@ -43,10 +43,22 @@ public struct Workout: Codable, Sendable {
     public var avgHrBpm: Int?
     public var peakHrBpm: Int?
     public var zonesMinutes: Zones?
+    public var comparison: WorkoutComparison?
     public var provider: WorkoutProvider?
     public var source: WorkoutSource?
     public var hasGps: Bool
     @DefaultEmpty public var hrSeries: [HeartRatePoint]
+}
+
+public struct WorkoutComparison: Codable, Sendable {
+    public var basis: String
+    public var sport: String?
+    public var windowDays: Int
+    public var count: Int
+    public var strainMean: Double?
+    public var strainSteady: Double?
+    public var avgHrMean: Double?
+    public var avgHrSteady: Double?
 }
 
 public struct WorkoutProvider: Codable, Sendable {

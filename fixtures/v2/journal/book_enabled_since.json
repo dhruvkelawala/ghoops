@@ -1,0 +1,35 @@
+{
+  "synthetic_fixture": true,
+  "version": 1,
+  "behaviours": [
+    "alcohol",
+    "sauna"
+  ],
+  "started_on": "2026-02-08",
+  "enabled_since": {
+    "sauna": "2026-03-04"
+  },
+  "entries": [
+    {
+      "date": "2026-02-19",
+      "answers": {
+        "sauna": false
+      },
+      "updated_at": "2026-03-10T08:00:00Z"
+    },
+    {
+      "date": "2026-03-03",
+      "answers": {
+        "sauna": true
+      },
+      "updated_at": "2026-03-10T08:00:00Z"
+    },
+    {
+      "date": "2026-03-09",
+      "answers": {
+        "sauna": true
+      },
+      "updated_at": "2026-03-10T08:00:00Z"
+    }
+  ]
+}

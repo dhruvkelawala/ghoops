@@ -151,8 +151,8 @@ public enum Reason: OpenStringEnum {
     case sleepProcessing
     case noHrv
     case hrvConflict
-    case noRestingHr
-    case rhrConflict
+    case noNonRemHr
+    case nonRemHrConflict
     case insufficientBaseline
     case cycleNotStarted
     case restingHrUnknown
@@ -168,8 +168,8 @@ public enum Reason: OpenStringEnum {
         case "sleep_processing": self = .sleepProcessing
         case "no_hrv": self = .noHrv
         case "hrv_conflict": self = .hrvConflict
-        case "no_resting_hr": self = .noRestingHr
-        case "rhr_conflict": self = .rhrConflict
+        case "no_non_rem_hr": self = .noNonRemHr
+        case "non_rem_hr_conflict": self = .nonRemHrConflict
         case "insufficient_baseline": self = .insufficientBaseline
         case "cycle_not_started": self = .cycleNotStarted
         case "resting_hr_unknown": self = .restingHrUnknown
@@ -187,8 +187,8 @@ public enum Reason: OpenStringEnum {
         case .sleepProcessing: "sleep_processing"
         case .noHrv: "no_hrv"
         case .hrvConflict: "hrv_conflict"
-        case .noRestingHr: "no_resting_hr"
-        case .rhrConflict: "rhr_conflict"
+        case .noNonRemHr: "no_non_rem_hr"
+        case .nonRemHrConflict: "non_rem_hr_conflict"
         case .insufficientBaseline: "insufficient_baseline"
         case .cycleNotStarted: "cycle_not_started"
         case .restingHrUnknown: "resting_hr_unknown"
@@ -209,8 +209,7 @@ public struct ScoreConfig: Codable, Sendable {
     public var sportAliases: [String: String]
     public var strainIntent: String?
     public var wakeTarget: String?
-    public var sleepScoreMode: String?
-    private enum CodingKeys: String, CodingKey { case maxHrOverrideBpm, sleepBaseNeedMinutes, trimpProfile, sportAliases, strainIntent, wakeTarget, sleepScoreMode }
+    private enum CodingKeys: String, CodingKey { case maxHrOverrideBpm, sleepBaseNeedMinutes, trimpProfile, sportAliases, strainIntent, wakeTarget }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         maxHrOverrideBpm = try c.decodeIfPresent(Int.self, forKey: .maxHrOverrideBpm)
@@ -219,7 +218,6 @@ public struct ScoreConfig: Codable, Sendable {
         sportAliases = try c.decodeIfPresent([String: String].self, forKey: .sportAliases) ?? [:]
         strainIntent = try c.decodeIfPresent(String.self, forKey: .strainIntent)
         wakeTarget = try c.decodeIfPresent(String.self, forKey: .wakeTarget)
-        sleepScoreMode = try c.decodeIfPresent(String.self, forKey: .sleepScoreMode)
     }
 }
 
@@ -265,11 +263,11 @@ public struct Performance: Codable, Sendable {
 }
 
 public struct Calibration: Codable, Sendable {
-    public var nightsUsed: Int { min(hrvValues, restingHrValues) }
+    public var nightsUsed: Int { min(hrvValues, nonRemHrValues) }
     public var valuesNeeded: Int
     public var valuesForFullConfidence: Int
     public var hrvValues: Int
-    public var restingHrValues: Int
+    public var nonRemHrValues: Int
 }
 
 public struct HeartRatePoint: Codable, Sendable {

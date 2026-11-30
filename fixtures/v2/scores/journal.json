@@ -1,7 +1,7 @@
 {
   "kind": "score_vectors",
   "synthetic_fixture": true,
-  "note": "journal-spec \u00a74: inputs are reported Recovery integers on mornings after yes and after no; JournalMinAnswers is 5.",
+  "note": "Journal spec §4. Inputs are reported Recovery integers after yes and after no.",
   "cases": [
     {
       "name": "no_answers",
@@ -18,40 +18,12 @@
         "yes_mean": null,
         "no_mean": null,
         "difference": null,
+        "se": null,
         "direction": null
       }
     },
     {
-      "name": "four_yes",
-      "input": {
-        "key": "alcohol",
-        "yes": [
-          60,
-          61,
-          62,
-          63
-        ],
-        "no": [
-          70,
-          71,
-          72,
-          73,
-          74
-        ]
-      },
-      "expected": {
-        "key": "alcohol",
-        "status": "insufficient",
-        "yes_mornings": 4,
-        "no_mornings": 5,
-        "yes_mean": null,
-        "no_mean": null,
-        "difference": null,
-        "direction": null
-      }
-    },
-    {
-      "name": "four_no",
+      "name": "nine_per_side",
       "input": {
         "key": "alcohol",
         "yes": [
@@ -59,117 +31,279 @@
           61,
           62,
           63,
-          64
-        ],
-        "no": [
-          70,
-          71,
-          72,
-          73
-        ]
-      },
-      "expected": {
-        "key": "alcohol",
-        "status": "insufficient",
-        "yes_mornings": 5,
-        "no_mornings": 4,
-        "yes_mean": null,
-        "no_mean": null,
-        "difference": null,
-        "direction": null
-      }
-    },
-    {
-      "name": "five_and_five_lower",
-      "input": {
-        "key": "alcohol",
-        "yes": [
-          60,
-          61,
-          62,
-          63,
-          64
-        ],
-        "no": [
-          70,
-          71,
-          72,
-          73,
-          74
-        ]
-      },
-      "expected": {
-        "key": "alcohol",
-        "status": "ok",
-        "yes_mornings": 5,
-        "no_mornings": 5,
-        "yes_mean": 62.0,
-        "no_mean": 72.0,
-        "difference": -10.0,
-        "direction": "lower"
-      }
-    },
-    {
-      "name": "higher_with_uneven_counts",
-      "input": {
-        "key": "alcohol",
-        "yes": [
-          80,
-          81,
-          79,
-          90,
-          70,
-          75
-        ],
-        "no": [
-          60,
+          64,
           65,
-          70,
-          55,
-          50,
           66,
-          64
+          67,
+          68
+        ],
+        "no": [
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78
+        ]
+      },
+      "expected": {
+        "key": "alcohol",
+        "status": "insufficient",
+        "yes_mornings": 9,
+        "no_mornings": 9,
+        "yes_mean": null,
+        "no_mean": null,
+        "difference": null,
+        "se": null,
+        "direction": null
+      }
+    },
+    {
+      "name": "fewer_no_answers",
+      "input": {
+        "key": "alcohol",
+        "yes": [
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69
+        ],
+        "no": [
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78
+        ]
+      },
+      "expected": {
+        "key": "alcohol",
+        "status": "insufficient",
+        "yes_mornings": 10,
+        "no_mornings": 9,
+        "yes_mean": null,
+        "no_mean": null,
+        "difference": null,
+        "se": null,
+        "direction": null
+      }
+    },
+    {
+      "name": "ten_per_side_small_difference",
+      "input": {
+        "key": "alcohol",
+        "yes": [
+          30,
+          40,
+          50,
+          60,
+          70,
+          80,
+          90,
+          60,
+          50,
+          70
+        ],
+        "no": [
+          30,
+          40,
+          50,
+          60,
+          70,
+          80,
+          90,
+          60,
+          50,
+          60
+        ]
+      },
+      "expected": {
+        "key": "alcohol",
+        "status": "unclear",
+        "yes_mornings": 10,
+        "no_mornings": 10,
+        "yes_mean": 60.0,
+        "no_mean": 59.0,
+        "difference": 1.0,
+        "se": 8.1,
+        "direction": null
+      }
+    },
+    {
+      "name": "ten_per_side_large_difference",
+      "input": {
+        "key": "alcohol",
+        "yes": [
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69
+        ],
+        "no": [
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49
         ]
       },
       "expected": {
         "key": "alcohol",
         "status": "ok",
-        "yes_mornings": 6,
-        "no_mornings": 7,
-        "yes_mean": 79.2,
-        "no_mean": 61.4,
-        "difference": 17.7,
+        "yes_mornings": 10,
+        "no_mornings": 10,
+        "yes_mean": 64.5,
+        "no_mean": 44.5,
+        "difference": 20.0,
+        "se": 1.4,
         "direction": "higher"
       }
     },
     {
-      "name": "same",
+      "name": "clear_lower",
+      "input": {
+        "key": "alcohol",
+        "yes": [
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49
+        ],
+        "no": [
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69
+        ]
+      },
+      "expected": {
+        "key": "alcohol",
+        "status": "ok",
+        "yes_mornings": 10,
+        "no_mornings": 10,
+        "yes_mean": 44.5,
+        "no_mean": 64.5,
+        "difference": -20.0,
+        "se": 1.4,
+        "direction": "lower"
+      }
+    },
+    {
+      "name": "exactly_two_standard_errors",
       "input": {
         "key": "alcohol",
         "yes": [
           50,
-          60,
-          70,
-          80,
-          90
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          60
         ],
         "no": [
-          90,
-          80,
-          70,
-          60,
+          49,
+          49,
+          49,
+          49,
+          49,
+          49,
+          49,
+          49,
+          49,
+          49
+        ]
+      },
+      "expected": {
+        "key": "alcohol",
+        "status": "ok",
+        "yes_mornings": 10,
+        "no_mornings": 10,
+        "yes_mean": 51.0,
+        "no_mean": 49.0,
+        "difference": 2.0,
+        "se": 1.0,
+        "direction": "higher"
+      }
+    },
+    {
+      "name": "identical_flat_samples",
+      "input": {
+        "key": "alcohol",
+        "yes": [
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50
+        ],
+        "no": [
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
           50
         ]
       },
       "expected": {
         "key": "alcohol",
-        "status": "ok",
-        "yes_mornings": 5,
-        "no_mornings": 5,
-        "yes_mean": 70.0,
-        "no_mean": 70.0,
-        "difference": 0.0,
-        "direction": "same"
+        "status": "unclear",
+        "yes_mornings": 10,
+        "no_mornings": 10,
+        "yes_mean": 50.0,
+        "no_mean": 50.0,
+        "difference": 0,
+        "se": 0,
+        "direction": null
       }
     },
     {
@@ -179,6 +313,18 @@
         "yes": [
           51,
           51,
+          51,
+          51,
+          51,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
           50,
           50,
           50,
@@ -191,19 +337,58 @@
           50,
           50,
           50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
+          50,
           50
         ]
       },
       "expected": {
         "key": "alcohol",
         "status": "ok",
-        "yes_mornings": 8,
-        "no_mornings": 5,
+        "yes_mornings": 20,
+        "no_mornings": 20,
         "yes_mean": 50.3,
         "no_mean": 50.0,
         "difference": 0.3,
+        "se": 0.1,
         "direction": "higher"
       }
+    }
+  ],
+  "silence_cases": [
+    {
+      "name": "no_mornings_start_with_the_book",
+      "book": "basic",
+      "key": "late_meal",
+      "yes_mornings": 4,
+      "no_mornings": 24
+    },
+    {
+      "name": "no_silence_before_the_first_entry",
+      "book": "",
+      "key": "alcohol",
+      "yes_mornings": 0,
+      "no_mornings": 0
+    },
+    {
+      "name": "later_enable_date_null_recovery_and_explicit_answers",
+      "book": "enabled_since",
+      "key": "sauna",
+      "yes_mornings": 2,
+      "no_mornings": 5
     }
   ]
 }

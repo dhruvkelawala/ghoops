@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/dhruvkelawala/ghoops/internal/journal"
 	"github.com/dhruvkelawala/ghoops/internal/score"
@@ -22,6 +23,7 @@ type Journal struct {
 	DefaultDate string             `json:"default_date"`
 	From        string             `json:"from"`
 	To          string             `json:"to"`
+	StartedOn   *string            `json:"started_on"`
 	Behaviours  []JournalBehaviour `json:"behaviours"`
 	Entries     []journal.Entry    `json:"entries"`
 	Impact      JournalImpact      `json:"impact"`
@@ -83,11 +85,12 @@ func (b *Builder) Journal(days int) Journal {
 	from := b.engine.Date(to).AddDate(0, 0, 1-days).Format("2006-01-02")
 	envelope := b.envelope("journal")
 	envelope.Config, envelope.Constants = nil, nil
-	body := Journal{Envelope: envelope, DefaultDate: to, From: from, To: to, Behaviours: []JournalBehaviour{}, Entries: []journal.Entry{}}
-	for _, behaviour := range b.options.Journal.Enabled() {
+	book := b.options.Journal
+	body := Journal{Envelope: envelope, DefaultDate: to, From: from, To: to, StartedOn: book.StartedOn, Behaviours: []JournalBehaviour{}, Entries: []journal.Entry{}}
+	for _, behaviour := range book.Enabled() {
 		body.Behaviours = append(body.Behaviours, JournalBehaviour{behaviour.Key, behaviour.Name, behaviour.Question})
 	}
-	for _, entry := range b.options.Journal.Entries {
+	for _, entry := range book.Entries {
 		if from <= entry.Date && entry.Date <= to {
 			body.Entries = append(body.Entries, entry)
 		}
@@ -96,31 +99,45 @@ func (b *Builder) Journal(days int) Journal {
 	return body
 }
 
-// journalImpact pairs each answer for journal date E with the reported Recovery of E + 1,
-// computing Recovery only for answered dates.
 func (b *Builder) journalImpact(to string) JournalImpact {
 	end := b.engine.Date(to)
-	from := end.AddDate(0, 0, 1-score.JournalWindowDays).Format("2006-01-02")
-	impact := JournalImpact{From: from, To: to, Behaviours: []score.JournalImpact{}}
-	for _, behaviour := range b.options.Journal.Enabled() {
-		var yes, no []float64
-		for _, entry := range b.options.Journal.Entries {
-			answer, ok := entry.Answers[behaviour.Key]
-			morning := b.engine.Date(entry.Date).AddDate(0, 0, 1).Format("2006-01-02")
-			if !ok || morning < from || morning > to {
+	start := end.AddDate(0, 0, 1-score.JournalWindowDays)
+	impact := JournalImpact{From: start.Format(time.DateOnly), To: to, Behaviours: []score.JournalImpact{}}
+	book := b.options.Journal
+	type samples struct {
+		key, silenceStarts string
+		yes, no            []float64
+	}
+	var groups []samples
+	for _, behaviour := range book.Enabled() {
+		groups = append(groups, samples{key: behaviour.Key, silenceStarts: book.SilenceStarts(behaviour.Key)})
+	}
+	for morning := start; !morning.After(end); morning = morning.AddDate(0, 0, 1) {
+		evening := morning.AddDate(0, 0, -1).Format(time.DateOnly)
+		var answers map[string]bool
+		if entry := book.Entry(evening); entry != nil {
+			answers = entry.Answers
+		}
+		date := morning.Format(time.DateOnly)
+		for i := range groups {
+			group := &groups[i]
+			answer, explicit := answers[group.key]
+			if !explicit && (group.silenceStarts == "" || evening < group.silenceStarts) {
 				continue
 			}
-			value := b.recovery(morning).Value
+			value := b.recovery(date).Value
 			if value == nil {
 				continue
 			}
 			if answer {
-				yes = append(yes, *value)
+				group.yes = append(group.yes, *value)
 			} else {
-				no = append(no, *value)
+				group.no = append(group.no, *value)
 			}
 		}
-		impact.Behaviours = append(impact.Behaviours, score.ComputeJournalImpact(behaviour.Key, yes, no))
+	}
+	for _, group := range groups {
+		impact.Behaviours = append(impact.Behaviours, score.ComputeJournalImpact(group.key, group.yes, group.no))
 	}
 	return impact
 }

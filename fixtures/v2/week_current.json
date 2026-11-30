@@ -1,8 +1,8 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "kind": "week",
   "source": "google_health_v4",
-  "score_version": "2.4.1",
+  "score_version": "3.1.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "synthetic_fixture": true,
@@ -33,11 +33,11 @@
   },
   "metrics": {
     "recovery": {
-      "value": 75,
+      "value": 77.5,
       "available_days": 2,
-      "last_week": 56.5,
-      "change": 18.5,
-      "usual": 61.3
+      "last_week": 57.5,
+      "change": 20,
+      "usual": 61.8
     },
     "strain": {
       "value": 12,
@@ -47,11 +47,11 @@
       "usual": null
     },
     "sleep_performance": {
-      "value": 92.5,
+      "value": 94,
       "available_days": 2,
-      "last_week": 91,
-      "change": 1.5,
-      "usual": 93.5
+      "last_week": 93,
+      "change": 1,
+      "usual": 95
     },
     "asleep_minutes": {
       "value": 421,
@@ -61,11 +61,11 @@
       "usual": 433.1
     },
     "sleep_consistency": {
-      "value": 88.5,
+      "value": 95,
       "available_days": 2,
-      "last_week": 90.5,
-      "change": -2,
-      "usual": 90.1
+      "last_week": 96,
+      "change": -1,
+      "usual": 96.2
     },
     "hrv_rmssd_ms": {
       "value": 58.1,
@@ -74,12 +74,12 @@
       "change": 6.1,
       "usual": 51.9
     },
-    "resting_hr_bpm": {
-      "value": 57,
+    "non_rem_hr_bpm": {
+      "value": 55,
       "available_days": 2,
-      "last_week": 57,
+      "last_week": 55,
       "change": 0,
-      "usual": 56
+      "usual": 54.2
     },
     "zones_1_3_minutes": {
       "value": 107,

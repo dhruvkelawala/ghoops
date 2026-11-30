@@ -46,5 +46,7 @@ public struct Comparison: Codable, Sendable {
 
 public struct ComparisonMetric: Codable, Sendable {
     public var mean: Double?
+    public var steady: Double?
+    public var scale: String?
     public var availableDays: Int
 }

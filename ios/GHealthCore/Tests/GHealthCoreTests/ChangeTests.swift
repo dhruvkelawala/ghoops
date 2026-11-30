@@ -166,6 +166,22 @@ private func workoutFields(_ workout: Workout) throws -> NSDictionary {
     #expect(missing.strain == nil && missing.confidence == nil && missing.avgHrBpm == nil && missing.hrSeries.isEmpty)
 }
 
+@Test func projectedWorkoutDropsComparisonWhenThePeerGroupChanges() throws {
+    let draft = try changeDraft("unedited")
+    var workout = draft.workout
+    workout.comparison = WorkoutComparison(basis: "sport", sport: workout.exerciseType, windowDays: 90, count: 4,
+                                           strainMean: 10, strainSteady: 1, avgHrMean: 145, avgHrSteady: 3)
+    let window = ActivityWindow(start: workout.start, end: workout.end)
+    let now = workout.end
+    let notes = WorkoutProjection.project(workout, body: EditBody(notes: "Easy session"), window: window, heartRate: draft.heartRate, now: now)
+    #expect(notes.comparison?.count == 4)
+    let renamed = WorkoutProjection.project(workout, body: EditBody(exerciseType: "WALKING"), window: window, heartRate: draft.heartRate, now: now)
+    #expect(renamed.comparison == nil)
+    let shifted = ActivityWindow(start: workout.start.addingTimeInterval(60), end: workout.end)
+    let trimmed = WorkoutProjection.project(workout, body: EditBody(), window: shifted, heartRate: draft.heartRate, now: now)
+    #expect(trimmed.comparison == nil)
+}
+
 @Test func editPreconditionsEncodeAbsentNullAndWholeSeconds() throws {
     let time = Date(timeIntervalSince1970: 1_773_311_400.75)
     for condition in [EditPrecondition.none, .noEdit, .updatedAt(time)] {

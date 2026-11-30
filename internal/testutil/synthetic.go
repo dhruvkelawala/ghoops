@@ -66,7 +66,7 @@ func Record(t *testing.T, id, stream, date, synthetic string) health.Record {
 	return health.Record{Type: id, Stream: stream, Date: date, Raw: json.RawMessage(synthetic), Synthetic: true}
 }
 
-func Dir(t *testing.T) string {
+func Dir(t testing.TB) string {
 	t.Helper()
 	path, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {

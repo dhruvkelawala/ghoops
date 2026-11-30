@@ -10,7 +10,7 @@ struct GoopMetricPicker: View {
                 GoopSymbol(name: metric.icon, size: 17)
                 Text(metric.name.uppercased()).goop(.labelPicker).frame(maxWidth: .infinity, alignment: .leading)
                 GoopSymbol(name: "chevron.down", size: 11, color: .white, weight: .semibold)
-            }.padding(.horizontal, 18).frame(minHeight: 54).background(Goop.Color.controlFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusPicker))
+            }.padding(.horizontal, 18).frame(minHeight: 54).background { GoopCardGround(kind: .row, radius: Goop.Metric.radiusPicker) }
         }.buttonStyle(.plain).accessibilityIdentifier("metric-picker").accessibilityLabel(metric.name)
             .sheet(isPresented: $open) {
                 GoopSheet(title: "METRIC") {
@@ -32,25 +32,38 @@ struct GoopRangeSelector: View {
     @Binding var selection: String
     var identifier: (String) -> String
     var numeric: Bool
-    init(options: [String], selection: Binding<String>, identifier: @escaping (String) -> String, numeric: Bool = false) {
+    var fitsLabels: Bool
+    /// Each segment takes an equal share of a full-width track, for words too long for 52 pt segments.
+    var fullWidth: Bool
+    init(options: [String], selection: Binding<String>, identifier: @escaping (String) -> String, numeric: Bool = false, fitsLabels: Bool = false, fullWidth: Bool = false) {
         self.options = options
         self._selection = selection
         self.identifier = identifier
         self.numeric = numeric
+        self.fitsLabels = fitsLabels
+        self.fullWidth = fullWidth
     }
     init(range: Binding<TrendWindow.Range>) {
         self.init(options: TrendWindow.Range.allCases.map(\.rawValue), selection: Binding(get: { range.wrappedValue.rawValue }, set: { value in
             if let next = TrendWindow.Range(rawValue: value) { range.wrappedValue = next }
         }), identifier: { "range-\($0)" })
     }
+    @Environment(\.goopInnerCard) private var innerCard
     var body: some View {
+        let fills = GoopInnerFills(innerCard)
         HStack(spacing: 2) {
             ForEach(options, id: \.self) { value in
                 Button { selection = value } label: {
-                    Text(value).goop(numeric ? .valueSmall : .labelSegment).foregroundStyle(selection == value ? .white : Goop.Color.rangeText).frame(width: 52, height: 32).background(selection == value ? Goop.Color.rangeSelected : .clear, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusRangeSegment)).contentShape(Rectangle().inset(by: -6))
-                }.accessibilityIdentifier(identifier(value)).accessibilityLabel(value.capitalized).accessibilityAddTraits(selection == value ? .isSelected : [])
+                    Text(value).goop(numeric ? .valueSmall : .labelSegment).foregroundStyle(selection == value ? .white : Goop.Color.rangeText)
+                        .fixedSize(horizontal: fitsLabels, vertical: false)
+                        .padding(.horizontal, fitsLabels ? 12 : 0)
+                        .frame(width: fitsLabels || fullWidth ? nil : 52, height: 32)
+                        .frame(maxWidth: fullWidth ? .infinity : nil)
+                        .background(selection == value ? fills.rangeSelected : .clear, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusRangeSegment))
+                        .contentShape(Rectangle().inset(by: -6))
+                }.accessibilityIdentifier(identifier(value)).accessibilityLabel(fullWidth ? String(value.prefix(1)) + value.dropFirst().lowercased() : value.capitalized).accessibilityAddTraits(selection == value ? .isSelected : [])
             }
-        }.padding(3).background(Goop.Color.rangeTrack, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusRange)).buttonStyle(.plain)
+        }.padding(3).background(fills.rangeTrack, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusRange)).buttonStyle(.plain)
     }
 }
 
@@ -76,31 +89,33 @@ struct GoopChip: View {
     var text: String
     var direction: ComparisonDirection?
     var metric: TrendMetricKey
+    var markColor: GoopColorRole? = nil
+    @Environment(\.goopInnerCard) private var innerCard
     var body: some View {
         HStack(spacing: 5) {
-            if let direction { GoopComparison(direction: direction, metric: metric) }
+            if let direction { GoopComparison(direction: direction, metric: metric, markColor: markColor) }
             Text(text).goop(.chip)
-        }.foregroundStyle(Goop.Color.chipText).padding(.vertical, 3).padding(.horizontal, 8).background(Goop.Color.chipFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusChip))
+        }.foregroundStyle(Goop.Color.chipText).padding(.vertical, 3).padding(.horizontal, 8).background(GoopInnerFills(innerCard).chip, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusChip))
     }
 }
 
 struct GoopAverage: View {
     var metric: TrendMetricKey
     var mean: Double?
-    var prior: Double?
+    var comparison: GoopComparisonReference
     var range: TrendWindow.Range
     var dimmed = false
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("AVERAGE").goop(.labelSmall).foregroundStyle(Goop.Color.iconMuted)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(metric.display(mean)).goop(.valueAverage)
+                Text(metric.display(mean, decimals: metric.decimals(comparison: comparison.constants))).goop(.valueAverage)
                 if metric.unit != "%" && !metric.unit.isEmpty { Text(metric.unit).goop(.unitLarge).foregroundStyle(Goop.Color.textSoft) }
             }.padding(.top, 4).opacity(dimmed ? Goop.Opacity.stale : 1)
-            if let mean, let prior, prior != 0 || metric == .skinTemp {
+            if let mean, let prior = comparison.mean, prior != 0 || metric == .skinTemp {
                 let period = range == .week ? "week" : range == .month ? "month" : "6 months" // goop-lint: allow enginenumber: trend window
                 let difference = metric == .skinTemp ? GoopFormat.temperature(mean - prior) + " °C" : GoopFormat.number(abs(mean - prior) / abs(prior) * 100) + "%"
-                GoopChip(text: difference + " vs. prior " + period, direction: GoopFormat.direction(mean, mean: prior, metric: metric), metric: metric).padding(.top, 8).opacity(dimmed ? Goop.Opacity.stale : 1)
+                GoopChip(text: difference + " vs. prior " + period, direction: comparison.direction(for: mean, metric: metric), metric: metric).padding(.top, 8).opacity(dimmed ? Goop.Opacity.stale : 1)
             }
         }
     }
@@ -111,14 +126,24 @@ struct GoopTrendChart: View {
     var metric: TrendMetricKey
     var window: TrendWindow
     var typical: ClosedRange<Double>?
-    var composite = false
     var dimmed = false
+    var comparison: ComparisonConstants?
+    @Environment(\.goopInnerCard) private var innerCard
     private var dates: [String] { GoopFormat.dates(from: window.start, to: window.end) }
     var body: some View {
-        Canvas { context, size in
-            draw(context: context, size: size)
-        }.frame(height: 294).opacity(dimmed ? Goop.Opacity.stale : 1)
-            .accessibilityChartDescriptor(ChartAccessibility(title: metric.name, unit: metric.unit, categories: dates, series: [.init(name: metric.name, continuous: metric.chart == .line, values: dates.compactMap { date in rows.first { $0.date == date }.flatMap { row in metricValue(row).map { (date, $0) } } })]))
+        let start = window.start
+        let outlined = metric.chart == .bars ? rows.filter {
+            $0.date >= start && $0.date <= window.end && metricValue($0) != nil && GoopBars.notFinal($0, metric: metric, comparison: comparison)
+        } : []
+        VStack(spacing: 6) {
+            Canvas { context, size in
+                draw(context: context, size: size)
+            }.frame(height: 294).opacity(dimmed ? Goop.Opacity.stale : 1)
+                .accessibilityChartDescriptor(ChartAccessibility(title: metric.name, unit: metric.unit, categories: dates, series: [.init(name: metric.name, continuous: metric.chart == .line, values: dates.compactMap { date in rows.first { $0.date == date }.flatMap { row in metricValue(row).map { (date, $0) } } })]))
+                .accessibilityIdentifier("trend-chart")
+                .accessibilityValue(outlined.isEmpty ? "" : "Not final: " + outlined.map { GoopFormat.dateLabel($0.date, format: "d MMM") }.joined(separator: ", "))
+            if let first = outlined.first { GoopNotFinalKey(color: GoopBars.color(first, metric: metric)).padding(.horizontal, 8) }
+        }
     }
     private var scale: (low: Double, high: Double, step: Double) {
         if [.recovery, .sleepPerformance, .consistency, .efficiency].contains(metric) { return (0, 100, 20) }
@@ -130,7 +155,7 @@ struct GoopTrendChart: View {
         let bottom = floor((low - 0.15 * span) / step) * step
         return (bottom, bottom + 5 * step, step)
     }
-    private func metricValue(_ row: DayRow) -> Double? { metric.value(row, composite: composite) }
+    private func metricValue(_ row: DayRow) -> Double? { metric.value(row) }
 
     private func draw(context: GraphicsContext, size: CGSize) {
         var plot = context; plot.translateBy(x: 30, y: 18)
@@ -141,7 +166,7 @@ struct GoopTrendChart: View {
         func x(_ index: Int) -> CGFloat { (CGFloat(index) + 0.5) * step }
         for k in 0..<6 {
             let value = scale.low + Double(k) * scale.step, cy = y(value)
-            GoopPlot.line(context: plot, from: CGPoint(x: 0, y: cy), to: CGPoint(x: w, y: cy), color: Goop.Color.plotGrid)
+            GoopPlot.line(context: plot, from: CGPoint(x: 0, y: cy), to: CGPoint(x: w, y: cy), color: GoopInnerFills(innerCard).grid(Goop.Color.plotGrid))
             let label = metric.isDuration ? GoopFormat.duration(Int(value)) : GoopFormat.number(value, decimals: metric == .skinTemp ? 1 : 0, grouped: metric == .steps)
             GoopPlot.text(label, context: context, x: 24, y: cy + 18, size: 11, color: Goop.Color.iconMuted, anchor: .trailing)
         }
@@ -154,14 +179,16 @@ struct GoopTrendChart: View {
         }
         for (index, date) in dates.enumerated() {
             guard let row = indexed[date], let value = metricValue(row) else { strokeRun(run); run = []; continue }
-            let point = CGPoint(x: x(index), y: y(value)), color = metric == .recovery ? Goop.recoveryColor(row.recoveryBand) : Goop.color(metric.color)
+            let point = CGPoint(x: x(index), y: y(value)), color = GoopBars.color(row, metric: metric)
             if metric.chart == .line {
                 run.append(point)
             } else {
                 let width = step * (window.range == .week ? 0.4 : 0.6), baseline = y(max(0, scale.low))
-                plot.fill(Path(CGRect(x: point.x - width / 2, y: min(point.y, baseline), width: width, height: abs(baseline - point.y))), with: .color(color.opacity(window.range == .sixMonths ? 0.3 : 1)))
+                let outlined = GoopBars.notFinal(row, metric: metric, comparison: comparison)
+                GoopBars.draw(CGRect(x: point.x - width / 2, y: min(point.y, baseline), width: width, height: abs(baseline - point.y)), context: plot,
+                              color: color.opacity(window.range == .sixMonths && !outlined ? 0.3 : 1), rounded: comparison != nil || row.hasFinalityFields, outlined: outlined)
             }
-            if window.range == .week { GoopPlot.text(metric.display(value), context: plot, x: point.x, y: point.y - (metric.chart == .line ? 11 : 7), size: 14, color: color, anchor: .bottom) }
+            if window.range == .week { GoopPlot.text(metric.display(value, decimals: metric.decimals(comparison: comparison)), context: plot, x: point.x, y: point.y - (metric.chart == .line ? 11 : 7), size: 14, color: color, anchor: .bottom) }
         }
         strokeRun(run)
         if metric.chart == .line && window.range != .sixMonths {
@@ -186,14 +213,22 @@ struct GoopTrendChart: View {
             for month in months.values {
                 let first = month.map(\.offset).min()!, last = month.map(\.offset).max()!
                 let cx = (x(first) + x(last)) / 2
-                let values = month.compactMap { indexed[$0.element].flatMap { metricValue($0) } }
-                if !values.isEmpty {
-                    let mean = values.reduce(0, +) / Double(values.count), cy = y(mean), color = Goop.color(metric.color)
+                let monthRows = month.compactMap { indexed[$0.element] }
+                if let mean = monthMean(monthRows) {
+                    let cy = y(mean), color = Goop.color(metric.color)
                     GoopPlot.line(context: plot, from: CGPoint(x: x(first) - step / 2, y: cy), to: CGPoint(x: x(last) + step / 2, y: cy), color: color, width: 2)
-                    GoopPlot.text(metric.display(mean), context: plot, x: cx, y: cy - 8, size: 14, color: color, anchor: .bottom)
+                    GoopPlot.text(metric.display(mean, decimals: metric.decimals(comparison: comparison)), context: plot, x: cx, y: cy - 8, size: 14, color: color, anchor: .bottom)
                 }
                 GoopPlot.text(GoopFormat.dateLabel(dates[first], format: "MMM"), context: plot, x: cx, y: h + 23, size: 11, color: Goop.Color.iconMuted, anchor: .top, nunito: true)
             }
         }
+    }
+
+    private func monthMean(_ rows: [DayRow]) -> Double? {
+        if comparison != nil || rows.contains(where: \.hasFinalityFields) {
+            return TrendWindow.summary(rows: rows, metric: metric, comparison: comparison).mean
+        }
+        let values = rows.compactMap(metricValue)
+        return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
     }
 }

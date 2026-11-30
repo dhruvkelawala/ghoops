@@ -393,20 +393,54 @@ extension ClientTests {
 
 @Test func queueSendsJournalChangesAndRollsBackOnRefusal() async throws {
     let snapshot: Snapshot = try fixture("preview/snapshot_fresh.json")
-    var draft = JournalDraft(journal: try #require(snapshot.journal), date: "2026-03-09")
-    draft.answer("stress", true)
+    let date = "2026-03-09"
+    let body = JournalTap.body(for: date, stored: snapshot.journal?.entry(on: date), pending: [], key: "alcohol", isOn: true)
+    let change = ChangeBuilder.journal(date: date, body: body, serverURL: queueServer, now: queueTime)
     for (reply, state, rollback) in [(QueueAPI.Reply.answer(nil), PendingChange.State?.some(.accepted), false), (.error(.offline), .waiting, false), (.error(.conflict), nil, true)] {
         let directory = queueDirectory(); defer { try? FileManager.default.removeItem(at: directory) }
         let queue = ChangeQueue(directory: directory, serverURL: queueServer, clock: { queueTime })
         try await queue.load()
-        try await queue.submit(ChangeBuilder.journal(draft, serverURL: queueServer, now: queueTime))
+        try await queue.submit(change)
         let api = QueueAPI([reply])
         let result = try await queue.drain(api: api, uploads: {})
         #expect(result.changes.first?.state == state)
         #expect(result.rollbacks.map(\.kind) == (rollback ? [.journal] : []))
         let requests = await api.requests
-        guard case .putJournal(let date, let body) = requests.first else { Issue.record("no journal request"); continue }
-        #expect(date == "2026-03-09" && body == draft.body)
-        #expect(try await ChangeQueue(directory: directory, serverURL: queueServer).load().first?.journalPatch?.answers == (state == nil ? nil : draft.answers))
+        guard case .putJournal(let sentDate, let sentBody) = requests.first else { Issue.record("no journal request"); continue }
+        #expect(sentDate == date && sentBody == body)
+        #expect(try await ChangeQueue(directory: directory, serverURL: queueServer).load().first?.journalPatch?.answers == (state == nil ? nil : body.answers))
+        if state == .waiting {
+            let last = ChangeBuilder.journal(date: date, body: JournalBody(answers: [:]), serverURL: queueServer, now: queueTime)
+            try await queue.submit(last)
+            let retry = QueueAPI()
+            let accepted = try await queue.drain(api: retry, uploads: {})
+            #expect(accepted.changes.map(\.id) == [change.id, last.id])
+            #expect(await retry.requests.count == 2)
+        }
     }
+}
+
+@Test func queueSendsOnlyTheLatestUnsentJournalTapForThatDate() async throws {
+    let directory = queueDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let queue = ChangeQueue(directory: directory, serverURL: queueServer, clock: { queueTime })
+    try await queue.load()
+    let date = "2026-03-09"
+    let otherDate = "2026-03-10"
+    let on = JournalBody(answers: ["alcohol": true])
+    let off = JournalBody(answers: [:])
+    let first = ChangeBuilder.journal(date: date, body: on, serverURL: queueServer, now: queueTime)
+    let other = ChangeBuilder.journal(date: otherDate, body: on, serverURL: queueServer, now: queueTime)
+    let last = ChangeBuilder.journal(date: date, body: off, serverURL: queueServer, now: queueTime)
+    for change in [first, other, last] { try await queue.submit(change) }
+
+    let reloaded = ChangeQueue(directory: directory, serverURL: queueServer, clock: { queueTime })
+    let saved = try await reloaded.load()
+    #expect(saved.map(\.id) == [other.id, last.id])
+    let api = QueueAPI()
+    let result = try await reloaded.drain(api: api, uploads: {})
+    #expect(result.changes.map(\.state) == [.accepted, .accepted])
+    let requests = await api.requests
+    guard case .putJournal(let sentDate, let body) = requests.last else { Issue.record("no latest journal request"); return }
+    #expect(requests.count == 2 && sentDate == date && body == off)
 }

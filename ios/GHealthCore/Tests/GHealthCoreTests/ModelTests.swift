@@ -69,6 +69,29 @@ func everyContractFixtureDecodes(_ url: URL) throws {
     #expect(copy.sleep.hypnogram?.segments.isEmpty == false)
 }
 
+@Test func recoveryDecodesBaselineAndPenaltyConstants() throws {
+    let day: Day = try fixture("day_new_user.json")
+    #expect(day.recovery.baseline.hrv.winsorizedValues == 0)
+    #expect(day.recovery.baseline.respiratoryRate.winsorizedValues == 1)
+    #expect(day.scoreConstants?.baseline?.winsorK == 2.5)
+    #expect(day.scoreConstants?.baseline?.madNormalScale == 1.4826)
+    #expect(day.scoreConstants?.baseline?.winsorMinValues == 3)
+    #expect(day.scoreConstants?.recovery.penaltyOnsetSd == 1.5)
+    #expect(day.scoreConstants?.baseline?.nonRemHrSdFloor == 2)
+    #expect(day.scoreConstants?.baseline?.nonRemHrMinBpm == 25)
+    #expect(day.scoreConstants?.baseline?.nonRemHrMaxBpm == 200)
+}
+
+@Test func snapshotDistinguishesNonREMAndRestingHeartRate() throws {
+    let snapshot: Snapshot = try fixture("snapshot.json")
+    let row = try #require(snapshot.days.days.first { $0.date == snapshot.day.date })
+    #expect(row.nonRemHrBpm == 54 && row.restingHrBpm == 56)
+    #expect(snapshot.day.recovery.inputs.nonRemHrBpm == 54)
+    #expect(snapshot.day.vitals.metrics.nonRemHr.value == 54)
+    #expect(snapshot.day.strain.restingHrBpm == 56)
+    #expect(TrendMetricKey.nonREMHR.value(row) == 54)
+}
+
 @Test func statusDecodesProfileIDWhenPresent() throws {
     let data = try Data(contentsOf: fixtureRoot.appendingPathComponent("status_full.json"))
     let decoder = JSONCoding.decoder()
@@ -132,15 +155,28 @@ func everyContractFixtureDecodes(_ url: URL) throws {
     #expect(decoded.sleep.stageTypical == nil)
 }
 
+@Test func daysDecodeOptionalNonRemHeartRate() throws {
+    let days: Days = try fixture("days_full.json")
+    let row = try #require(days.days.first { $0.date == "2026-03-10" })
+    #expect(row.nonRemHrBpm == 54)
+
+    let data = try Data(contentsOf: fixtureRoot.appendingPathComponent("days_full.json"))
+    var body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    var rows = try #require(body["days"] as? [[String: Any]])
+    for index in rows.indices { rows[index].removeValue(forKey: "non_rem_hr_bpm") }
+    body["days"] = rows
+    let older = try JSONCoding.decoder().decode(Days.self, from: JSONSerialization.data(withJSONObject: body))
+    #expect(older.days.count == days.days.count)
+    #expect(older.days.allSatisfy { $0.nonRemHrBpm == nil })
+}
+
 @Test func journalKeepsSnakeCaseAnswerKeys() throws {
     let journal: Journal = try fixture("journal/journal_basic.json")
-    #expect(journal.behaviours.map(\.key) == ["alcohol", "late_caffeine", "late_meal", "screen_in_bed", "stress"])
-    #expect(journal.entry(on: "2026-03-09")?.answers == ["alcohol": false, "sauna": true])
+    #expect(journal.behaviours.map(\.key) == ["alcohol", "late_caffeine", "late_meal"])
+    #expect(journal.entry(on: "2026-03-09")?.answers == ["sauna": true])
     #expect(journal.entry(on: "2026-02-10")?.answers["late_meal"] == true)
     let copy = try JSONCoding.decoder().decode(Journal.self, from: JSONCoding.encoder().encode(journal))
     #expect(copy == journal)
-    let body = String(decoding: try JSONCoding.encoder().encode(JournalBody(answers: ["late_caffeine": true], ifUpdatedAt: nil)), as: UTF8.self)
-    #expect(body.contains("\"late_caffeine\":true") && body.contains("\"if_updated_at\":null"))
 }
 
 @Test func missingValuesBlankEveryBlock() throws {

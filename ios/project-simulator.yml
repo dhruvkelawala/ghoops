@@ -5,3 +5,59 @@ settings:
     DEVELOPMENT_TEAM: ""
     GHOOPS_BUNDLE_ID_PREFIX: io.ghealth
     GHOOPS_APP_GROUP: group.io.ghealth.app
+targets:
+  GHealthTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - GHealthTests
+    dependencies:
+      - target: GHealth
+      - package: GHealthCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(GHOOPS_BUNDLE_ID_PREFIX).app.tests"
+        SUPPORTED_PLATFORMS: iphonesimulator
+        GENERATE_INFOPLIST_FILE: YES
+  GHealthReleaseFixtureTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - GHealthReleaseFixtureTests/OlderMacFixture.swift
+      - path: ../fixtures/v2/preview/snapshot_fresh.json
+        buildPhase: resources
+    dependencies:
+      - target: GHealth
+      - package: GHealthCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(GHOOPS_BUNDLE_ID_PREFIX).app.release-fixture-tests"
+        SUPPORTED_PLATFORMS: iphonesimulator
+        GENERATE_INFOPLIST_FILE: YES
+  GHealthReleaseUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - GHealthReleaseUITests/OlderMacTests.swift
+    dependencies:
+      - target: GHealth
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(GHOOPS_BUNDLE_ID_PREFIX).app.release-uitests"
+        SUPPORTED_PLATFORMS: iphonesimulator
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  GHealth:
+    build:
+      targets:
+        GHealth: all
+    test:
+      targets: [GHealthTests]
+      gatherCoverageData: false
+  GHealthRelease:
+    build:
+      targets:
+        GHealth: all
+    test:
+      config: Release
+      targets: [GHealthReleaseFixtureTests, GHealthReleaseUITests]

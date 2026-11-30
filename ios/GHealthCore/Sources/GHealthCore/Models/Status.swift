@@ -73,7 +73,7 @@ public struct StoreStatus: Codable, Sendable {
 public struct CalibrationStatus: Codable, Sendable {
     public var status: String
     public var hrvValues: Int
-    public var restingHrValues: Int
+    public var nonRemHrValues: Int
     public var valuesNeeded: Int
     public var valuesForFullConfidence: Int
 }

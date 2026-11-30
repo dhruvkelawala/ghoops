@@ -31,7 +31,7 @@ type WeekMetrics struct {
 	Asleep      WeekMetric `json:"asleep_minutes"`
 	Consistency WeekMetric `json:"sleep_consistency"`
 	HRV         WeekMetric `json:"hrv_rmssd_ms"`
-	RHR         WeekMetric `json:"resting_hr_bpm"`
+	NonREMHR    WeekMetric `json:"non_rem_hr_bpm"`
 	Zones13     WeekMetric `json:"zones_1_3_minutes"`
 	Zones45     WeekMetric `json:"zones_4_5_minutes"`
 	Strength    WeekMetric `json:"strength_minutes"`
@@ -158,7 +158,7 @@ func (b *Builder) Week(date string) Week {
 		{&m.Asleep, func(r DayRow) *float64 { return floatValue(r.Asleep) }, false},
 		{&m.Consistency, func(r DayRow) *float64 { return floatValue(r.Consistency) }, false},
 		{&m.HRV, func(r DayRow) *float64 { return r.HRV }, false},
-		{&m.RHR, func(r DayRow) *float64 { return r.RHR }, false},
+		{&m.NonREMHR, func(r DayRow) *float64 { return floatValue(r.NonREMHR) }, false},
 		{&m.Zones13, func(r DayRow) *float64 { return floatValue(r.Zones13) }, true},
 		{&m.Zones45, func(r DayRow) *float64 { return floatValue(r.Zones45) }, true},
 		{&m.Strength, func(r DayRow) *float64 { return floatValue(r.Strength) }, true},

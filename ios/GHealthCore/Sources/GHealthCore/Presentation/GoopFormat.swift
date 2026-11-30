@@ -11,7 +11,7 @@ public enum ComparisonDirection: Sendable {
         guard self != .equal else { return .neutral }
         switch metric {
         case .respiratoryRate, .skinTemp: return .neutral
-        case .restingHR: return self == .up ? .caution : .positive
+        case .nonREMHR: return self == .up ? .caution : .positive
         default: return self == .up ? .positive : .caution
         }
     }
@@ -86,13 +86,6 @@ public enum GoopFormat {
 
     public static func range(from: String, to: String) -> String {
         "\(dateLabel(from, format: "MMM d")) - \(dateLabel(to, format: "MMM d, yy"))".uppercased()
-    }
-
-    public static func direction(_ value: Double?, mean: Double?, metric: TrendMetricKey) -> ComparisonDirection? {
-        guard let value, let mean else { return nil }
-        let current = rounded(value, decimals: metric.decimals)
-        let prior = rounded(mean, decimals: metric.decimals)
-        return current > prior ? .up : current < prior ? .down : .equal
     }
 
     public static func dateKey(_ date: Date) -> String { formatted(date, "yyyy-MM-dd") }

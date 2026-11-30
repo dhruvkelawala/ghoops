@@ -28,7 +28,7 @@ public struct EnrolmentClient: EnrolmentTransport {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONCoding.encoder().encode(RedeemBody(code: code.code, deviceName: deviceName))
         let response: PairRedeemResponse = try await exchange(request, expecting: 201)
-        guard response.schemaVersion == 2, response.kind == "pair_redeem", response.syntheticFixture == nil,
+        guard response.schemaVersion == JSONCoding.schemaVersion, response.kind == "pair_redeem", response.syntheticFixture == nil,
               response.credential.hasPrefix("ghv3_"), !response.deviceId.isEmpty, !response.profileId.isEmpty else {
             throw ClientError.incompatibleVersion
         }
@@ -42,7 +42,7 @@ public struct EnrolmentClient: EnrolmentTransport {
         var request = URLRequest(url: record.url.appendingPathComponent("v2/pair/status"))
         request.setValue("Bearer \(record.credential)", forHTTPHeaderField: "Authorization")
         let response: PairStatusResponse = try await exchange(request, expecting: 200)
-        guard response.schemaVersion == 2, response.kind == "pair_status", response.syntheticFixture == nil,
+        guard response.schemaVersion == JSONCoding.schemaVersion, response.kind == "pair_status", response.syntheticFixture == nil,
               response.deviceId == record.deviceId else { throw ClientError.incompatibleVersion }
         return response.state
     }

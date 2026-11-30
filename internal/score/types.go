@@ -12,47 +12,49 @@ type Rating struct {
 	Reason *string  `json:"reason"`
 }
 type Calibration struct {
-	Needed int `json:"values_needed"`
-	Full   int `json:"values_for_full_confidence"`
-	HRV    int `json:"hrv_values"`
-	RHR    int `json:"resting_hr_values"`
+	Needed   int `json:"values_needed"`
+	Full     int `json:"values_for_full_confidence"`
+	HRV      int `json:"hrv_values"`
+	NonREMHR int `json:"non_rem_hr_values"`
 }
 type Baseline struct {
-	N     int      `json:"values_used"`
-	Mean  *float64 `json:"mean"`
-	SD    *float64 `json:"sd"`
-	Floor *bool    `json:"sd_floor_applied"`
+	N                int      `json:"values_used"`
+	WinsorizedValues int      `json:"winsorized_values"`
+	Mean             *float64 `json:"mean"`
+	SD               *float64 `json:"sd"`
+	Floor            *bool    `json:"sd_floor_applied"`
 }
 type HRVBaseline struct {
-	N      int      `json:"values_used"`
-	Mean   *float64 `json:"ln_mean"`
-	SD     *float64 `json:"ln_sd"`
-	Floor  *bool    `json:"sd_floor_applied"`
-	MeanMS *float64 `json:"mean_ms"`
+	N                int      `json:"values_used"`
+	WinsorizedValues int      `json:"winsorized_values"`
+	Mean             *float64 `json:"ln_mean"`
+	SD               *float64 `json:"ln_sd"`
+	Floor            *bool    `json:"sd_floor_applied"`
+	MeanMS           *float64 `json:"mean_ms"`
 }
 type RecoveryBaselines struct {
-	Window int         `json:"window_days"`
-	HRV    HRVBaseline `json:"hrv"`
-	RHR    Baseline    `json:"resting_hr"`
-	RR     Baseline    `json:"respiratory_rate"`
+	Window   int         `json:"window_days"`
+	HRV      HRVBaseline `json:"hrv"`
+	NonREMHR Baseline    `json:"non_rem_hr"`
+	RR       Baseline    `json:"respiratory_rate"`
 }
 type RecoveryInputs struct {
-	HRV   *float64 `json:"hrv_rmssd_ms"`
-	RHR   *float64 `json:"resting_hr_bpm"`
-	RR    *float64 `json:"respiratory_rate_bpm"`
-	Temp  *float64 `json:"skin_temp_deviation_c"`
-	Sleep *float64 `json:"sleep_performance"`
+	HRV      *float64 `json:"hrv_rmssd_ms"`
+	NonREMHR *float64 `json:"non_rem_hr_bpm"`
+	RR       *float64 `json:"respiratory_rate_bpm"`
+	Temp     *float64 `json:"skin_temp_deviation_c"`
+	Sleep    *float64 `json:"sleep_performance"`
 }
 type RecoveryWeights struct {
-	HRV       float64 `json:"hrv"`
-	RestingHR float64 `json:"resting_hr"`
-	Sleep     float64 `json:"sleep"`
+	HRV      float64 `json:"hrv"`
+	NonREMHR float64 `json:"non_rem_hr"`
+	Sleep    float64 `json:"sleep"`
 }
 type Components struct {
 	HRVZ            float64         `json:"hrv_z"`
 	HRVScore        float64         `json:"hrv_score"`
-	RHRZ            float64         `json:"resting_hr_z"`
-	RHRScore        float64         `json:"resting_hr_score"`
+	NonREMHRZ       float64         `json:"non_rem_hr_z"`
+	NonREMHRScore   float64         `json:"non_rem_hr_score"`
 	Sleep           float64         `json:"sleep_score"`
 	Base            float64         `json:"weighted_base"`
 	Weights         RecoveryWeights `json:"weights"`
@@ -107,6 +109,7 @@ type SleepNeed struct {
 	Total          int      `json:"total_minutes"`
 	Base           int      `json:"baseline_minutes"`
 	StrainExtra    int      `json:"strain_extra_minutes"`
+	DebtMinutes    int      `json:"debt_minutes"`
 	DebtExtra      int      `json:"debt_extra_minutes"`
 	NapCredit      int      `json:"nap_credit_minutes"`
 	PreviousStrain *float64 `json:"previous_cycle_strain"`
@@ -115,8 +118,8 @@ type SleepNeed struct {
 type Consistency struct {
 	Rating
 	Nights int      `json:"nights_used"`
-	BedSD  *float64 `json:"bedtime_sd_minutes"`
-	WakeSD *float64 `json:"wake_sd_minutes"`
+	Pairs  int      `json:"pairs_used"`
+	SRI    *float64 `json:"sri"`
 }
 type StageSummary struct {
 	Minutes  *int     `json:"minutes"`
@@ -134,22 +137,42 @@ type Nap struct {
 	Asleep *int      `json:"asleep_minutes"`
 }
 type SleepSummary struct {
-	StageTypical StageTypical `json:"stage_typical"`
-	Performance  Rating       `json:"performance"`
-	// PerformanceComposite is present only in composite mode (composite-sleep-spec D5).
-	PerformanceComposite *SleepComposite         `json:"performance_composite,omitempty"`
-	Asleep               *int                    `json:"asleep_minutes"`
-	InBed                *int                    `json:"time_in_bed_minutes"`
-	Need                 SleepNeed               `json:"need"`
-	Efficiency           *int                    `json:"efficiency_pct"`
-	EfficiencyBand       *string                 `json:"efficiency_band"`
-	Consistency          Consistency             `json:"consistency"`
-	Stages               map[string]StageSummary `json:"stages"`
-	Disturbances         *Disturbances           `json:"disturbances"`
-	Latency              *int                    `json:"minutes_to_fall_asleep"`
-	Bedtime              *time.Time              `json:"bedtime"`
-	Wake                 *time.Time              `json:"wake_time"`
-	Naps                 []Nap                   `json:"naps"`
+	StageTypical   StageTypical            `json:"stage_typical"`
+	Performance    SleepComposite          `json:"performance"`
+	Sufficiency    Rating                  `json:"sufficiency"`
+	Asleep         *int                    `json:"asleep_minutes"`
+	InBed          *int                    `json:"time_in_bed_minutes"`
+	Need           SleepNeed               `json:"need"`
+	Efficiency     *int                    `json:"efficiency_pct"`
+	EfficiencyBand *string                 `json:"efficiency_band"`
+	Consistency    Consistency             `json:"consistency"`
+	Stages         map[string]StageSummary `json:"stages"`
+	Disturbances   *Disturbances           `json:"disturbances"`
+	Latency        *int                    `json:"minutes_to_fall_asleep"`
+	Bedtime        *time.Time              `json:"bedtime"`
+	Wake           *time.Time              `json:"wake_time"`
+	Naps           []Nap                   `json:"naps"`
+	SleepingHR     SleepingHR              `json:"sleeping_hr"`
+	HRVDetail      HRVDetail               `json:"hrv_detail"`
+}
+type SleepingHR struct {
+	Status                   string     `json:"status"`
+	Reason                   *string    `json:"reason"`
+	Mean                     *int       `json:"mean_bpm"`
+	Lowest                   *int       `json:"lowest_bpm"`
+	LowestAt                 *time.Time `json:"lowest_at"`
+	AsleepAfterLowestMinutes *int       `json:"asleep_after_lowest_minutes"`
+	Resting                  *int       `json:"resting_hr_bpm"`
+	BelowRestingPct          *int       `json:"below_resting_pct"`
+	DaytimeMean              *int       `json:"daytime_mean_bpm"`
+	DropFromDaytimePct       *int       `json:"drop_from_daytime_pct"`
+	AsleepCoveredMinutes     *int       `json:"asleep_covered_minutes"`
+	DaytimeCoveredMinutes    *int       `json:"daytime_covered_minutes"`
+}
+type HRVDetail struct {
+	Average   *float64 `json:"average_ms"`
+	DeepSleep *float64 `json:"deep_sleep_ms"`
+	Entropy   *float64 `json:"entropy"`
 }
 type StageRange struct {
 	Low    *int `json:"low_minutes"`
@@ -225,6 +248,11 @@ type Vital struct {
 	High     *float64 `json:"range_high"`
 	N        *int     `json:"baseline_values"`
 	Position *string  `json:"position"`
+	*NightOxygenRange
+}
+type NightOxygenRange struct {
+	NightLow  *float64 `json:"night_low"`
+	NightHigh *float64 `json:"night_high"`
 }
 type Vitals struct {
 	Metrics    map[string]Vital `json:"metrics"`
@@ -280,27 +308,38 @@ type Workout struct {
 	Suggested  *WorkoutSuggestion `json:"suggested"`
 	hidden     bool
 	absorbedBy string
-	Kind       string           `json:"kind"`
-	ID         string           `json:"id"`
-	Type       *string          `json:"exercise_type"`
-	Name       *string          `json:"display_name"`
-	Category   string           `json:"category"`
-	CycleDate  string           `json:"cycle_date"`
-	Start      time.Time        `json:"start"`
-	End        time.Time        `json:"end"`
-	Elapsed    float64          `json:"elapsed_minutes"`
-	Active     *float64         `json:"active_minutes"`
-	Strain     *float64         `json:"strain"`
-	Trimp      *float64         `json:"trimp"`
-	Coverage   *float64         `json:"hr_coverage"`
-	Confidence *string          `json:"confidence"`
-	Avg        *float64         `json:"avg_hr_bpm"`
-	Peak       *float64         `json:"peak_hr_bpm"`
-	Zones      *Zones           `json:"zones_minutes"`
-	Provider   *WorkoutProvider `json:"provider"`
-	Source     any              `json:"source"`
-	GPS        bool             `json:"has_gps"`
-	HR         *[]HRPoint       `json:"hr_series,omitempty"`
+	Kind       string             `json:"kind"`
+	ID         string             `json:"id"`
+	Type       *string            `json:"exercise_type"`
+	Name       *string            `json:"display_name"`
+	Category   string             `json:"category"`
+	CycleDate  string             `json:"cycle_date"`
+	Start      time.Time          `json:"start"`
+	End        time.Time          `json:"end"`
+	Elapsed    float64            `json:"elapsed_minutes"`
+	Active     *float64           `json:"active_minutes"`
+	Strain     *float64           `json:"strain"`
+	Trimp      *float64           `json:"trimp"`
+	Coverage   *float64           `json:"hr_coverage"`
+	Confidence *string            `json:"confidence"`
+	Avg        *float64           `json:"avg_hr_bpm"`
+	Peak       *float64           `json:"peak_hr_bpm"`
+	Zones      *Zones             `json:"zones_minutes"`
+	Provider   *WorkoutProvider   `json:"provider"`
+	Source     any                `json:"source"`
+	GPS        bool               `json:"has_gps"`
+	HR         *[]HRPoint         `json:"hr_series,omitempty"`
+	Comparison *WorkoutComparison `json:"comparison"`
+}
+type WorkoutComparison struct {
+	Basis        string   `json:"basis"`
+	Sport        *string  `json:"sport"`
+	WindowDays   int      `json:"window_days"`
+	Count        int      `json:"count"`
+	StrainMean   *float64 `json:"strain_mean"`
+	StrainSteady *float64 `json:"strain_steady"`
+	AvgHRMean    *float64 `json:"avg_hr_mean"`
+	AvgHRSteady  *float64 `json:"avg_hr_steady"`
 }
 type Flag struct {
 	Code     string `json:"code"`

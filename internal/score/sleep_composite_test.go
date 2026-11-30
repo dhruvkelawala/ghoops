@@ -3,7 +3,6 @@ package score_test
 import (
 	"math"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/dhruvkelawala/ghoops/internal/score"
@@ -11,8 +10,7 @@ import (
 
 func TestSleepCompositeGoldenVectors(t *testing.T) {
 	var file struct {
-		Version string `json:"score_version"`
-		Cases   []struct {
+		Cases []struct {
 			Name  string
 			Input struct {
 				Performance score.Rating `json:"performance"`
@@ -23,10 +21,6 @@ func TestSleepCompositeGoldenVectors(t *testing.T) {
 		}
 	}
 	vectorFile(t, "sleep_composite", &file)
-	// Only the composite's own revision is pinned, so a Version bump elsewhere needs no change here.
-	if !strings.HasSuffix(file.Version, "+"+score.CompositeRevision) {
-		t.Fatalf("vector version %q, want the suffix +%s", file.Version, score.CompositeRevision)
-	}
 	if len(file.Cases) != 12 {
 		t.Fatalf("%d cases, want the 12 of composite-sleep-spec §4.1", len(file.Cases))
 	}

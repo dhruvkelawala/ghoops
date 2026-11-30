@@ -1,13 +1,21 @@
 package v2report
 
 import (
-	"github.com/dhruvkelawala/ghoops/internal/score"
 	"math"
+
+	"github.com/dhruvkelawala/ghoops/internal/score"
+)
+
+const (
+	linearScale = "linear"
+	ratioScale  = "ratio"
 )
 
 type ComparisonValue struct {
-	Mean *float64 `json:"mean"`
-	Days int      `json:"available_days"`
+	Mean   *float64 `json:"mean"`
+	Days   int      `json:"available_days"`
+	Steady *float64 `json:"steady"`
+	Scale  string   `json:"scale"`
 }
 type Comparison struct {
 	Window  int               `json:"window_days"`
@@ -24,7 +32,7 @@ type ComparisonMetrics struct {
 	Efficiency  ComparisonValue `json:"efficiency_pct"`
 	Restorative ComparisonValue `json:"restorative_minutes"`
 	HRV         ComparisonValue `json:"hrv_rmssd_ms"`
-	RHR         ComparisonValue `json:"resting_hr_bpm"`
+	NonREMHR    ComparisonValue `json:"non_rem_hr_bpm"`
 	RR          ComparisonValue `json:"respiratory_rate_bpm"`
 	SpO2        ComparisonValue `json:"spo2_pct"`
 	Temperature ComparisonValue `json:"skin_temp_deviation_c"`
@@ -32,74 +40,96 @@ type ComparisonMetrics struct {
 	Zones13     ComparisonValue `json:"zones_1_3_minutes"`
 	Zones45     ComparisonValue `json:"zones_4_5_minutes"`
 	Strength    ComparisonValue `json:"strength_minutes"`
-	// PerformanceComposite is present only in composite mode (composite-sleep-spec D9).
-	PerformanceComposite *ComparisonValue `json:"sleep_performance_composite,omitempty"`
+	Sufficiency ComparisonValue `json:"sleep_sufficiency"`
 }
 
 func (b *Builder) comparison(date string) Comparison {
 	end := b.engine.Date(date)
 	out := Comparison{Window: score.ComparisonDays, From: end.AddDate(0, 0, -score.ComparisonDays).Format("2006-01-02"), To: end.AddDate(0, 0, -1).Format("2006-01-02"), Min: score.ComparisonMinDays}
-	if b.engine.Config.CompositeSleep() {
-		out.Metrics.PerformanceComposite = &ComparisonValue{}
-	}
+	rows := make([]DayRow, 0, score.ComparisonDays)
 	for k := score.ComparisonDays; k >= 1; k-- {
-		row := b.row(end.AddDate(0, 0, -k).Format("2006-01-02"))
-		out.Metrics.Recovery.add(row.Recovery)
-		out.Metrics.Strain.add(row.Strain)
-		out.Metrics.Performance.add(row.Performance)
-		out.Metrics.Asleep.add(floatValue(row.Asleep))
-		out.Metrics.Efficiency.add(floatValue(row.Efficiency))
-		out.Metrics.Restorative.add(floatValue(row.Restorative))
-		out.Metrics.HRV.add(row.HRV)
-		out.Metrics.RHR.add(row.RHR)
-		out.Metrics.RR.add(row.RR)
-		out.Metrics.SpO2.add(row.SpO2)
-		out.Metrics.Temperature.add(row.Temperature)
-		out.Metrics.Steps.add(row.Steps)
-		out.Metrics.Zones13.add(floatValue(row.Zones13))
-		out.Metrics.Zones45.add(floatValue(row.Zones45))
-		out.Metrics.Strength.add(floatValue(row.Strength))
-		if out.Metrics.PerformanceComposite != nil && row.PerformanceComposite != nil {
-			out.Metrics.PerformanceComposite.add(*row.PerformanceComposite)
-		}
+		rows = append(rows, b.row(end.AddDate(0, 0, -k).Format("2006-01-02")))
 	}
-	out.Metrics.Recovery.finish(1)
-	out.Metrics.Strain.finish(1)
-	out.Metrics.Performance.finish(1)
-	out.Metrics.Asleep.finish(1)
-	out.Metrics.Efficiency.finish(1)
-	out.Metrics.Restorative.finish(1)
-	out.Metrics.HRV.finish(1)
-	out.Metrics.RHR.finish(1)
-	out.Metrics.RR.finish(1)
-	out.Metrics.SpO2.finish(1)
-	out.Metrics.Temperature.finish(2)
-	out.Metrics.Steps.finish(0)
-	out.Metrics.Zones13.finish(1)
-	out.Metrics.Zones45.finish(1)
-	out.Metrics.Strength.finish(1)
-	if out.Metrics.PerformanceComposite != nil {
-		out.Metrics.PerformanceComposite.finish(1)
+	metrics := &out.Metrics
+	for _, metric := range []struct {
+		result *ComparisonValue
+		value  func(DayRow) *float64
+		places int
+		floor  float64
+		scale  string
+	}{
+		{&metrics.Recovery, func(r DayRow) *float64 { return r.Recovery }, 1, 0, linearScale},
+		{&metrics.Strain, func(r DayRow) *float64 { return r.Strain }, 1, 0, linearScale},
+		{&metrics.Performance, func(r DayRow) *float64 { return r.Performance }, 1, 0, linearScale},
+		{&metrics.Sufficiency, func(r DayRow) *float64 { return r.Sufficiency }, 1, 0, linearScale},
+		{&metrics.Asleep, func(r DayRow) *float64 { return floatValue(r.Asleep) }, 1, 0, linearScale},
+		{&metrics.Efficiency, func(r DayRow) *float64 { return floatValue(r.Efficiency) }, 1, 0, linearScale},
+		{&metrics.Restorative, func(r DayRow) *float64 { return floatValue(r.Restorative) }, 1, 0, linearScale},
+		{&metrics.HRV, func(r DayRow) *float64 { return r.HRV }, 1, score.SDFloorLnRMSSD, ratioScale},
+		{&metrics.NonREMHR, func(r DayRow) *float64 { return floatValue(r.NonREMHR) }, 1, score.SDFloorNonREMHR, linearScale},
+		{&metrics.RR, func(r DayRow) *float64 { return r.RR }, 1, score.SDFloorRespRate, linearScale},
+		{&metrics.SpO2, func(r DayRow) *float64 { return r.SpO2 }, 1, score.SDFloorSpO2, linearScale},
+		{&metrics.Temperature, func(r DayRow) *float64 { return r.Temperature }, 2, score.SDFloorSkinTemp, linearScale},
+		{&metrics.Steps, func(r DayRow) *float64 { return r.Steps }, 0, 0, linearScale},
+		{&metrics.Zones13, func(r DayRow) *float64 { return floatValue(r.Zones13) }, 1, 0, linearScale},
+		{&metrics.Zones45, func(r DayRow) *float64 { return floatValue(r.Zones45) }, 1, 0, linearScale},
+		{&metrics.Strength, func(r DayRow) *float64 { return floatValue(r.Strength) }, 1, 0, linearScale},
+	} {
+		values := make([]float64, 0, len(rows))
+		for _, row := range rows {
+			if value := metric.value(row); hasScaleValue(value, metric.scale) {
+				values = append(values, scaleValue(*value, metric.scale))
+			}
+		}
+		*metric.result = comparisonValue(values, metric.places, metric.floor, metric.scale)
 	}
 	return out
 }
-func (v *ComparisonValue) add(value *float64) {
-	if value == nil {
-		return
+
+func comparisonValue(values []float64, places int, floor float64, scale string) ComparisonValue {
+	out := ComparisonValue{Days: len(values), Scale: scale}
+	if out.Days < score.ComparisonMinDays {
+		return out
 	}
-	if v.Mean == nil {
-		v.Mean = ptr(0.0)
-	}
-	*v.Mean += *value
-	v.Days++
+	mean, sd := meanSD(values)
+	out.Mean = ptr(roundPlaces(unscaleValue(mean, scale), places))
+	out.Steady = ptr(roundPlaces(score.ComparisonSteadySD*math.Max(sd, floor), places+1))
+	return out
 }
-func (v *ComparisonValue) finish(places int) {
-	if v.Days < score.ComparisonMinDays {
-		v.Mean = nil
-		return
+
+func meanSD(values []float64) (mean, sd float64) {
+	for _, value := range values {
+		mean += value
 	}
-	scale := math.Pow10(places)
-	*v.Mean = math.Round(*v.Mean/float64(v.Days)*scale) / scale
+	mean /= float64(len(values))
+	for _, value := range values {
+		difference := value - mean
+		sd += difference * difference
+	}
+	return mean, math.Sqrt(sd / float64(len(values)-1))
+}
+
+func hasScaleValue(value *float64, scale string) bool {
+	return value != nil && (scale != ratioScale || *value > 0)
+}
+
+func scaleValue(value float64, scale string) float64 {
+	if scale == ratioScale {
+		return math.Log(value)
+	}
+	return value
+}
+
+func unscaleValue(value float64, scale string) float64 {
+	if scale == ratioScale {
+		return math.Exp(value)
+	}
+	return value
+}
+
+func roundPlaces(value float64, places int) float64 {
+	factor := math.Pow10(places)
+	return math.Round(value*factor) / factor
 }
 func floatValue(value *int) *float64 {
 	if value == nil {

@@ -1,0 +1,30 @@
+{
+  "kind": "score_vectors",
+  "synthetic_fixture": true,
+  "cases": [
+    {
+      "name": "linear_sample_deviation",
+      "metric": "respiratory_rate_bpm",
+      "values": [10, 12, 14, 16, 18, 20, 22],
+      "expected": {"mean": 16, "available_days": 7, "steady": 2.16, "scale": "linear"}
+    },
+    {
+      "name": "ratio_geometric_mean_and_log_deviation",
+      "metric": "hrv_rmssd_ms",
+      "values": [20, 20, 20, 20, 80, 80, 80],
+      "expected": {"mean": 36.2, "available_days": 7, "steady": 0.37, "scale": "ratio"}
+    },
+    {
+      "name": "floored_spread",
+      "metric": "respiratory_rate_bpm",
+      "values": [15, 15, 15, 15, 15, 15, 15],
+      "expected": {"mean": 15, "available_days": 7, "steady": 0.2, "scale": "linear"}
+    },
+    {
+      "name": "too_few_positive_values",
+      "metric": "hrv_rmssd_ms",
+      "values": [40, 40, 40, 50, 50, 50, 0.04],
+      "expected": {"mean": null, "available_days": 6, "steady": null, "scale": "ratio"}
+    }
+  ]
+}

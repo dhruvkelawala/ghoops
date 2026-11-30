@@ -41,7 +41,7 @@ public struct WeekMetrics: Codable, Sendable, Equatable {
     public var asleepMinutes: WeekMetric
     public var sleepConsistency: WeekMetric
     public var hrvRmssdMs: WeekMetric
-    public var restingHrBpm: WeekMetric
+    public var nonRemHrBpm: WeekMetric
     public var zones13Minutes: WeekMetric
     public var zones45Minutes: WeekMetric
     public var strengthMinutes: WeekMetric
