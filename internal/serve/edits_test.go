@@ -23,20 +23,26 @@ const editTarget = "7300000000000000101"
 const editNeighbor = "7300000000000000102"
 
 type editServer struct {
-	handler *serve.Handler
-	token   string
-	now     time.Time
-	store   activities.Store
-	config  config.File
-	logs    bytes.Buffer
+	handler  *serve.Handler
+	token    string
+	now      time.Time
+	store    activities.Store
+	config   config.File
+	logs     bytes.Buffer
+	settings serve.Settings
 }
 
 func newEditServer(t testing.TB) *editServer {
 	t.Helper()
-	s := &editServer{now: time.Date(2026, 3, 12, 20, 30, 0, 0, time.UTC)}
+	return newFixtureServer(t, "edit", time.Date(2026, 3, 12, 20, 30, 0, 0, time.UTC))
+}
+
+func newFixtureServer(t testing.TB, fixture string, now time.Time) *editServer {
+	t.Helper()
+	s := &editServer{now: now}
 	dir, vault := testutil.Dir(t), &testutil.Vault{}
 	store := store2.Store{Dir: dir, Vault: vault}
-	raw, err := os.ReadFile("../../fixtures/v2/inputs/store_edit.json")
+	raw, err := os.ReadFile("../../fixtures/v2/inputs/store_" + fixture + ".json")
 	var state store2.State2
 	if err == nil {
 		err = json.Unmarshal(raw, &state)
@@ -55,7 +61,8 @@ func newEditServer(t testing.TB) *editServer {
 		t.Fatal(err)
 	}
 	s.token = token.Value
-	s.handler, err = serve.New(serve.Settings{Store: store, Config: s.config, Tokens: tokens, Now: func() time.Time { return s.now }, Log: &s.logs})
+	s.settings = serve.Settings{Store: store, Config: s.config, Tokens: tokens, Now: func() time.Time { return s.now }, Log: &s.logs}
+	s.handler, err = serve.New(s.settings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +234,7 @@ func TestEditHTTPReplayMergeConflictsDeleteRestoreAndAlias(t *testing.T) {
 	if !strings.Contains(rows.Body.String(), editNeighbor) {
 		t.Fatal("restore did not unmerge")
 	}
-	if _, err := s.config.Set("sport_alias.KICKBOXING", "BOXING"); err != nil {
+	if _, err := s.config.Set(t.Context(), "sport_alias.KICKBOXING", "BOXING", 2026); err != nil {
 		t.Fatal(err)
 	}
 	rows = s.request("GET", "/v2/workouts?from=2026-03-10&to=2026-03-10", "", "", true)
@@ -243,7 +250,7 @@ func TestEditHTTPReplayMergeConflictsDeleteRestoreAndAlias(t *testing.T) {
 	if len(workouts.Workouts) != 2 || workouts.Workouts[0].ExerciseType != "BOXING" || workouts.Workouts[0].Original.ExerciseType != "KICKBOXING" {
 		t.Fatal("alias not reloaded")
 	}
-	if _, err := s.config.Unset("sport_alias.KICKBOXING"); err != nil {
+	if _, err := s.config.Unset(t.Context(), "sport_alias.KICKBOXING"); err != nil {
 		t.Fatal(err)
 	}
 	goop := `{"id":"3f0c0000-0000-4000-8000-0000000000e4","exercise_type":"BOXING","display_name":"Boxing","start":"2026-03-10T19:40:00Z","end":"2026-03-10T19:50:00Z","origin":"added"}`

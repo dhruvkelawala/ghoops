@@ -283,6 +283,129 @@ extension ClientTests {
         #expect(results.1.snapshot.day.recovery.value == 73)
         #expect(StubProtocol.state.seen.count == 1)
     }
+
+    @Test func widgetRefreshCoalescesSixWidgetsWithoutTriggeringReloadAllTimelines() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let mac = PairedMac(url: "https://fixture.invalid:8787", name: "Fixture Mac")
+        let store = SnapshotStore(directory: directory, allowSynthetic: true, pairedMac: { mac })
+        let body = try Data(contentsOf: fixtureRoot.appendingPathComponent("preview/snapshot_fresh.json"))
+        let staleAt = Date(timeIntervalSince1970: 10_000)
+        let now = staleAt.addingTimeInterval(1801)
+        let stale = try await store.save(body, from: mac, fetchedAt: staleAt)
+        let refresher = SnapshotRefresher()
+        StubProtocol.state.set(200, body)
+        let client = stubClient()
+
+        let results = await withTaskGroup(of: WidgetSnapshotResult.self) { group in
+            for _ in 0..<6 {
+                group.addTask {
+                    await WidgetSnapshotLoader.load(
+                        cached: stale,
+                        allowRefresh: true,
+                        now: now,
+                        refresher: refresher,
+                        client: client,
+                        store: store,
+                        onRevoke: { false },
+                        isPaired: { true }
+                    )
+                }
+            }
+            var collected: [WidgetSnapshotResult] = []
+            for await result in group { collected.append(result) }
+            return collected
+        }
+
+        #expect(StubProtocol.state.seen.count == 1)
+        #expect(results.count == 6)
+        #expect(results.allSatisfy { $0.cached?.meta.fetchedAt == now && $0.paired && !$0.reloadAllTimelines })
+
+        let followUp = await WidgetSnapshotLoader.load(
+            cached: try await store.load(),
+            allowRefresh: true,
+            now: now.addingTimeInterval(1),
+            refresher: refresher,
+            client: client,
+            store: store,
+            onRevoke: { false },
+            isPaired: { true }
+        )
+        #expect(StubProtocol.state.seen.count == 1)
+        #expect(!followUp.reloadAllTimelines)
+    }
+
+    @Test func widgetPreviewReadsStaleCacheWithoutFetchingOrReloading() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let mac = PairedMac(url: "https://fixture.invalid:8787", name: "Fixture Mac")
+        let store = SnapshotStore(directory: directory, allowSynthetic: true, pairedMac: { mac })
+        let body = try Data(contentsOf: fixtureRoot.appendingPathComponent("preview/snapshot_fresh.json"))
+        let staleAt = Date(timeIntervalSince1970: 10_000)
+        let stale = try await store.save(body, from: mac, fetchedAt: staleAt)
+        StubProtocol.state.set(200, body)
+
+        let preview = await WidgetSnapshotLoader.load(
+            cached: stale,
+            allowRefresh: false,
+            now: staleAt.addingTimeInterval(7200),
+            refresher: SnapshotRefresher(),
+            client: stubClient(),
+            store: store,
+            onRevoke: { false },
+            isPaired: { true }
+        )
+
+        #expect(StubProtocol.state.seen.isEmpty)
+        #expect(preview.cached?.meta.fetchedAt == staleAt)
+        #expect(preview.paired)
+        #expect(!preview.reloadAllTimelines)
+    }
+
+    @Test func widgetRevocationReloadsAllTimelinesOnlyOnceAcrossConcurrentWidgets() async throws {
+        let suite = "ghealth-test-\(UUID())"
+        defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let mac = PairedMac(url: "https://fixture.invalid:8787", name: "Fixture Mac")
+        let records = MemoryPairingRecords()
+        let repository = PairingRepository(suiteName: suite, tokens: MemoryTokens(), records: records)
+        let record = PairingRecord(url: URL(string: mac.url)!, credential: "fixture-token", name: mac.name)
+        try await repository.save(record)
+        let credentials = try #require(try await repository.credentials())
+        let store = SnapshotStore(directory: directory, allowSynthetic: true, pairedMac: { mac })
+        let body = try Data(contentsOf: fixtureRoot.appendingPathComponent("preview/snapshot_fresh.json"))
+        let staleAt = Date(timeIntervalSince1970: 10_000)
+        let stale = try await store.save(body, from: mac, fetchedAt: staleAt)
+        let refresher = SnapshotRefresher()
+        StubProtocol.state.set(401, try Data(contentsOf: fixtureRoot.appendingPathComponent("errors/unauthorized.json")))
+        let client = stubClient()
+
+        let results = await withTaskGroup(of: WidgetSnapshotResult.self) { group in
+            for _ in 0..<6 {
+                group.addTask {
+                    await WidgetSnapshotLoader.load(
+                        cached: stale,
+                        allowRefresh: true,
+                        now: staleAt.addingTimeInterval(1801),
+                        refresher: refresher,
+                        client: client,
+                        store: store,
+                        onRevoke: { await repository.recordRevocation(of: credentials, cache: store) },
+                        isPaired: { false }
+                    )
+                }
+            }
+            var collected: [WidgetSnapshotResult] = []
+            for await result in group { collected.append(result) }
+            return collected
+        }
+
+        #expect(StubProtocol.state.seen.count == 1)
+        #expect(results.count == 6)
+        #expect(results.allSatisfy { $0.cached == nil && !$0.paired })
+        #expect(results.count(where: \.reloadAllTimelines) == 1)
+    }
 }
 
 @Test func refreshAgeBoundariesUseInjectedClock() {

@@ -7,17 +7,17 @@ Readers: the Go builder (who produces these bodies), the iOS builder (who decode
 ## 1. Principles
 
 1. One body, many readers. `ghoops <command> --json` on the Mac and `GET /v2/<command>` over HTTP return byte-identical JSON for the same arguments and the same `now` (only `generated_at` can differ between two calls).
-2. Additive evolution. Consumers must ignore unknown keys. Adding a key keeps `schema_version: 2`. Removing or renaming a key, changing a type, or changing a meaning needs `schema_version: 3`.
+2. Additive evolution. Consumers must ignore unknown keys. Adding a key keeps the current `schema_version`. Removing or renaming a key, changing a type, or changing a field's meaning requires a schema version bump.
 3. Missing stays missing. A number that is not known is `null`, never `0`. Arrays are `[]`, never `null`. Objects listed in this file are always present (their fields may be null) unless the table says "object or null".
 4. Every nullable score explains itself through `status` and `reason`.
-5. Times are RFC 3339 UTC strings with a `Z` suffix (`"2026-03-10T06:29:00Z"`); provider times are copied unchanged, so they may carry fractional seconds (`"…:35.600Z"`). Dates are `"YYYY-MM-DD"` London dates. Durations are minutes. Units are fixed per field (no unit conversion based on account settings).
+5. Times are RFC 3339 UTC strings with a `Z` suffix (`"2026-03-10T06:29:00Z"`); provider times are copied unchanged, so they may carry fractional seconds (`"…:35.600Z"`). Dates are `"YYYY-MM-DD"` civil dates in `timezone`. Durations are minutes. Units are fixed per field (no unit conversion based on account settings).
 6. Read-only. No command or endpoint in v2 writes to Google.
 
 ## 2. Shared types
 
 | Type | JSON | Rule |
 | --- | --- | --- |
-| `Date` | string `YYYY-MM-DD` | London date |
+| `Date` | string `YYYY-MM-DD` | Civil date in the reporting zone |
 | `Time` | string RFC 3339 UTC | see §1.5 |
 | `int` | JSON integer | never a string |
 | `num` | JSON number | rounded as the field says |
@@ -52,6 +52,8 @@ V2 read commands print one JSON object followed by `\n` to stdout and make no Go
 | Command | Flags | Output `kind` | Network |
 | --- | --- | --- | --- |
 | `ghoops collect` | `[--days N \| --from D --to D] [--quiet]` | `collect` (§5.14) | Google, read-only |
+| `ghoops timezone show` | `[--json]` | Time-zone summary or `timezone` (§5.14) | none |
+| `ghoops timezone set` | `<Area/City> [--json]` | Time-zone summary or `timezone` with `changed` (§5.14) | Sets the zone of a missing or empty store |
 | `ghoops day` | `[--date D]` (default: scores.md §3.1 default date) | `day` (§5.2) | none |
 | `ghoops sleep edit` | `--date D [--start T] [--end T]`; omitted endpoints keep their effective values | `sleep_edit` (§7.2) | stores the local override |
 | `ghoops sleep restore` | `--date D` | `sleep_edit` (§7.2) | removes the override |
@@ -68,7 +70,7 @@ V2 read commands print one JSON object followed by `\n` to stdout and make no Go
 | `ghoops pair devices` | `[--json]` | `pair_devices` in JSON mode | none |
 | `ghoops pair revoke` | `[DEVICE] [--json]` | `pair` with `"paired": false` | none |
 | `ghoops schedule install \| uninstall \| status` | Install and uninstall require the default state directory. Status reports the default profile's LaunchAgents and returns `profile: "default"`. | `schedule` (§5.14) | `launchctl` |
-| `ghoops config show \| set KEY VALUE \| unset KEY` | The default profile uses `~/.config/ghealth/config.json`. Other profiles use `<state-dir>/config.json`. Keys include `strain_intent` and `wake_target` (scores.md §0.1), and the weekly targets `week_sleep_minutes` (240 to 720, default 420), `week_sleep_nights` (1 to 7, default 5), `week_activity_minutes` (1 to 1000, default 150) and `week_strength_days` (1 to 7, default 2) (week-review-spec.md §3.3). `unset` restores the key's default. | `config` (§5.14) | none |
+| `ghoops config show \| set KEY VALUE \| unset KEY` | The default profile uses `~/.config/ghealth/config.json`. Other profiles use `<state-dir>/config.json`. Keys include `strain_intent` and `wake_target` (scores.md §0.1), `host_name` (§5.11), and the weekly targets `week_sleep_minutes` (240 to 720, default 420), `week_sleep_nights` (1 to 7, default 5), `week_activity_minutes` (1 to 1000, default 150) and `week_strength_days` (1 to 7, default 2) (week-review-spec.md §3.3). `unset` restores the key's default. | `config` (§5.14) | none |
 | `ghoops workout export-tcx` | `--id ID --output PATH [--partial]` | `export` (§5.14) | Google, read-only (data.md §2.4) |
 
 Activity editing commands use the same validation as HTTP. They never write to Google Health.
@@ -96,7 +98,7 @@ Journal commands ([journal-spec.md](../goop/journal-spec.md) §5). They read and
 
 `ghoops activity list [--days N]`, `activity add --type T --start RFC3339 --end RFC3339 [--name S] [--origin added] [--notes S]` and `activity delete --id ID` remain available. Permanent activity deletion also removes its edit and merge references (§7.2).
 
-Date rules (same as v1): `--date`, `--from`, `--to` are London dates; `--to` is inclusive; no future dates; at most 90 days per range; `--days` and `--from/--to` are mutually exclusive.
+Use civil dates in the reporting zone for `--date`, `--from` and `--to`. Ranges include `--to` and hold at most 90 days, through the current reporting date. Use either `--days` or `--from/--to`. v1 continues to use London dates.
 
 Exit codes (same as v1): `0` success; `1` operationally unavailable or incomplete (for example the store cannot be opened, or `collect` was partial); `2` invalid usage. On failure, v2 commands always write one error object (§6) to stderr, with or without `--json`.
 
@@ -130,12 +132,12 @@ Every body starts with these keys, in this order:
 | Field | Type | Value |
 | --- | --- | --- |
 | `schema_version` | int | `3` |
-| `kind` | string | `day`, `sleep`, `days`, `workouts`, `status`, `snapshot`, `brief`, `collect`, `pair`, `pair_redeem`, `pair_status`, `pair_devices`, `schedule`, `config`, `export`, `activity`, `activity_deleted`, `activities_compact`, `edit`, `edits`, `heart_rate`, `sleep_edit`, `sleep_edits`, `journal`, `journal_entry`, `journal_behaviours`, `rating`, `week`, `error` |
+| `kind` | string | `day`, `sleep`, `days`, `workouts`, `status`, `snapshot`, `brief`, `collect`, `pair`, `pair_redeem`, `pair_status`, `pair_devices`, `schedule`, `config`, `export`, `activity`, `activity_deleted`, `activities_compact`, `edit`, `edits`, `heart_rate`, `sleep_edit`, `sleep_edits`, `journal`, `journal_entry`, `journal_behaviours`, `rating`, `week`, `profile`, `timezone`, `error` |
 | `source` | string | `"google_health_v4"` |
-| `score_version` | string | `"3.1.0"`, on every body that carries it, `brief` included (omitted from `collect`, `pair`, `pair_redeem`, `pair_status`, `pair_devices`, `schedule`, `config`, `export`, `activities_compact`, `error`) |
+| `score_version` | string | `"3.4.0"`, on every body that carries it, `brief` included (omitted from `collect`, `pair`, `pair_redeem`, `pair_status`, `pair_devices`, `schedule`, `config`, `export`, `activities_compact`, `timezone`, `error`) |
 | `generated_at` | Time | when the body was built |
-| `timezone` | string | `"Europe/London"` |
-| `score_config` | object | `{max_hr_override_bpm: int?, sleep_base_need_minutes: int, trimp_profile: string, sport_aliases: {string: string}, strain_intent: string, wake_target: string?}` (scores.md §0.1). Present on `day`, `sleep`, `days`, `workouts`, `status`, `snapshot` and `heart_rate`. |
+| `timezone` | string or null | The store's reporting zone. Null on an error built without a readable store and on `timezone show` before the store exists. |
+| `score_config` | object | `{max_hr_override_bpm: int?, sleep_base_need_minutes: int, trimp_profile: string, sport_aliases: {string: string}, strain_intent: string, wake_target: string?, sex: string?, birth_year: int?}` (scores.md §0.1). Present on `day`, `sleep`, `days`, `workouts`, `status`, `snapshot` and `heart_rate`. The profile keys `sex` and `birth_year` were added on 2026-12-02 and default to null. `trimp_profile` echoes the configured fallback, which the engine uses when `sex` is null or `"not_stated"`. |
 | `score_constants` | object | The engine numbers the app shows or computes with (§5.1.1), on exactly the bodies carrying `score_config`. Added on 2026-11-16. |
 | `synthetic_fixture` | bool | present and `true` only when the store contains any record with `synthetic_fixture: true`; omitted otherwise. Production consumers (assistants, the app's live mode) must reject bodies that carry it. |
 
@@ -148,7 +150,8 @@ Every body starts with these keys, in this order:
 | `recovery.penalty_onset_sd` | num | The number of standard deviations above baseline where each optional-input penalty starts (scores.md §2.3). |
 | `baseline` | `{winsor_k: num, mad_normal_scale: num, winsor_min_values: int, non_rem_hr_sd_floor: num, non_rem_hr_min_bpm: int, non_rem_hr_max_bpm: int}` | Clipping multiplier, scale for median absolute deviation, and minimum sample count for clipping. It also carries the non-REM heart-rate SD floor and accepted range (scores.md §1.3 and §2.1). |
 | `strain.bands` | `{moderate, strenuous, all_out}` num | lowest rounded Strain of each band; below `moderate` is `light` (§3.6) |
-| `strain.zones_hrr` | `{z1…z5}` num | lowest heart-rate reserve of each zone. Below `z1` counts as `below` and adds no TRIMP (§3.5) |
+| `strain.zones_hrr` | `{z1…z5}` num | Lowest heart-rate reserve of each zone. Minutes below `z1` count as `below` (§3.5). |
+| `strain.below_floor_factor` | num | Multiplier on Banister TRIMP for reserve above zero and below `z1` (§3.5). Present from score version 3.4.0 with schema version 3. The phone uses zero when this field is absent. |
 | `strain.trimp` | `{a, b}` num | the coefficients of the effective `trimp_profile` (§3.5) |
 | `strain.scale` | `{k, trimp_cap}` num | `strain = min(21, 21 × ln(1 + trimp / k) / ln(1 + trimp_cap / k))`, 1 dp (§3.6) |
 | `strain.coverage` | `{medium, high}` num | `confidence` cut-offs on unrounded covered ÷ expected minutes (§3.7) |
@@ -167,6 +170,9 @@ Every body starts with these keys, in this order:
 | `hrv_trend` | `{days: int, min_nights: int, band_sd: num, min_baseline: int}` | scores.md §5.3. Added on 2026-11-22. |
 | `journal` | `{window_days: int, min_answers: int, se_factor: num}` | the journal impact window, minimum count per answer and standard-error multiplier (scores.md §11c). Added on 2026-11-23; an older Mac omits it. |
 | `comparison.steady_sd` | num | Fraction of a sample standard deviation that defines the steady band (scores.md §11a). |
+| `vo2_max` | `{factor: num, resting_days: int, resting_min_days: int, typical_error: num, norm: string, group: object?, levels: object?}` | The factor for the configured sex, the resting heart-rate window and minimum, the published typical error in mL/kg/min and norm ID `friend_2022_treadmill` (scores.md §8). Added in 3.2.0. |
+
+`score_constants.vo2_max.group` is `{sex: "female"|"male", age_from: int, age_to: int}`. `levels` is `{below_average: num, above_average: num, high: num}` with inclusive lower edges at 1 dp. Both are null without a matching norm row. Dated reports use that date and range reports use their end date. Status and snapshot use the default date. Clients treat an omitted `vo2_max` constants object as unknown.
 
 `score_constants.vitals` was added on 2026-11-18. A Mac built before that date omits `vitals`, and a client treats it as unknown.
 
@@ -220,7 +226,7 @@ New key in the `day` body (and therefore `snapshot.day`), after `health_flags`. 
 | `window_days` | int | `ComparisonDays` (30) |
 | `from`, `to` | Date | `D − 30`, `D − 1` |
 | `min_days` | int | `ComparisonMinDays` (7) |
-| `metrics.<key>` | object | `{mean: num?, available_days: int, steady: num?, scale: string}` for each key below, in this order: `recovery`, `strain`, `sleep_performance`, `asleep_minutes`, `efficiency_pct`, `restorative_minutes`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `respiratory_rate_bpm`, `spo2_pct`, `skin_temp_deviation_c`, `steps`, `zones_1_3_minutes`, `zones_4_5_minutes`, `strength_minutes`, and `sleep_sufficiency` |
+| `metrics.<key>` | object | `{mean: num?, available_days: int, steady: num?, scale: string}` for each key below, in this order: `recovery`, `strain`, `sleep_performance`, `asleep_minutes`, `efficiency_pct`, `restorative_minutes`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `resting_hr_bpm`, `respiratory_rate_bpm`, `spo2_pct`, `skin_temp_deviation_c`, `steps`, `zones_1_3_minutes`, `zones_4_5_minutes`, `strength_minutes`, and `sleep_sufficiency` |
 | `mean` | `num?` | Mean of the available `days`-row values for `from … to`. HRV uses a geometric mean. The others use arithmetic means. Round to 1 dp, 0 for steps and 2 for skin temperature. Null when `available_days < min_days`. |
 | `available_days` | int | Count of values used. Null values and nonpositive HRV values are skipped. |
 | `steady` | `num?` | `ComparisonSteadySD` times the sample SD of the same values, with the floor for that vital where applicable (scores.md §11a). One more decimal place than `mean`. Null when `mean` is null. |
@@ -281,6 +287,8 @@ Null unless `cycle.status == "open"`. The planner is defined in scores.md §4.11
 | `baseline` | object | `{window_days: 42, hrv: {values_used: int, winsorized_values: int, ln_mean: num? (4 dp), ln_sd: num? (4 dp, after floor), sd_floor_applied: bool?, mean_ms: num? (1 dp, = exp(ln_mean))}, non_rem_hr: {values_used, winsorized_values, mean (2 dp), sd (2 dp, after floor), sd_floor_applied}, respiratory_rate: {same as non_rem_hr}}`. `winsorized_values` counts values clipped before calculating the mean and SD. `sd`/`ln_sd`/`sd_floor_applied` are null when `values_used < 2`; `mean`/`ln_mean` null when 0. |
 | `components` | object or null | null when `value` is null; else `{hrv_z (2 dp), hrv_score (1 dp), non_rem_hr_z, non_rem_hr_score, sleep_score (int), weighted_base (1 dp), weights: {hrv, non_rem_hr, sleep} (num, 2 dp, sum 1.00), respiratory_rate_z (num?), respiratory_rate_penalty (1 dp), skin_temp_z (num?), skin_temp_penalty (1 dp), optional_missing: string[]}` |
 
+`timezone_mismatch` is the first `missing_inputs` entry when the main sleep's wake falls on a different date in the provider zone. It sets Recovery to `unavailable` with a null value.
+
 `inputs.sleep_performance` and `components.sleep_score` carry `sleep.performance.value`, the Sleep Performance that Recovery used.
 
 `weights` was added on 2026-11-16. A Mac built before then omits it. A client must treat a missing `weights` as unknown and must not substitute its own values.
@@ -302,7 +310,7 @@ Null unless `cycle.status == "open"`. The planner is defined in scores.md §4.11
 | `resting_hr_bpm` | `int?` | |
 | `resting_hr_source` | string? | `"daily_resting_heart_rate"`, `"baseline_mean"` |
 | `max_hr_bpm` | `int?` | |
-| `max_hr_source` | string? | `"override"`, `"age_predicted_profile"`, `"fitbit_zone_peak"`, `"observed"`. The observed source requires two qualifying visible sessions (scores.md §3.3). |
+| `max_hr_source` | string? | `"override"`, `"age_predicted_birth_year"`, `"age_predicted_profile"`, `"fitbit_zone_peak"`, `"observed"`. The observed source requires two qualifying visible sessions (scores.md §3.3). |
 | `zones_minutes` | `Zones?` | |
 
 ### 5.4.1 Strength duration in `day`
@@ -356,7 +364,7 @@ The session also carries these additive keys:
 | --- | --- | --- |
 | `google` | object | `{start: Time, end: Time, asleep_minutes: int?, minutes_to_fall_asleep: int?, stage_minutes: {light, deep, rem, awake: int?}, stage_segments: {light, deep, rem, awake: int?}}`, Google's night before window edits. A reported 0 for `minutes_to_fall_asleep` on a `STAGES` night is null. |
 | `edit` | object or null | `{start: Time, end: Time, updated_at: Time}` when a stored edit applies |
-| `edit_range` | object or null | `{earliest_start: Time, latest_end: Time}`, available only inside the horizon with stage segments. It intersects the shift bound with neighbouring effective sleeps, naps and visible workouts, the London wake day and now. A workout inside Google's night caps `latest_end` at its start. |
+| `edit_range` | object or null | `{earliest_start: Time, latest_end: Time}`, available only inside the horizon with stage segments. It intersects the shift bound with neighbouring effective sleeps, naps and visible workouts, the reporting wake day and now. A workout inside Google's night caps `latest_end` at its start. |
 
 `hypnogram.outside` contains the parts of Google's stage segments outside the effective window, sorted by start. It is `[]` without an edit. New fields are optional to older clients.
 
@@ -382,7 +390,7 @@ Added to the sleep summary object, so it appears in `day.sleep` and at the top l
 | Field | Type | Rule |
 | --- | --- | --- |
 | `window_nights` | int | `StageTypicalNights` (30) |
-| `nights_used` | int | number of London dates `D−30 … D−1` (D excluded) whose main sleep (scores.md §4.1) exists and has session `type == "STAGES"` |
+| `nights_used` | int | number of reporting dates `D−30 … D−1` (D excluded) whose main sleep (scores.md §4.1) exists and has session `type == "STAGES"` |
 | `nights_needed` | int | `StageTypicalMinNights` (7). Added on 2026-11-16. |
 | `low_percentile` | int | `round(100 × StageTypicalLowQuantile)` (25). Added on 2026-11-16. |
 | `high_percentile` | int | `round(100 × StageTypicalHighQuantile)` (75). Added on 2026-11-16. |
@@ -397,10 +405,10 @@ Classic sessions and nights without a main sleep are excluded. Values are comput
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `metrics` | object | keys `hrv_rmssd`, `non_rem_hr`, `respiratory_rate`, `spo2`, `skin_temp_deviation`, each a VitalMetric |
+| `metrics` | object | keys `hrv_rmssd`, `non_rem_hr`, `respiratory_rate`, `spo2`, `skin_temp_deviation` and `resting_hr`, each a VitalMetric. Hosts before 3.2.0 omit `resting_hr`. Clients treat an omitted key as unknown. |
 | `outside_range` | string[] | keys with `position` `above` or `below` |
-| `adverse` | string[] | keys outside in their less favourable direction (scores.md §5; skin temperature: above only) |
-| `persistent` | string[] | scores.md §5.1. Added on 2026-11-18. |
+| `adverse` | string[] | keys outside in their less favourable direction (scores.md §5). Skin temperature and resting heart rate are adverse only above the range. |
+| `persistent` | string[] | overnight keys under scores.md §5.1. Added on 2026-11-18. |
 | `metrics_with_range` | int | keys with `position` `above`, `below` or `within` |
 | `values_needed` | int | `BaselineMinValues` (7), the baseline count a metric needs for a range. Added on 2026-11-16. |
 | `monitor_state` | string | `building`, `within`, `outside` or `attention` (scores.md §5.2). Added on 2026-11-18. |
@@ -415,6 +423,7 @@ VitalMetric: `{value: num?, unit, status: MetricStatus, range_low: num?, range_h
 | `respiratory_rate` | 1 |
 | `spo2` | 1 |
 | `skin_temp_deviation` | 1 |
+| `resting_hr` | 0 |
 | `hrv_trend` | 1 |
 
 For each metric in `metrics`, compare the rounded value and range to determine `position`. The range edges are inclusive. The weekly `hrv_trend` compares its unrounded numbers as before.
@@ -427,9 +436,20 @@ Personal ranges and the HRV trend range use the clipped baselines in scores.md �
 
 ### 5.7 `activity` and `vo2_max`
 
-`activity` = `{steps: Metric (unit "steps", int), active_zone_minutes: Metric (unit "minutes", int; sum of the three zone sums), calories_kcal: Metric (unit "kcal", int; Google's total-calories estimate), distance_km: Metric (unit "km", 2 dp)}` for London date D (the cycle date). These are Google's values, not ghoops computations.
+`activity` = `{steps: Metric (unit "steps", int), active_zone_minutes: Metric (unit "minutes", int; sum of the three zone sums), calories_kcal: Metric (unit "kcal", int; Google's total-calories estimate), distance_km: Metric (unit "km", 2 dp)}` for reporting date D (the cycle date). These are Google's values, not ghoops computations.
 
-`vo2_max` = `{value: num?, unit: "ml_per_kg_min", date: Date?, cardio_fitness_level: string?, estimated: bool?, status: "available"|"missing", reason: "no_data"|null}` (scores.md §8).
+`vo2_max` has `value` (num? at 1 dp), `unit` (`ml_per_kg_min`), `date` (Date?), `cardio_fitness_level` (string? from Fitbit), `estimated` (bool?, true for a ghoops estimate and Fitbit's flag for its value), `status` (`available` or `missing`) and `reason` (`insufficient_resting_hr`, `max_hr_unknown` or null). Older hosts may use `no_data`. Clients treat unknown reasons as missing.
+
+| Field | Type | Rule |
+| --- | --- | --- |
+| `source` | string? | `google_health` or `ghoops_estimate` when available. |
+| `level` | string? | `low`, `below_average`, `above_average` or `high` for the displayed value under scores.md §8. |
+| `level_reason` | string? | `sex_unset`, `sex_not_stated`, `age_unknown` or `age_out_of_range` when a value is available without a norm row. |
+| `to_next_level` | num? | Gap to the next edge at 1 dp. Null at `high` or without a level. |
+| `resting_days` | int | Count of resting heart-rate values in the window (0 through 14). |
+| `estimate` | object or null | `{value: num, resting_hr_bpm: num, max_hr_bpm: int, max_hr_source: string}`. The value and resting median are 1 dp. Present whenever the estimate can be computed, even when Fitbit's value wins. |
+
+Hosts before this change omit the six new fields. `brief` omits all VO2 max fields.
 
 ### 5.8 Workouts
 
@@ -485,13 +505,15 @@ These row fields match the corresponding `day` values for that date. Unavailable
 
 `date`, `cycle_status`, `recovery` (int?), `recovery_band`, `recovery_status`, `recovery_reason`, `recovery_calibrating` (bool), `strain` (num?), `strain_band`, `strain_status`, `strain_confidence` (Confidence?), `hr_coverage`, `sleep_performance` (int?), `sleep_performance_band`, `sleep_sufficiency` (int?, hours vs. needed), `asleep_minutes`, `sleep_need_minutes` (int), `time_in_bed_minutes`, `efficiency_pct`, `hrv_rmssd_ms`, `resting_hr_bpm` (Fitbit resting heart rate), `non_rem_hr_bpm` (non-REM heart rate), `respiratory_rate_bpm`, `spo2_pct`, `skin_temp_deviation_c`, `steps`, `active_zone_minutes`, `calories_kcal`, `workouts` (int, recorded only), `detected_efforts` (int), `vitals_adverse` (int, `len(adverse)`).
 
-`recovery_calibrating` and `strain_confidence` come from the corresponding fields in that date's `day` body.
+`recovery_calibrating` and `strain_confidence` come from the corresponding fields in that date's `day` body. A day with resting heart rate above its range adds one to `vitals_adverse`.
 
 Additional row fields:
 
 | Field | Type | Rule |
 | --- | --- | --- |
 | `non_rem_hr_bpm` | `int?` | Google's non-REM heart rate from daily HRV. Null when no value is within 25 to 200 bpm or the values within that range disagree. |
+| `vo2_max` | `num?` | `day.vo2_max.value` for the row's date at 1 dp. |
+| `vo2_max_source` | `string?` | `day.vo2_max.source` for the row's date. |
 | `zones_1_3_minutes` | `int?` | `z1 + z2 + z3` of that date's `strain.zones_minutes`; null when `zones_minutes` is null |
 | `zones_4_5_minutes` | `int?` | `z4 + z5`; null likewise |
 | `strength_minutes` | `int?` | §5.4.1 |
@@ -515,8 +537,9 @@ Fixtures: `status_full.json`, `status_new_user.json`.
 | `calibration` | object | `{status: "insufficient"\|"calibrating"\|"ready", hrv_values, non_rem_hr_values, values_needed: 7, values_for_full_confidence: 14}` for `default_date` |
 | `user_resources` | object | `profile`, `settings`, `paired_devices`, `irn_profile`, each `{status, fetched_at}`; `irn_profile` adds `onboarded: bool?`, `enrolled: bool?` |
 | `provider_timezone` | string? | `settings.timeZone` when available |
-| `server` | object | `{version, revision, profile_id}`. The first two identify the binary. `profile_id` is a stable 22-character base64url identifier for the Mac's encrypted store, or null before the store has a key. Older builds omit it. |
+| `server` | object | `{version, revision, profile_id, host_name}`. The first two identify the binary. `profile_id` is a stable 22-character base64url identifier for the Mac's encrypted store, or null before the store has a key. Older builds omit it. `host_name` is the host's display name, 1 to 40 Unicode code points, or null when none is known. It uses the `host_name` config key when set and the machine's name otherwise. Hosts built before 2026-12-02 omit the field. Clients treat a missing or null value as unknown. |
 | `edit_limits` | object | The Mac's request limits, below. |
+| `profile` | object | Host profile values, sources, defaults and write bounds, described below. Added on 2026-12-02. A client treats an omitted `profile` as an older host without this feature. |
 
 | Field | Type | Rule |
 | --- | --- | --- |
@@ -533,6 +556,23 @@ Fixtures: `status_full.json`, `status_new_user.json`.
 `horizon_days` also bounds journal dates: a journal date E needs `default_date − horizon_days ≤ E ≤ default_date` ([journal-spec.md](../goop/journal-spec.md) §3).
 
 `edit_limits` was added on 2026-11-17. A Mac built before then omits it. A client must treat a missing `edit_limits` as unknown and must not substitute its own values. The overlap, cover and merge-graph rules of §7.2 have no number and apply always.
+
+Profile fields on CLI `status` and authenticated HTTP status responses:
+
+| Field | Shape and rule |
+| --- | --- |
+| `confirmed_at` | Time of the last successful profile save, or null. |
+| `sex` | `{value: string?, source: string, options: string[]}`. The options are `female`, `male`, `not_stated`, in that order. |
+| `birth_year` | `{value: int?, source: string, min: int, max: int}`. The range follows today's year in the reporting zone. |
+| `max_hr_override_bpm` | `{value: int?, source: string, min: int, max: int}`. |
+| `sleep_base_need_minutes` | `{value: int, source: string, min: int, max: int, default: int}`. |
+| `trimp_profile` | `{value: string, from: string, fallback: string, default: string, options: [{id, population}]}`. `value` is the effective model. `from` is `sex` when sex selects it, `config` when the fallback is a non-default model, or `default` otherwise. `fallback` echoes the configured `trimp_profile`. The options list the default men's model first and the women's model second, with `population` `male` or `female`. |
+| `fitbit_age` | `int?`. The age from `user/profile` when its status is `ok`. |
+| `age` | `{value: int?, source: string?}` for `default_date`. The source is `birth_year`, `fitbit_profile` or null. |
+| `max_hr` | `{value: num?, source: string?}` for `default_date`, even when another missing input makes Strain unavailable. Sources are as in §5.4. |
+| `max_hr_estimate` | Same shape as `max_hr`. The engine works it out with the override cleared. |
+
+The source of a stored value is `default`, `config`, `iphone` or `apple_health`. A file without a source entry reports `default` for a default value and `config` for any other value. Unknown ages or maximums have null `value` and `source`. For write bounds, clients use the reported ranges. Brief responses and logs omit the profile inputs and Fitbit age. [Profile specification](../goop/onboarding-spec.md#33-statusprofile)
 
 ### 5.12 `snapshot`
 
@@ -567,7 +607,7 @@ Fixtures: `brief_full.json` (default), `brief_full_values.json` (`--include-valu
 | `sleep` | `{status, reason, band}` (performance) | `performance`, `asleep_minutes`, `need_minutes` |
 | `sleep_plan` | object or null: `{status, reason, wake_source}` | `need_minutes`, `bedtime` (100% goal, or null) |
 | `trend` | six ordered keys, each `{direction, days_7, days_30}` (scores.md §11b) | `mean_7`, `mean_30` per key |
-| `vitals_adverse` | string[] | |
+| `vitals_adverse` | string[] | May include `resting_hr` when it is above its range. |
 | `hrv_trend` | `{position, nights, baseline_values}` (scores.md §5.3). Added on 2026-11-22. | `value`, `range_low`, `range_high` |
 | `workouts` | `[{kind, category, exercise_type, suggested_exercise_type: string?}]` | `elapsed_minutes`, `strain` per workout |
 | `health_flags` | string[] (codes only) | |
@@ -604,8 +644,9 @@ The six trend keys are `recovery`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `sleep_perf
 | `kind` | Shape |
 | --- | --- |
 | `collect` | data.md §4.4 |
+| `timezone` | `{schema_version: 3, kind: "timezone", source, generated_at, timezone: string?, provider_timezone: string?, zones_match: bool?, store_present: bool}`. A JSON response from `timezone set` also includes `changed: bool`. `zones_match` is null if either zone is unknown. |
 | `schedule` | `{schema_version, kind, source, generated_at, timezone, profile: "default", agents: [{label: "io.ghealth.collect"\|"io.ghealth.serve", installed: bool, loaded: bool, path: string}]}` |
-| `config` | `{…envelope without score_version, values: {max_hr_override_bpm, sleep_base_need_minutes, trimp_profile, sport_aliases, strain_intent, wake_target, week_targets: {sleep_minutes, sleep_nights, activity_minutes, strength_days}}, defaults: {the first six keys and week_targets}, path: string}`. `week_targets` was added on 2026-11-22. It changes no score, so `score_config` (§5.1) does not carry it. |
+| `config` | `{…envelope without score_version, values: {max_hr_override_bpm, sleep_base_need_minutes, trimp_profile, sport_aliases, strain_intent, wake_target, week_targets: {sleep_minutes, sleep_nights, activity_minutes, strength_days}, host_name, sex, birth_year, profile_sources, profile_confirmed_at}, defaults: {same keys as values}, path: string}`. `week_targets` was added on 2026-11-22. `host_name` and the four profile fields were added on 2026-12-02. `week_targets`, `host_name`, `profile_sources` and `profile_confirmed_at` sit outside `score_config` (§5.1). |
 | `export` | `{…envelope without score_version, exported: "tcx", id, path, bytes: int, plaintext_export: true}` |
 | `pair` | §8.3 |
 | `edit` | `{…envelope, id, edit: {id, exercise_type, start, end, notes, hidden, merge_with, updated_at} or null}`; PUT and restore (§7.2) |
@@ -613,6 +654,12 @@ The six trend keys are `recovery`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `sleep_perf
 | `journal` | envelope with `score_version` and without `score_config`, then `default_date`, `from`, `to`, `started_on` (date or null before the first entry), `behaviours: [{key, name, question}]` (the enabled set in catalogue order), `entries: [{date, answers: {key: bool}, updated_at}]` (stored dates in the range, ascending) and `impact: {from, to, behaviours: [{key, status, yes_mornings, no_mornings, yes_mean, no_mean, difference, se, direction}]}` (scores.md §11c). [journal-spec.md](../goop/journal-spec.md) §6.1 and §6.3. Fixtures `journal/journal_basic.json`, `journal/journal_empty.json`. |
 | `journal_entry` | envelope, `date`, `entry: {date, answers, updated_at}` or null when no answer is left |
 | `journal_behaviours` | envelope, `behaviours: [{key, name, question, enabled, default}]` for the whole catalogue |
+
+`ghoops timezone show` reads the local store. `timezone set <Area/City>` accepts IANA names and aliases, including `Asia/Calcutta`. Empty names and `Local` return exit 2 with `invalid zone`. A same-zone set writes nothing and returns `changed: false`. A different zone on a store with data returns exit 2.
+
+`ghoops config set host_name <name>` trims and saves the display name. It rejects empty or invalid UTF-8 names, names longer than 40 Unicode code points after trimming, and names containing control or format characters or line breaks. `ghoops config unset host_name` and `ghoops config set host_name null` restore the machine's name.
+
+`sex` accepts `female`, `male`, `not_stated` or null. `birth_year` accepts a whole year for an age of 13 through 100 in the reporting year, or null. The file loads stored years from 1900 through 2100. `config set` records the source `config` for `sex`, `birth_year`, `max_hr_override_bpm` and `sleep_base_need_minutes`. `config unset` removes the source and restores the default, as does `config set <key> null` for the three nullable keys. `config unset profile` clears `profile_sources` and `profile_confirmed_at` while keeping the values. The four new keys are omitted from the saved file at their defaults.
 
 ### 5.15 `heart_rate`
 
@@ -635,7 +682,7 @@ For an edit, the phone asks for `[earliest start − shift_minutes, min(latest e
 | `cycle_date` | Date | the cycle containing `start` (or `date`) |
 | `start`, `end` | Time | the span served |
 | `resting_hr_bpm`, `max_hr_bpm` | `int?` | that cycle's scores.md §3.2 and §3.3 values; null with the reason in `rates_reason` |
-| `max_hr_source` | string? | as in `strain` |
+| `max_hr_source` | string? | Same sources as `strain` (§5.4), including `"age_predicted_birth_year"`. |
 | `rates_reason` | Reason | `resting_hr_unknown`, `max_hr_unknown` or null |
 | `minutes` | array | `[{t: Time, avg_bpm: num (2 dp), max_bpm: int}]`, covered minutes only, ascending |
 
@@ -699,20 +746,21 @@ One object, on stderr for the CLI, as the HTTP body for the API (fixtures in `fi
 | `not_found` | 404 | 2 | unknown path or command |
 | `method_not_allowed` | 405 | n/a | unsupported method/path combination |
 | `conflict` | 409 | 2 | activity ID already exists with a different POST body, a merge-graph conflict, or an edit PUT whose `if_updated_at` no longer matches (§7.2) |
-| `payload_too_large` | 413 | 2 | activity POST or edit PUT exceeds 64 KiB, or pairing redeem exceeds 1 KiB |
+| `payload_too_large` | 413 | 2 | activity POST or edit or profile PUT exceeds 64 KiB, or pairing redeem exceeds 1 KiB |
 | `rate_limited` | 429 | n/a | more than 10 failed authentications across all clients within 60 s. The response has `Retry-After: 60`. A request with a valid credential is never rate limited. Clients keep pending requests and retry after `Retry-After`. |
 | `store_unavailable` | 503 | 1 | the Mac cannot read the store or its pairing credentials |
-| `storage_full` | 507 | 1 | an activity or journal write would exceed 16 MiB |
+| `storage_full` | 507 | 1 | an activity or journal write would exceed 16 MiB. The message is `The activity file is full. Run ghoops activities compact.` |
 | `collect_in_progress` | n/a | 1 | `collect` while another holds `collect.lock` |
 | `permission_missing` | n/a | 1 | TCX export without the location scope |
-| `collect_failed` | n/a | 1 | a recorded `collect` run failed, or the account changed during collection |
+| `timezone_unknown` | n/a | 1 | first `collect` could not read a usable zone from Google settings. The message is `Set your time zone first: ghoops timezone set <Area/City>.` |
+| `collect_failed` | n/a | 1 | a `collect` run failed, or the account changed during collection |
 | `internal` | 500 | 1 | unexpected error; message is generic |
 
 `message` is a fixed English sentence per code plus, for `invalid_request`, which parameter was wrong. It never contains provider response bodies, tokens, health values or file contents. A missing store file is **not** an error: read commands return bodies whose metrics are `not_synced` and whose freshness says `"last_collect_status": "never"`.
 
 A recorded `collect` run prints its result to stdout even when it fails. An account change during collection keeps the store intact and returns `collect_failed` with message `account changed during collection; cache unchanged`.
 
-Edit validation returns `invalid_request` with `Invalid edit field: <field>.`, for `id`, `body`, `exercise_type`, `start`, `end`, `active_duration`, `duration`, `notes`, `hidden`, `merge_with` or `if_updated_at`. Merge conflicts say `This activity is merged into another.` when the target is absorbed, or `A merged activity is already part of another.` when a candidate is absorbed elsewhere or absorbs others. An edit PUT whose `if_updated_at` no longer matches says `This activity changed on your Mac.` Sleep edit precondition conflicts say `This night changed on your Mac.` Sleep validation uses `body`, `start`, `end`, `duration` and `if_updated_at`. Unknown targets, targets outside the edit horizon, and missing edits on DELETE are `not_found`. Heart-rate query failures are `invalid_request`; spans over 18 hours or ends over `now + 5 min` are `date_out_of_range`. Journal PUT validation returns `invalid_request` with `Invalid journal field: <field>.` for `body`, `answers` or `if_updated_at`; a stale `if_updated_at` is 409 `conflict` with `This day's journal changed on your Mac.`; a malformed date or one outside journal-spec §3 is `not_found`.
+Edit validation returns `invalid_request` with `Invalid edit field: <field>.`, for `id`, `body`, `exercise_type`, `start`, `end`, `active_duration`, `duration`, `notes`, `hidden`, `merge_with` or `if_updated_at`. Merge conflicts say `This activity is merged into another.` when the target is absorbed, or `A merged activity is already part of another.` when a candidate is absorbed elsewhere or absorbs others. An edit PUT whose `if_updated_at` no longer matches says `This activity has changed.` Sleep edit precondition conflicts say `This night has changed.` Sleep validation uses `body`, `start`, `end`, `duration` and `if_updated_at`. Unknown targets, targets outside the edit horizon, and missing edits on DELETE are `not_found`. Heart-rate query failures are `invalid_request`; spans over 18 hours or ends over `now + 5 min` are `date_out_of_range`. Journal PUT validation returns `invalid_request` with `Invalid journal field: <field>.` for `body`, `answers` or `if_updated_at`; a stale `if_updated_at` is 409 `conflict` with `This day's journal has changed.`; a malformed date or one outside journal-spec §3 is `not_found`.
 
 ## 7. HTTP API
 
@@ -723,15 +771,15 @@ Edit validation returns `invalid_request` with `Invalid edit field: <field>.`, f
 | Listener | `ghoops serve` on `127.0.0.1:8787` (IPv4 loopback only; refuse any other address) |
 | Public URL | `https://<mac>.<tailnet>.ts.net:8787`, provided by `tailscale serve --bg --https=8787 http://127.0.0.1:8787` (tailnet only, never Funnel). Ports 443 and 8443 are already used by other services on this Mac. |
 | TLS | terminated by Tailscale with its tailnet certificate |
-| Methods | GET on reads; POST `/v2/activities`; DELETE `/v2/activities/<id>`; PUT and DELETE `/v2/edits/<id>` and `/v2/sleep-edits/<date>`; PUT `/v2/journal/<date>` |
-| Request limits | Header 8 KiB. JSON bodies are at most 64 KiB on activity POST and edit, rating, sleep edit and journal PUT, and 1 KiB on pairing redeem. `ReadHeaderTimeout` 5 s, `ReadTimeout` 15 s, `WriteTimeout` 30 s and `IdleTimeout` 60 s. |
+| Methods | GET on reads. POST `/v2/activities`. DELETE `/v2/activities/<id>`. PUT and DELETE `/v2/edits/<id>` and `/v2/sleep-edits/<date>`. PUT `/v2/journal/<date>` and `/v2/profile`. |
+| Request limits | Header 8 KiB. JSON bodies are at most 64 KiB on activity POST and edit, rating, sleep edit, journal and profile PUT, and 1 KiB on pairing redeem. `ReadHeaderTimeout` 5 s, `ReadTimeout` 15 s, `WriteTimeout` 30 s and `IdleTimeout` 60 s. |
 | Response headers | `Content-Type: application/json; charset=utf-8`, `Cache-Control: no-store`, `X-Ghealth-Schema: 3` |
 | Compression | gzip when the request's `Accept-Encoding` lists `gzip` with a non-zero q value and the body is at least 1,024 bytes. Such responses carry `Content-Encoding: gzip` and `Vary: Accept-Encoding`. Otherwise the body is identity. Applies to every route and to error bodies. |
 | Logging | One JSON line per request to stderr with time, method, route template in `path`, status and duration in milliseconds. This applies to rejected requests too. |
 
-Logs use the fixed read and pairing paths, `/v2/activities/{id}`, `/v2/edits/{id}`, `/v2/ratings/{id}`, `/v2/sleep-edits/{date}` and `/v2/journal/{date}`. Other paths log as `other`. Logs contain no query strings, headers or bodies.
+Logs use the fixed read and pairing paths, `/v2/activities/{id}`, `/v2/edits/{id}`, `/v2/ratings/{id}`, `/v2/sleep-edits/{date}`, `/v2/journal/{date}` and `/v2/profile`. Other paths log as `other`. Logs contain no query strings, headers or bodies.
 
-A 405 sets `Allow` to `GET` on reads, `POST` on `/v2/activities`, `DELETE` on `/v2/activities/<id>`, `PUT, DELETE` on `/v2/edits/<id>` and `/v2/sleep-edits/<date>`, or `PUT` on `/v2/journal/<date>`. Mutation routes accept no query string. A DELETE body is `invalid_request`. `/v2/edits` and `/v2/edits/`, `/v2/sleep-edits` and `/v2/sleep-edits/` are `not_found`, and so is `/v2/journal/`.
+A 405 sets `Allow` to `GET` on reads, `POST` on `/v2/activities`, `DELETE` on `/v2/activities/<id>`, `PUT, DELETE` on `/v2/edits/<id>` and `/v2/sleep-edits/<date>`, or `PUT` on `/v2/journal/<date>` and `/v2/profile`. Mutation routes accept no query string. A DELETE body is `invalid_request`. `/v2/edits`, `/v2/edits/`, `/v2/sleep-edits`, `/v2/sleep-edits/`, `/v2/journal/` and `/v2/profile/` are `not_found`.
 
 ### 7.2 Endpoints
 
@@ -748,9 +796,22 @@ A 405 sets `Allow` to `GET` on reads, `POST` on `/v2/activities`, `DELETE` on `/
 | `/v2/journal` | `days` (optional, 1 to 90, default 30; over 90 is `date_out_of_range`) | `journal` (§5.14) |
 | `/v2/week` | `date` (optional) | `week` |
 
+**Profile.** `PUT /v2/profile` requires a bearer token and an `application/json` object of at most 64 KiB. It accepts no query parameters. The five keys below are required. Unknown keys are ignored.
+
+```json
+{ "sex": "female", "birth_year": 1991, "max_hr_override_bpm": null, "sleep_base_need_minutes": 480,
+  "sources": {"sex": "apple_health", "birth_year": "apple_health", "max_hr_override_bpm": "default", "sleep_base_need_minutes": "iphone"} }
+```
+
+`sex` accepts an option from §5.11 or null. `birth_year` and `max_hr_override_bpm` accept an integer in their reported ranges or null. An unchanged birth year and source remain valid after that year falls outside the rolling write range. `sleep_base_need_minutes` accepts an integer in its reported range.
+
+`sources` requires one entry for each input. `default` requires the input's default value. `config` requires the stored source to be `config` and the value to match. `iphone` requires a non-null value. `apple_health` requires `female` or `male` for `sex`, or a non-null `birth_year`. Invalid values return 400 `invalid_request` with `Invalid profile field: <field>.` The field is `body`, `sex`, `birth_year`, `max_hr_override_bpm`, `sleep_base_need_minutes` or `sources`.
+
+On success the host replaces the four values and their sources under `config.lock`, sets `confirmed_at`, saves the config atomically and returns 200 with the envelope, `kind: "profile"` and the rebuilt `profile` (§5.11). The save preserves other config keys, including `trimp_profile`. Repeating a valid body keeps the values and advances `confirmed_at`. The next read uses the saved configuration. [Fixture response](../../fixtures/v2/profile/response.json)
+
 | Pairing route | Request | Success |
 | --- | --- | --- |
-| `POST /v2/pair/redeem` | `application/json`, at most 1 KiB, with `{code, device_name}`. An Authorization header returns 400. The device name defaults to `iPhone` and accepts up to 40 characters. | 201 with `kind: "pair_redeem"`, `device_id`, `credential`, `verification_code` (a six-digit string), `mac_name`, `profile_id` and `expires_at`. |
+| `POST /v2/pair/redeem` | `application/json`, at most 1 KiB, with `{code, device_name}`. An Authorization header returns 400. The device name defaults to `iPhone` and accepts up to 40 characters. | 201 with `kind: "pair_redeem"`, `device_id`, `credential`, `verification_code` (a six-digit string), `mac_name`, `profile_id` and `expires_at`. `mac_name` is the same display name as `status.server.host_name`, or `""` when none is known. |
 | `GET /v2/pair/status` | Bearer credential for a pending or active device. | 200 with `kind: "pair_status"`, `device_id` and `state` (`pending` or `active`). |
 
 These routes take an empty query. A wrong, used or expired code returns 401 with `Pairing code expired or already used.`, or 429 when the failed-attempt limit applies. Status returns 401 for an expired, declined or revoked device.
@@ -779,7 +840,7 @@ Clients keep a write that received 429 and retry it after `Retry-After`. A 429 p
 **Order of checks**, under `activities.lock`:
 1. Validate and normalise the body as today.
 2. If the normalised edit equals the stored one, ignoring `updated_at`, answer 200 with the stored edit. A replay after a lost answer never trips the check.
-3. Otherwise, if `if_updated_at` is present and does not match, answer 409 `conflict` with `This activity changed on your Mac.` Both must be null, or times equal after truncating to the second in UTC. The phone encodes whole seconds.
+3. Otherwise, if `if_updated_at` is present and does not match, answer 409 `conflict` with `This activity has changed.` Both must be null, or times equal after truncating to the second in UTC. The phone encodes whole seconds.
 4. Otherwise store as today.
 
 `if_updated_at` is request metadata and is never stored. DELETE edits and POST activities take no precondition. The CLI sends no precondition.
@@ -807,7 +868,7 @@ If not found: 404 `not_found`.
 **Conflicts.** 409 `conflict`:
 - the target is absorbed by another edit: message `This activity is merged into another.`;
 - an id in `merge_with` is absorbed elsewhere or absorbs others: message `A merged activity is already part of another.`;
-- `if_updated_at` no longer matches: message `This activity changed on your Mac.`
+- `if_updated_at` no longer matches: message `This activity has changed.`
 
 **Response 200.** The envelope plus:
 - `kind: "edit"`;
@@ -837,7 +898,7 @@ Unknown query parameters are `invalid_request`. A trailing slash is `not_found`.
 
 **Ratings.** `PUT /v2/ratings/<id>` stores how hard a session felt; `DELETE` removes it. Bearer authentication, no query string. PUT requires `application/json`, at most 64 KiB, with `rpe`, a whole number from 0 to 10 (`7.0` counts); unknown keys are ignored. The id follows the edit rules (field `id`: empty, `/`, or an `effort-` id) and the edit lookup above, so a target outside the edit horizon is 404 `not_found`. Validation failures are 400 `invalid_request`, `Invalid edit field: <field>.` with field `body` or `rpe`. A PUT with the stored value returns it unchanged and writes nothing. There is no precondition: the last write wins. Success is 200, envelope, `kind: "rating"`, `id`, `rating: {id, rpe, updated_at}`. DELETE returns `rating: null`, or 404 when none is stored, with no lookup or horizon; a DELETE body is `invalid_request`. A 405 sets `Allow: PUT, DELETE`; `/v2/ratings` and `/v2/ratings/` are `not_found`. A rating feeds no score, so the response carries none. See [effort-rating-spec.md](../goop/effort-rating-spec.md) §4.
 
-**Edits to sleep.** `PUT /v2/sleep-edits/<date>` stores a local sleep window; `DELETE` restores Google's window. Both require bearer authentication and accept no query string. PUT requires `application/json`, at most 64 KiB, with required `start`, `end` and optional `if_updated_at`; unknown keys are ignored. Preconditions and replay ordering match activity edits above, with conflict message `This night changed on your Mac.` No Google route is called.
+**Edits to sleep.** `PUT /v2/sleep-edits/<date>` stores a local sleep window; `DELETE` restores Google's window. Both require bearer authentication and accept no query string. PUT requires `application/json`, at most 64 KiB, with required `start`, `end` and optional `if_updated_at`; unknown keys are ignored. Preconditions and replay ordering match activity edits above, with conflict message `This night has changed.` No Google route is called.
 
 Lookup returns 404 `not_found` for a malformed date, a date outside the horizon ending on `default_date`, no main sleep, or no stage segments. Validation returns 400 `invalid_request`, `Invalid edit field: <field>.`:
 
@@ -845,7 +906,7 @@ Lookup returns 404 `not_found` for a malformed date, a date outside the horizon 
 | --- | --- |
 | `body` | not a JSON object |
 | `start` / `end` | missing, null, not RFC 3339, not a whole minute, or start at or after end |
-| `end` | later than now + 5 min or its London date differs from the path date |
+| `end` | later than now + 5 min or its reporting date differs from the path date |
 | `start` / `end` | outside Google's start minus `shift_minutes` through Google's end plus `shift_minutes` |
 | `start` | the new window does not overlap Google's window |
 | `duration` | shorter than `sleep_min_minutes` |
@@ -893,7 +954,7 @@ The default origin is `https://` plus `Self.DNSName` from `tailscale status --js
 ### 8.4 Pairing flow
 
 1. Run `ghoops pair` on the Mac. In ghoops on the iPhone, scan the QR or paste the printed line.
-2. Check the Mac's address and port before tapping **Pair with this Mac**. For an address change, confirm **Replace pairing**.
+2. Check the address and port before tapping **Pair with this address**. For an address change, confirm **Replace pairing**.
 3. The phone redeems the code at `POST /v2/pair/redeem`. The code closes on its first successful use. The app shows the six-digit code and polls `GET /v2/pair/status` with the pending credential every two seconds (§7.2).
 4. Compare the codes and type `y` on the Mac. When the device becomes active, the app saves the pairing in Keychain and refreshes.
 5. An expired or used code asks you to run `ghoops pair` again. A declined approval returns to Pairing or More with a message. Opening an old pairing link shows a dismissible banner and keeps the saved pairing.
@@ -935,7 +996,7 @@ Assistants that run shell commands in their own workspace use the same commands 
 | `status` `pending` | "Waiting for …" text by `reason` (app.md §7) |
 | `status` `unavailable` | dash plus the reason text |
 | `confidence` `low` | value with a "low data" badge |
-| `freshness.collector_stale` | banner: "Mac last collected <relative time>" |
+| `freshness.collector_stale` | banner: "{Host} last collected data <relative time>", where {Host} is the host's name or "Your ghoops host" |
 | `freshness.device_stale` | banner: "Band last synced <relative time>" |
 | `device_stale` null | "Band sync time unavailable" (scope missing) |
 | any MetricStatus other than `available` | dash; tap shows the status in words |

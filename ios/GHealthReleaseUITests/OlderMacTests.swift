@@ -55,4 +55,20 @@ final class OlderMacTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["rating-sheet"].waitForNonExistence(timeout: 5))
         app.terminate()
     }
+
+    /// journal-redesign-spec §9 (JM3): the Journal button and Moons sheet ship in Release; the Home card is gone.
+    @MainActor
+    func testJournalMoonsShipInRelease() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let button = app.buttons["journal-button"]
+        XCTAssertTrue(button.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.descendants(matching: .any)["journal-card"].exists)
+        button.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["journal-sheet"].waitForExistence(timeout: 5))
+        app.buttons["sheet-close"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["journal-sheet"].waitForNonExistence(timeout: 5))
+        app.terminate()
+    }
 }

@@ -277,13 +277,25 @@ type Metric struct {
 	Reason *string  `json:"reason"`
 }
 type VO2Max struct {
-	Value     *float64 `json:"value"`
-	Unit      string   `json:"unit"`
-	Date      *string  `json:"date"`
-	Level     *string  `json:"cardio_fitness_level"`
-	Estimated *bool    `json:"estimated"`
-	Status    string   `json:"status"`
-	Reason    *string  `json:"reason"`
+	Value              *float64     `json:"value"`
+	Unit               string       `json:"unit"`
+	Date               *string      `json:"date"`
+	CardioFitnessLevel *string      `json:"cardio_fitness_level"`
+	Estimated          *bool        `json:"estimated"`
+	Status             string       `json:"status"`
+	Reason             *string      `json:"reason"`
+	Source             *string      `json:"source"`
+	Level              *string      `json:"level"`
+	LevelReason        *string      `json:"level_reason"`
+	ToNextLevel        *float64     `json:"to_next_level"`
+	RestingDays        int          `json:"resting_days"`
+	Estimate           *VO2Estimate `json:"estimate"`
+}
+type VO2Estimate struct {
+	Value       float64 `json:"value"`
+	RestingHR   float64 `json:"resting_hr_bpm"`
+	MaxHR       int     `json:"max_hr_bpm"`
+	MaxHRSource string  `json:"max_hr_source"`
 }
 type WorkoutProvider struct {
 	Avg      *float64 `json:"avg_hr_bpm"`

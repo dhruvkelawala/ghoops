@@ -29,14 +29,14 @@ public enum SleepPlanText {
     }
 
     public static func wakeLabel(_ plan: SleepPlan) -> String {
-        plan.wakeSource == "config" ? "WAKE · SET ON MAC" : "WAKE · TYPICAL"
+        plan.wakeSource == "config" ? "WAKE · YOUR SETTING" : "WAKE · TYPICAL"
     }
 
-    public static func footnote(_ plan: SleepPlan) -> String {
+    public static func footnote(_ plan: SleepPlan, host: HostName) -> String {
         let source = "Usual values come from your last \(plan.nightsUsed) nights."
         return plan.wakeSource == "config"
-            ? source + " The wake time is set on your Mac with ghoops config."
-            : source + " Set a fixed wake time on your Mac with ghoops config."
+            ? source + " The wake time is set on \(host.phrase) with ghoops config."
+            : source + " Set a fixed wake time on \(host.phrase) with ghoops config."
     }
 
     public static func goalAccessibility(_ goal: SleepGoal) -> String {
@@ -55,7 +55,7 @@ public struct BreakdownLine: Sendable, Equatable {
 /// The Recovery info sheet's breakdown: each input's points, adding up to the score.
 public enum RecoveryExplain {
     /// HRV, non-REM heart rate and sleep, each as weighted points.
-    public static func base(_ recovery: Recovery) -> [BreakdownLine] {
+    public static func base(_ recovery: Recovery, host: HostName = .unknown) -> [BreakdownLine] {
         let c = recovery.components, inputs = recovery.inputs, baseline = recovery.baseline
         let weights = c?.weights
         var rows = [
@@ -64,7 +64,7 @@ public enum RecoveryExplain {
             line("recovery-sleep", "Sleep performance", value: inputs.sleepPerformance.map(Double.init), metric: .sleepPerformance, usual: nil, weight: weights?.sleep, score: c.map { Double($0.sleepScore) })
         ]
         if let c, weights == nil {
-            rows.append(BreakdownLine(id: "recovery-inputs", label: "HRV, non-REM heart rate and sleep", note: "Update ghoops on your Mac to see each part", value: "+" + GoopFormat.number(c.weightedBase, decimals: 1)))
+            rows.append(BreakdownLine(id: "recovery-inputs", label: "HRV, non-REM heart rate and sleep", note: "Update ghoops on \(host.phrase) to see each part", value: "+" + GoopFormat.number(c.weightedBase, decimals: 1)))
         }
         return rows
     }
@@ -107,7 +107,7 @@ public enum StrainExplain {
     public static func maxSource(_ source: String?) -> String {
         switch source {
         case "override": "MAX · YOUR SETTING"
-        case "age_predicted_profile": "MAX · AGE-BASED"
+        case "age_predicted_profile", "age_predicted_birth_year": "MAX · AGE-BASED"
         case "fitbit_zone_peak": "MAX · FITBIT ZONES"
         case "observed": "MAX · HIGHEST SEEN"
         default: "MAX"

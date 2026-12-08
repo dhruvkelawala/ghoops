@@ -33,6 +33,7 @@ type ComparisonMetrics struct {
 	Restorative ComparisonValue `json:"restorative_minutes"`
 	HRV         ComparisonValue `json:"hrv_rmssd_ms"`
 	NonREMHR    ComparisonValue `json:"non_rem_hr_bpm"`
+	RHR         ComparisonValue `json:"resting_hr_bpm"`
 	RR          ComparisonValue `json:"respiratory_rate_bpm"`
 	SpO2        ComparisonValue `json:"spo2_pct"`
 	Temperature ComparisonValue `json:"skin_temp_deviation_c"`
@@ -67,6 +68,7 @@ func (b *Builder) comparison(date string) Comparison {
 		{&metrics.Restorative, func(r DayRow) *float64 { return floatValue(r.Restorative) }, 1, 0, linearScale},
 		{&metrics.HRV, func(r DayRow) *float64 { return r.HRV }, 1, score.SDFloorLnRMSSD, ratioScale},
 		{&metrics.NonREMHR, func(r DayRow) *float64 { return floatValue(r.NonREMHR) }, 1, score.SDFloorNonREMHR, linearScale},
+		{&metrics.RHR, func(r DayRow) *float64 { return r.RHR }, 1, score.SDFloorRestingHR, linearScale},
 		{&metrics.RR, func(r DayRow) *float64 { return r.RR }, 1, score.SDFloorRespRate, linearScale},
 		{&metrics.SpO2, func(r DayRow) *float64 { return r.SpO2 }, 1, score.SDFloorSpO2, linearScale},
 		{&metrics.Temperature, func(r DayRow) *float64 { return r.Temperature }, 2, score.SDFloorSkinTemp, linearScale},

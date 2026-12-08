@@ -11,19 +11,14 @@ public enum ComparisonDirection: Sendable {
         guard self != .equal else { return .neutral }
         switch metric {
         case .respiratoryRate, .skinTemp: return .neutral
-        case .nonREMHR: return self == .up ? .caution : .positive
+        case .nonREMHR, .restingHR: return self == .up ? .caution : .positive
         default: return self == .up ? .positive : .caution
         }
     }
 }
 
 public enum GoopFormat {
-    public static let london = TimeZone(identifier: "Europe/London")!
-    public static var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = london
-        return calendar
-    }
+    public static var calendar: Calendar { ReportingZone.current.calendar }
 
     public static func rounded(_ value: Double, decimals: Int = 0) -> Double {
         let scale = pow(10.0, Double(decimals))
@@ -84,8 +79,8 @@ public enum GoopFormat {
         dateValue(date).map { formatted($0, format) } ?? date
     }
 
-    public static func range(from: String, to: String) -> String {
-        "\(dateLabel(from, format: "MMM d")) - \(dateLabel(to, format: "MMM d, yy"))".uppercased()
+    public static func range(from: String, to: String, bothYears: Bool = false) -> String {
+        "\(dateLabel(from, format: bothYears ? "MMM d, yy" : "MMM d")) - \(dateLabel(to, format: "MMM d, yy"))".uppercased()
     }
 
     public static func dateKey(_ date: Date) -> String { formatted(date, "yyyy-MM-dd") }
@@ -96,20 +91,19 @@ public enum GoopFormat {
     }
 
     public static func dates(from: String, to: String) -> [String] {
-        guard from <= to, dateValue(from) != nil, dateValue(to) != nil else { return [] }
+        guard from <= to, var day = dateValue(from), dateValue(to) != nil else { return [] }
+        let formatter = formatter("yyyy-MM-dd")
         var dates: [String] = []
-        var date = from
-        while date <= to {
+        while case let date = formatter.string(from: day), date <= to {
             dates.append(date)
-            date = addingDays(1, to: date)
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
         }
         return dates
     }
 
     public static func dateValue(_ date: String) -> Date? {
-        let formatter = formatter("yyyy-MM-dd")
-        guard let value = formatter.date(from: date), formatter.string(from: value) == date else { return nil }
-        return calendar.date(bySettingHour: 12, minute: 0, second: 0, of: value)
+        ReportingZone.current.noon(date)
     }
 
     private static func formatted(_ date: Date, _ format: String) -> String {
@@ -117,12 +111,6 @@ public enum GoopFormat {
     }
 
     private static func formatter(_ format: String) -> DateFormatter {
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = london
-        formatter.dateFormat = format
-        formatter.isLenient = false
-        return formatter
+        ReportingZone.current.formatter(format)
     }
 }

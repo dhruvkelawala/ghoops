@@ -8,8 +8,9 @@ import GHealthCore
     private var lastStaleDate: Date?
     private var lastUpdate = Date.distantPast
 
-    func update(session: ActivitySession, estimate: LiveEstimate?, now: Date, targetReached: Bool = false) async {
-        let state = GoopActivityAttributes.ContentState(session: session, estimate: estimate, now: now)
+    func update(session: ActivitySession, estimate: LiveEstimate?, now: Date, targetReached: Bool = false, appActive: Bool, host: HostName) async {
+        var state = GoopActivityAttributes.ContentState(session: session, estimate: estimate, now: now)
+        state.hostName = host.name
         let staleDate = session.liveUntil
         if activity == nil {
             activity = ActivityKit.Activity<GoopActivityAttributes>.activities.first { $0.attributes.id == session.id && $0.activityState == .active }
@@ -18,7 +19,10 @@ import GHealthCore
                 lastState = state; lastStaleDate = staleDate; lastUpdate = .now
             }
         }
-        guard let activity, targetReached || ((state != lastState || staleDate != lastStaleDate) && Date.now.timeIntervalSince(lastUpdate) >= 2) else { return }
+        guard let activity, LiveActivityCadence.shouldUpdate(
+            after: Date.now.timeIntervalSince(lastUpdate), paused: session.state == .paused, appActive: appActive,
+            changed: state != lastState || staleDate != lastStaleDate, targetReached: targetReached
+        ) else { return }
         lastState = state; lastStaleDate = staleDate; lastUpdate = .now
         let alert: AlertConfiguration?
         if targetReached, let projected = state.dayStrain, let low = state.targetLow, let high = state.targetHigh {
@@ -26,12 +30,13 @@ import GHealthCore
         } else { alert = nil }
         await activity.update(ActivityContent(state: state, staleDate: staleDate), alertConfiguration: alert)
     }
-    func end(session: ActivitySession, estimate: LiveEstimate?, now: Date, saved: Bool) async {
+    func end(session: ActivitySession, estimate: LiveEstimate?, now: Date, saved: Bool, host: HostName) async {
         let current = activity ?? ActivityKit.Activity<GoopActivityAttributes>.activities.first { $0.attributes.id == session.id }
         activity = nil; lastState = nil; lastStaleDate = nil
         guard let current else { return }
         let end = session.end ?? now
         var state = GoopActivityAttributes.ContentState(session: session, estimate: estimate, now: now)
+        state.hostName = host.name
         if saved { state.endedAt = end }
         await current.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: saved ? .after(end.addingTimeInterval(15 * 60)) : .immediate)
     }

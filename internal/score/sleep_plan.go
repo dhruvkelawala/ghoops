@@ -78,7 +78,7 @@ func (e *Engine) SleepPlan(date string) *SleepPlan {
 		s := e.sleep(e.add(date, -k))
 		if efficiency := sleepWindow(s).Efficiency; efficiency != nil && *efficiency > 0 {
 			efficiencies = append(efficiencies, float64(*efficiency))
-			wakes = append(wakes, localMinutes(s.Interval.End, e.loc))
+			wakes = append(wakes, localMinutes(e.calendar.Local(s.Interval.End)))
 		}
 	}
 	plan.Nights = len(efficiencies)
@@ -110,10 +110,5 @@ func SleepPlanGoals(need int, efficiency float64, wake time.Time) []SleepGoal {
 }
 
 func (e *Engine) planWake(date string, minutes int) time.Time {
-	d := e.Date(date).AddDate(0, 0, 1)
-	at := time.Date(d.Year(), d.Month(), d.Day(), minutes/60, minutes%60, 0, 0, e.loc)
-	if at.Hour() != minutes/60 || at.Minute() != minutes%60 {
-		at = time.Date(d.Year(), d.Month(), d.Day(), 2, 0, 0, 0, e.loc)
-	}
-	return at.UTC()
+	return e.calendar.Wall(e.add(date, 1), minutes).UTC()
 }

@@ -19,11 +19,14 @@ struct WorkoutScreen: View {
                         GoopRollbackBanner(notice: notice).padding(.horizontal, 16).padding(.top, 12).accessibilityIdentifier("change-rollback-banner")
                     }
                     if model.pending.contains(where: { $0.state == .waiting && $0.targets.contains(id) }) {
-                        GoopBanner(text: "Saved on your phone. It will be sent to your Mac when it can be reached.", symbol: "arrow.triangle.2.circlepath", tone: .strain)
+                        GoopBanner(text: "Saved on your phone. It will be sent to \(model.hostName.phrase) when it can be reached.", symbol: "arrow.triangle.2.circlepath", tone: .strain)
                             .padding(.horizontal, 16).padding(.top, 12).accessibilityIdentifier("change-waiting-banner")
-                    } else if let message = model.activity.message(for: workout, server: bundle?.workouts.first { $0.id == id }) {
+                    } else if let message = saveMessage(workout) {
                         GoopBanner(text: message, symbol: "arrow.triangle.2.circlepath", tone: .strain)
                             .padding(.horizontal, 16).padding(.top, 12).accessibilityIdentifier("activity-save-banner")
+                    } else if let settled = model.activity.settledNote(for: workout, server: serverWorkout) {
+                        GoopBanner(text: settled, symbol: "info.circle", tone: .muted)
+                            .padding(.horizontal, 16).padding(.top, 12).accessibilityIdentifier("activity-settled-banner")
                     }
                     HStack(alignment: .top, spacing: 16) {
                         stat("ACTIVITY STRAIN", value: workout.strain, metric: .strain, workout: workout, color: Goop.Color.strain)
@@ -59,7 +62,7 @@ struct WorkoutScreen: View {
                 } else {
                     GoopDetailHeader(title: "WORKOUT", back: { dismiss() })
                     if case .loading = model.bundles[date] { GoopLoading() }
-                    else { GoopPlaceholder(text: "Needs a connection to your Mac") }
+                    else { GoopPlaceholder(text: "Needs a connection to \(model.hostName.phrase)") }
                 }
                 Color.clear.frame(height: 30)
             }
@@ -69,7 +72,7 @@ struct WorkoutScreen: View {
         }.goopInnerScene { Goop.Gradient.detailBackground.ignoresSafeArea() }.foregroundStyle(.white)
             .accessibilityElement(children: .contain).accessibilityIdentifier("workout-screen")
             .toolbarVisibility(.hidden, for: .navigationBar, .tabBar).background(InteractivePopEnabler())
-            .goopDestructiveAlert("Delete this activity?", isPresented: $deleting, verb: "Delete", message: "This removes it from ghoops on your phone and your Mac.") {
+            .goopDestructiveAlert("Delete this activity?", isPresented: $deleting, verb: "Delete", message: "This removes it from ghoops on your phone and \(model.hostName.phrase).") {
                 guard let workout else { return }
                 Task {
                     do {
@@ -78,7 +81,7 @@ struct WorkoutScreen: View {
                         if let cached = model.serverCached { var snapshot = cached.snapshot; snapshot.workouts.workouts.removeAll { $0.id == id }; snapshot.day.workouts.removeAll { $0.id == id }; model.applyServerSnapshot(CachedSnapshot(snapshot: snapshot, meta: cached.meta)) }
                         dismiss()
                         await model.refresh()
-                    } catch { deleteError = ErrorCopy.message(error, context: .deleteActivity, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable) }
+                    } catch { deleteError = ErrorCopy.message(error, context: .deleteActivity, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable, host: model.hostName) }
                 }
             }
             .sheet(isPresented: $editing) {
@@ -108,6 +111,7 @@ struct WorkoutScreen: View {
         return nil
     }
     private var valuesOpacity: Double { model.lockedWorkouts.contains(id) ? 1 : model.valuesOpacity }
+    private var serverWorkout: Workout? { bundle?.workouts.first { $0.id == id } }
     private var workout: Workout? { model.displayedWorkouts(bundle?.workouts ?? model.cached?.snapshot.workouts.workouts.filter { $0.cycleDate == date } ?? []).first { $0.id == id } }
     private func header(_ workout: Workout) -> some View {
         GoopWorkoutHeader(symbol: workout.exerciseType.flatMap { type in ActivitySport.all.first { $0.id == type }?.symbol } ?? GoopActivity.workoutSymbol(workout),
@@ -185,12 +189,12 @@ struct WorkoutScreen: View {
     private func canRate(_ workout: Workout) -> Bool {
         showsRating(workout) && EditLimits.editable(cycleDate: workout.cycleDate, defaultDate: model.defaultDate, limits: model.editLimits) && workout.cycleDate <= model.defaultDate
     }
-    private func saveMessage(_ workout: Workout) -> String? { model.activity.message(for: workout, server: bundle?.workouts.first { $0.id == id }) }
+    private func saveMessage(_ workout: Workout) -> String? { model.activity.message(for: workout, server: serverWorkout) }
     private func canEdit(_ workout: Workout) -> Bool {
         EditLimits.editable(cycleDate: workout.cycleDate, defaultDate: model.defaultDate, limits: model.editLimits) && workout.cycleDate <= model.defaultDate && saveMessage(workout) == nil && !model.lockedWorkouts.contains(workout.id)
     }
     private func subtitleSuffix(_ workout: Workout) -> String {
-        if model.changeStatus(for: workout.id) == .saving { return " · Saving to your Mac" }
+        if model.changeStatus(for: workout.id) == .saving { return " · Saving" }
         if workout.kind != "detected" && workout.edited == true { return " · Edited" }
         if workout.kind == "goop" { return workout.origin == "added" ? " · Added in ghoops" : " · Started in ghoops" }
         return ""
@@ -207,7 +211,7 @@ struct WorkoutScreen: View {
             if ["combat", "strength", "detected"].contains(workout.category) || workout.kind == "detected" {
                 GoopFootnote.wristHeartRate
             }
-            Text("Zones use heart rate reserve (resting \(GoopFormat.number(bundle?.day.strain.restingHrBpm.map(Double.init))), max \(GoopFormat.number(bundle?.day.strain.maxHrBpm.map(Double.init)))). Change max HR on the Mac with ghoops config.")
+            Text("Zones use heart rate reserve (resting \(GoopFormat.number(bundle?.day.strain.restingHrBpm.map(Double.init))), max \(GoopFormat.number(bundle?.day.strain.maxHrBpm.map(Double.init)))). Change max HR on \(model.hostName.phrase) with ghoops config.")
             if workout.kind == "recorded", workout.edited != true, let provider = workout.provider {
                 Text("Fitbit says: avg \(GoopFormat.number(provider.avgHrBpm.map(Double.init))) bpm · \(GoopFormat.number(provider.caloriesKcal)) kcal · \(GoopFormat.number(provider.activeZoneMinutes.map(Double.init))) active zone minutes.")
             }
@@ -226,7 +230,7 @@ struct WorkoutScreen: View {
             return "Edited in ghoops. Google Health keeps the band's \(merged.isEmpty ? "version" : "versions"): \(entries.joined(separator: "; "))."
         }
         if workout.kind == "recorded", workout.exerciseType != original.exerciseType {
-            return "Shown as \(workout.displayName ?? "Workout") by your ghoops config on the Mac. Google Health keeps the band's label: \(name)."
+            return "Shown as \(workout.displayName ?? "Workout") by your ghoops config on \(model.hostName.phrase). Google Health keeps the band's label: \(name)."
         }
         return nil
     }

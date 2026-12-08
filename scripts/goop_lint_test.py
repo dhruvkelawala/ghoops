@@ -34,6 +34,19 @@ class GoopLintTests(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         return result.returncode, result.stdout
 
+    def test_macword_reads_only_copy(self):
+        for folder in ("ios/GHealth/Debug", "ios/GHealthCore/Sources/GHealthCore"):
+            for sample, count in (('Text("Needs a connection to your Mac")', 1), ('Text("PAIRED MAC")', 1), ('Text("Your Mac\'s name")', 1),
+                                  ('Text("macOS")', 0), ('Text("MacBook")', 0), ('PairedMac(url: url)', 0), ('// "your Mac"', 0)):
+                with self.subTest(folder=folder, sample=sample):
+                    self.write(f"{folder}/Sample.swift", sample)
+                    code, output = self.run_lint()
+                    self.assertEqual(output.count(": macword:"), count)
+                    self.assertEqual(code, 1 if count else 0)
+            (self.root / folder / "Sample.swift").unlink()
+        self.write("ios/GHealthCore/Sources/GHealthCore/Sample.swift", 'host == "Mac" // goop-lint: allow macword: a stored value, not copy')
+        self.assertEqual(self.run_lint(), (0, "goop-lint ok: 0 findings, all in baseline\n"))
+
     def test_clean_tree_passes(self):
         self.assertEqual(self.run_lint(), (0, "goop-lint ok: 0 findings, all in baseline\n"))
 
@@ -50,6 +63,7 @@ class GoopLintTests(unittest.TestCase):
             "sofiaword": 'Text("words").goop(.valueMid)',
             "enginenumber": 'Text("7 nights to start")',
             "rawerror": 'Text(error.localizedDescription)',
+            "macword": 'Text("Needs a connection to your Mac")',
         }
         for rule, sample in samples.items():
             with self.subTest(rule=rule):

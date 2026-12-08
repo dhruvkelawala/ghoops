@@ -22,7 +22,7 @@ func (e *Engine) consistency(date string, main *health.Sleep) Consistency {
 		return out
 	}
 	var ends [ConsistencyDays]time.Time
-	wake := main.Interval.End.Truncate(time.Minute).In(e.loc)
+	wake := e.calendar.Local(main.Interval.End.Truncate(time.Minute))
 	ends[0] = wake
 	for k := 1; k < len(ends); k++ {
 		ends[k] = wake.AddDate(0, 0, -k)

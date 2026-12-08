@@ -12,6 +12,7 @@ type Constants struct {
 	HRVTrend     HRVTrendConstants     `json:"hrv_trend"`
 	Journal      JournalConstants      `json:"journal"`
 	Comparison   ComparisonConstants   `json:"comparison"`
+	VO2Max       VO2Constants          `json:"vo2_max"`
 }
 type ComparisonConstants struct {
 	SteadySD float64 `json:"steady_sd"`
@@ -44,12 +45,13 @@ type BaselineConstants struct {
 	NonREMHRMax     int     `json:"non_rem_hr_max_bpm"`
 }
 type StrainModel struct {
-	Bands          StrainBandEdges   `json:"bands"`
-	Zones          ZoneFloors        `json:"zones_hrr"`
-	Trimp          TrimpCoefficients `json:"trimp"`
-	Scale          StrainScale       `json:"scale"`
-	Coverage       CoverageCuts      `json:"coverage"`
-	PeakMinuteRank int               `json:"peak_minute_rank"`
+	Bands            StrainBandEdges   `json:"bands"`
+	Zones            ZoneFloors        `json:"zones_hrr"`
+	Trimp            TrimpCoefficients `json:"trimp"`
+	Scale            StrainScale       `json:"scale"`
+	Coverage         CoverageCuts      `json:"coverage"`
+	PeakMinuteRank   int               `json:"peak_minute_rank"`
+	BelowFloorFactor float64           `json:"below_floor_factor"`
 }
 type StrainBandEdges struct {
 	Moderate  float64 `json:"moderate"`
@@ -124,8 +126,32 @@ type HRVTrendConstants struct {
 	MinBaseline int     `json:"min_baseline"`
 }
 
-func ConstantsFor(profile string) Constants {
+type VO2Constants struct {
+	Factor         float64        `json:"factor"`
+	RestingDays    int            `json:"resting_days"`
+	RestingMinDays int            `json:"resting_min_days"`
+	TypicalError   float64        `json:"typical_error"`
+	Norm           string         `json:"norm"`
+	Group          *VO2Group      `json:"group"`
+	Levels         *VO2LevelEdges `json:"levels"`
+}
+
+type VO2Group struct {
+	Sex     string `json:"sex"`
+	AgeFrom int    `json:"age_from"`
+	AgeTo   int    `json:"age_to"`
+}
+
+type VO2LevelEdges struct {
+	P20 float64 `json:"below_average"`
+	P50 float64 `json:"above_average"`
+	P80 float64 `json:"high"`
+}
+
+func (e *Engine) Constants(date string) Constants {
+	profile, _ := e.TrimpProfile()
 	a, b := trimpCoefficients(profile)
+	group, levels, _ := e.vo2Norm(date)
 	return Constants{
 		Recovery: RecoveryConstants{
 			Bands:          Band3Edges{Medium: RecoveryMediumMin, High: RecoveryHighMin},
@@ -144,8 +170,9 @@ func ConstantsFor(profile string) Constants {
 			Bands: StrainBandEdges{Moderate: StrainModerateMin, Strenuous: StrainStrenuousMin, AllOut: StrainAllOutMin},
 			Zones: ZoneFloors{Z1: HRRFloor, Z2: Zone2HRR, Z3: Zone3HRR, Z4: Zone4HRR, Z5: Zone5HRR},
 			Trimp: TrimpCoefficients{A: a, B: b}, Scale: StrainScale{K: StrainK, TrimpCap: StrainTrimpCap},
-			Coverage:       CoverageCuts{Medium: CoverageMedium, High: CoverageHigh},
-			PeakMinuteRank: PeakMinuteRank,
+			Coverage:         CoverageCuts{Medium: CoverageMedium, High: CoverageHigh},
+			PeakMinuteRank:   PeakMinuteRank,
+			BelowFloorFactor: HRRBelowFactor,
 		},
 		StrainTarget: StrainTargetConstants{Load: StrainLoadConstants{
 			ChronicDays:  StrainLoadChronicDays,
@@ -173,12 +200,9 @@ func ConstantsFor(profile string) Constants {
 		HRVTrend:   HRVTrendConstants{Days: HRVTrendDays, MinNights: HRVTrendMinNights, BandSD: HRVTrendBandSD, MinBaseline: HRVTrendMinBaseline},
 		Journal:    JournalConstants{WindowDays: JournalWindowDays, MinAnswers: JournalMinAnswers, SEFactor: JournalSEFactor},
 		Comparison: ComparisonConstants{SteadySD: ComparisonSteadySD},
+		VO2Max: VO2Constants{
+			Factor: vo2Factor(e.Config.Sex), RestingDays: VO2RestingDays, RestingMinDays: VO2RestingMinDays,
+			TypicalError: VO2TypicalError, Norm: "friend_2022_treadmill", Group: group, Levels: levels,
+		},
 	}
-}
-
-func trimpCoefficients(profile string) (a, b float64) {
-	if profile == "banister_b167" {
-		return TrimpA167, TrimpB167
-	}
-	return TrimpA, TrimpB
 }

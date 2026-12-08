@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/dhruvkelawala/ghoops/internal/config"
 )
 
 func TestReportedConstantsReproduceTheEngine(t *testing.T) {
@@ -20,7 +22,8 @@ func TestReportedConstantsReproduceTheEngine(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	c := ConstantsFor("banister_b192")
+	e := Engine{Config: config.Defaults()}
+	c := e.Constants("2026-03-10")
 	classify := func(value float64, edges Band3Edges) *string {
 		if value >= float64(edges.High) {
 			return ptr("high")
@@ -43,9 +46,13 @@ func TestReportedConstantsReproduceTheEngine(t *testing.T) {
 				}
 			}
 			*zones[zone]++
-			if h >= floors[0] {
-				h = math.Min(h, 1)
-				out.Trimp += h * model.Trimp.A * math.Exp(model.Trimp.B*h)
+			if h > 0 {
+				bounded := math.Min(h, 1)
+				trimp := bounded * model.Trimp.A * math.Exp(model.Trimp.B*bounded)
+				if zone == 0 {
+					trimp *= model.BelowFloorFactor
+				}
+				out.Trimp += trimp
 			}
 		}
 		if len(in.Averages) > 0 {
@@ -79,7 +86,8 @@ func TestReportedConstantsReproduceTheEngine(t *testing.T) {
 				t.Fatalf("reported model gives %+v, expected %+v", got, tc.Expected)
 			}
 			if tc.Name == "boxing_hour" {
-				other := ConstantsFor("banister_b167")
+				e.Config.TrimpProfile = "banister_b167"
+				other := e.Constants("2026-03-10")
 				if other.Strain.Trimp != (TrimpCoefficients{A: 0.86, B: 1.67}) {
 					t.Fatal(other.Strain.Trimp)
 				}

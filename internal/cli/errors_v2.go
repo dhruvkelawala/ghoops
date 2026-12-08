@@ -21,10 +21,12 @@ func (a *app) failV2(err error) int {
 		code := "internal"
 		var usage usageError
 		switch {
-		case errors.As(err, &usage):
+		case errors.As(err, &usage), errors.Is(err, collect.ErrInvalidRange):
 			code = "invalid_request"
 		case errors.Is(err, store2.ErrCollectInProgress):
 			code = "collect_in_progress"
+		case errors.Is(err, collect.ErrTimezoneUnknown):
+			code = "timezone_unknown"
 		case errors.Is(err, collect.ErrFailed), errors.Is(err, collect.ErrPartial):
 			code = "collect_failed"
 		}
@@ -34,7 +36,13 @@ func (a *app) failV2(err error) int {
 	if now.IsZero() {
 		now = time.Now()
 	}
-	_ = json.NewEncoder(a.err).Encode(response.Body(now))
+	var timezone string
+	if a.store.Vault != nil {
+		if state, err := a.recordsStore().Load(); err == nil {
+			timezone = state.Timezone
+		}
+	}
+	_ = json.NewEncoder(a.err).Encode(response.Body(now, timezone))
 	if response.HTTP != nil && (*response.HTTP == 400 || *response.HTTP == 404 || *response.HTTP == 409 || *response.HTTP == 413) {
 		return 2
 	}

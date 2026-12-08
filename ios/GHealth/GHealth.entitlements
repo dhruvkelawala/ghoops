@@ -6,6 +6,10 @@
 	<array>
 		<string>$(GHOOPS_APP_GROUP)</string>
 	</array>
+	<key>com.apple.developer.healthkit</key>
+	<true/>
+	<key>com.apple.developer.healthkit.access</key>
+	<array/>
 	<key>keychain-access-groups</key>
 	<array>
 		<string>$(AppIdentifierPrefix)io.ghealth.shared</string>

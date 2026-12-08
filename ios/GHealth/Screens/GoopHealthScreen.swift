@@ -22,7 +22,7 @@ struct GoopHealthScreen: View {
                     .accessibilityIdentifier(flag.code).padding(.top, 12)
             }
             HStack(alignment: .firstTextBaseline) {
-                Text("Overnight Vitals").goop(.heading).accessibilityAddTraits(.isHeader)
+                Text("Vitals").goop(.heading).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 4)
                 if model.selectedDate == model.defaultDate, let sync = model.cached?.snapshot.freshness.deviceLastSyncAt {
                     Text("Synced \(GoopFormat.time(sync))").goop(.bodySmall).foregroundStyle(Goop.Color.iconMuted)
@@ -30,19 +30,20 @@ struct GoopHealthScreen: View {
             }.padding(.horizontal, 4).padding(.top, 30)
             VStack(spacing: 11) {
                 GoopPair(spacing: 11) { vital("respiratory_rate", .respiratoryRate, "Respiratory rate", day: day) } trailing: { vital("spo2", .spo2, "Blood oxygen", day: day) }
-                GoopPair(spacing: 11) { vital("non_rem_hr", .nonREMHR, "Non-REM heart rate", day: day) } trailing: { vital("hrv_rmssd", .hrv, "HRV", day: day) }
-                GoopPair(spacing: 11) { vital("skin_temp_deviation", .skinTemp, "Skin temp vs usual", day: day) } trailing: { weeklyHRV(day) }
+                if day.vitals.metrics.restingHr != nil {
+                    // Like with like (resting-hr-row-spec §5.2): the two heart rates, then the two HRV tiles.
+                    GoopPair(spacing: 11) { vital("non_rem_hr", .nonREMHR, "Non-REM heart rate", day: day) } trailing: { vital("resting_hr", .restingHR, "Resting heart rate", day: day) }
+                    GoopPair(spacing: 11) { vital("hrv_rmssd", .hrv, "HRV", day: day) } trailing: { weeklyHRV(day) }
+                    GoopPair(spacing: 11) { vital("skin_temp_deviation", .skinTemp, "Skin temp vs usual", day: day) } trailing: { emptySlot }
+                } else {
+                    GoopPair(spacing: 11) { vital("non_rem_hr", .nonREMHR, "Non-REM heart rate", day: day) } trailing: { vital("hrv_rmssd", .hrv, "HRV", day: day) }
+                    GoopPair(spacing: 11) { vital("skin_temp_deviation", .skinTemp, "Skin temp vs usual", day: day) } trailing: { weeklyHRV(day) }
+                }
             }.padding(.top, 12)
             GoopButton(title: "VIEW TRENDS", action: openHRVTrend).accessibilityIdentifier("view-trends").padding(.top, 14)
             Text("More Health Data").goop(.heading).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.top, 30).padding(.bottom, 12).accessibilityAddTraits(.isHeader)
-            extra("CARDIO FITNESS") {
-                if let value = day.vo2Max.value {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(GoopFormat.number(value, decimals: 1)).goop(.valueSmall)
-                        Text("ml/kg/min").goop(.unit).foregroundStyle(Goop.Color.textSoft)
-                        if day.vo2Max.estimated == true { Text("estimated").goop(.bodySmall).foregroundStyle(Goop.Color.text2) }
-                    }.opacity(model.valuesOpacity)
-                } else { Text("Not available from your band yet").goop(.bodySmall).foregroundStyle(Goop.Color.text2) }
+            GoopCardioFitnessCard(vo2: day.vo2Max, constants: day.scoreConstants?.vo2Max, dimmed: model.valuesOpacity < 1) {
+                model.push(.cardioFitness(end: model.selectedDate))
             }
             extra("IRREGULAR RHYTHM") {
                 Text(rhythm).goop(.bodySmall).foregroundStyle(Goop.Color.textSoft)
@@ -59,9 +60,13 @@ struct GoopHealthScreen: View {
         if let tile = GoopVitalTile(hrvTrend: day.vitals.hrvTrend, constants: day.scoreConstants,
                                    dimmed: model.valuesOpacity < 1, action: openHRVTrend) {
             tile
-        } else if !typeSize.isAccessibilitySize {
-            Color.clear
+        } else {
+            emptySlot
         }
+    }
+    /// Holds the grid's second column; at accessibility sizes the grid is one column and the slot takes no space.
+    @ViewBuilder private var emptySlot: some View {
+        if !typeSize.isAccessibilitySize { Color.clear }
     }
     private func openHRVTrend() {
         model.push(.trend(metric: .hrv, end: model.selectedDate))

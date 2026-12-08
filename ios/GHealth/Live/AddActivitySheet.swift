@@ -77,7 +77,7 @@ struct AddActivitySheet: View {
                 }
                 GoopEditValues(value: loadingDay == nil ? draft.heartRate.map { WindowEstimator(heartRate: $0).estimate(start: draft.window.start, end: draft.window.end) } : nil, showPrior: false, prefix: "add").padding(.top, 24)
                 Group {
-                    if loadFailed { GoopPlaceholder(text: "Needs a connection to your Mac").frame(height: 216) }
+                    if loadFailed { GoopPlaceholder(text: "Needs a connection to \(model.hostName.phrase)").frame(height: 216) }
                     else if loadingDay == nil, let hr = draft.heartRate {
                         GoopWindowChart(heartRate: hr, window: draft.window, bounds: draft.bounds, prefix: "add") { self.draft?.window = $0 }.id(draft.day)
                     } else { GoopLoading().frame(height: 216) }
@@ -126,7 +126,7 @@ struct AddActivitySheet: View {
             let hr = try await api.heartRate(date: day)
             heartRates[day] = hr
             if draft?.day == day { draft?.load(hr); loadError = nil }
-        } catch { if draft?.day == day { loadError = ErrorCopy.message(error, context: .readHeartRate) } }
+        } catch { if draft?.day == day { loadError = ErrorCopy.message(error, context: .readHeartRate, host: model.hostName) } }
     }
     private func add() {
         guard let draft = draft, let hr = draft.heartRate else { return }
@@ -139,7 +139,7 @@ struct AddActivitySheet: View {
                 model.selectedDate = draft.day
                 model.askRating(for: "goop-\(draft.id)")
                 model.push(.workout(id: "goop-\(draft.id)", date: draft.day))
-            } catch { self.saveError = ErrorCopy.message(error, context: .saveActivity, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable) }
+            } catch { self.saveError = ErrorCopy.message(error, context: .saveActivity, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable, host: model.hostName) }
         }
     }
 }

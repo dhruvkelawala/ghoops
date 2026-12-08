@@ -1,0 +1,146 @@
+{
+  "synthetic_fixture": true,
+  "score_version": "3.3.0",
+  "cases": [
+    {
+      "name": "even_median",
+      "max": 180,
+      "resting": [{"offset": 0, "value": 59}, {"offset": -1, "value": 57}, {"offset": -2, "value": 53}, {"offset": -3, "value": 60}, {"offset": -4, "value": 55}, {"offset": -5, "value": 54}, {"offset": -6, "value": 54}, {"offset": -13, "value": 56}, {"offset": -14, "value": 120}, {"offset": 1, "value": 120}],
+      "expected": {"value": 49.6, "date": "2026-03-10", "source": "ghoops_estimate", "estimated": true, "status": "available", "reason": null, "estimate": {"value": 49.6, "resting_hr_bpm": 55.5, "max_hr_bpm": 180, "max_hr_source": "override"}, "resting_days": 8, "level_reason": "sex_unset"}
+    },
+    {
+      "name": "odd_median",
+      "max": 180,
+      "resting": [{"offset": 0, "value": 59}, {"offset": -1, "value": 57}, {"offset": -2, "value": 53}, {"offset": -3, "value": 60}, {"offset": -4, "value": 55}, {"offset": -5, "value": 54}, {"offset": -6, "value": 54}],
+      "expected": {"value": 50.1, "date": "2026-03-10", "source": "ghoops_estimate", "estimated": true, "status": "available", "reason": null, "estimate": {"value": 50.1, "resting_hr_bpm": 55, "max_hr_bpm": 180, "max_hr_source": "override"}, "resting_days": 7, "level_reason": "sex_unset"}
+    },
+    {
+      "name": "female_factor",
+      "max": 180,
+      "resting": [{"offset": 0, "value": 59}, {"offset": -1, "value": 57}, {"offset": -2, "value": 53}, {"offset": -3, "value": 60}, {"offset": -4, "value": 55}, {"offset": -5, "value": 54}, {"offset": -6, "value": 54}],
+      "sex": "female",
+      "age": 30,
+      "expected": {"value": 47.5, "date": "2026-03-10", "source": "ghoops_estimate", "estimated": true, "status": "available", "reason": null, "estimate": {"value": 47.5, "resting_hr_bpm": 55, "max_hr_bpm": 180, "max_hr_source": "override"}, "resting_days": 7, "level": "high", "to_next_level": null}
+    },
+    {
+      "name": "not_stated_factor",
+      "max": 180,
+      "resting": [{"offset": 0, "value": 59}, {"offset": -1, "value": 57}, {"offset": -2, "value": 53}, {"offset": -3, "value": 60}, {"offset": -4, "value": 55}, {"offset": -5, "value": 54}, {"offset": -6, "value": 54}],
+      "sex": "not_stated",
+      "age": 30,
+      "expected": {"value": 50.1, "date": "2026-03-10", "source": "ghoops_estimate", "estimated": true, "status": "available", "reason": null, "estimate": {"value": 50.1, "resting_hr_bpm": 55, "max_hr_bpm": 180, "max_hr_source": "override"}, "resting_days": 7, "level": null, "level_reason": "sex_not_stated"}
+    },
+    {
+      "name": "six_days",
+      "max": 180,
+      "resting": [{"offset": 0, "value": 59}, {"offset": -1, "value": 57}, {"offset": -2, "value": 53}, {"offset": -3, "value": 60}, {"offset": -4, "value": 55}, {"offset": -5, "value": 54}],
+      "expected": {"value": null, "status": "missing", "reason": "insufficient_resting_hr", "resting_days": 6, "source": null, "level": null, "level_reason": null, "estimate": null}
+    },
+    {
+      "name": "conflicting_day",
+      "max": 180,
+      "resting": [{"offset": 0, "value": 59}, {"offset": -1, "value": 57}, {"offset": -2, "value": 53}, {"offset": -3, "value": 60}, {"offset": -4, "value": 55}, {"offset": -5, "value": 54}, {"offset": -6, "value": 54}, {"offset": 0, "value": 61}],
+      "expected": {"value": null, "status": "missing", "reason": "insufficient_resting_hr", "resting_days": 6, "source": null, "level": null, "level_reason": null, "estimate": null}
+    },
+    {
+      "name": "zero_is_missing",
+      "max": 180,
+      "resting": [{"offset": 0, "value": 0}, {"offset": -1, "value": 57}, {"offset": -2, "value": 53}, {"offset": -3, "value": 60}, {"offset": -4, "value": 55}, {"offset": -5, "value": 54}, {"offset": -6, "value": 54}],
+      "expected": {"value": null, "status": "missing", "reason": "insufficient_resting_hr", "resting_days": 6, "source": null, "level": null, "level_reason": null, "estimate": null}
+    },
+    {
+      "name": "identical_duplicate",
+      "max": 180,
+      "resting": [{"offset": 0, "value": 59}, {"offset": -1, "value": 57}, {"offset": -2, "value": 53}, {"offset": -3, "value": 60}, {"offset": -4, "value": 55}, {"offset": -5, "value": 54}, {"offset": -6, "value": 54}, {"offset": 0, "value": 59}],
+      "expected": {"value": 50.1, "date": "2026-03-10", "source": "ghoops_estimate", "estimated": true, "status": "available", "reason": null, "estimate": {"value": 50.1, "resting_hr_bpm": 55, "max_hr_bpm": 180, "max_hr_source": "override"}, "resting_days": 7, "level_reason": "sex_unset"}
+    },
+    {
+      "name": "no_maximum",
+      "resting": [{"offset": 0, "value": 59}, {"offset": -1, "value": 57}, {"offset": -2, "value": 53}, {"offset": -3, "value": 60}, {"offset": -4, "value": 55}, {"offset": -5, "value": 54}, {"offset": -6, "value": 54}],
+      "expected": {"value": null, "status": "missing", "reason": "max_hr_unknown", "resting_days": 7, "source": null, "level": null, "level_reason": null, "estimate": null}
+    },
+    {
+      "name": "max_at_median",
+      "max": 160,
+      "resting": [{"offset": 0, "value": 160}, {"offset": -1, "value": 160}, {"offset": -2, "value": 160}, {"offset": -3, "value": 160}, {"offset": -4, "value": 160}, {"offset": -5, "value": 160}, {"offset": -6, "value": 160}],
+      "expected": {"value": null, "status": "missing", "reason": "max_hr_unknown", "resting_days": 7, "source": null, "level": null, "level_reason": null, "estimate": null}
+    },
+    {
+      "name": "max_below_median",
+      "max": 159,
+      "resting": [{"offset": 0, "value": 160}, {"offset": -1, "value": 160}, {"offset": -2, "value": 160}, {"offset": -3, "value": 160}, {"offset": -4, "value": 160}, {"offset": -5, "value": 160}, {"offset": -6, "value": 160}],
+      "expected": {"value": null, "status": "missing", "reason": "max_hr_unknown", "resting_days": 7, "source": null, "level": null, "level_reason": null, "estimate": null}
+    },
+    {
+      "name": "fitbit_at_thirty_days",
+      "fitbit": [{"offset": -30, "value": 42}, {"offset": 1, "value": 99}],
+      "expected": {"source": "google_health", "value": 42.0, "status": "available", "reason": null, "date": "2026-02-08", "resting_days": 0, "estimate": null}
+    },
+    {
+      "name": "fitbit_at_thirty_one_days",
+      "fitbit": [{"offset": -31, "value": 42}],
+      "expected": {"value": null, "status": "missing", "reason": "insufficient_resting_hr", "resting_days": 0, "source": null, "level": null, "level_reason": null, "estimate": null}
+    },
+    {
+      "name": "fitbit_prefers_latest",
+      "max": 180,
+      "resting": [{"offset": 0, "value": 59}, {"offset": -1, "value": 57}, {"offset": -2, "value": 53}, {"offset": -3, "value": 60}, {"offset": -4, "value": 55}, {"offset": -5, "value": 54}, {"offset": -6, "value": 54}],
+      "fitbit": [{"offset": 0, "value": 42}, {"offset": -10, "value": 56}],
+      "expected": {"source": "google_health", "value": 42.0, "status": "available", "reason": null, "date": "2026-03-10", "estimate": {"value": 50.1}}
+    },
+    {
+      "name": "age_unknown",
+      "sex": "male",
+      "fitbit": [{"offset": 0, "value": 42}],
+      "expected": {"source": "google_health", "value": 42.0, "status": "available", "reason": null, "level": null, "level_reason": "age_unknown"}
+    },
+    {
+      "name": "age_19",
+      "sex": "male",
+      "age": 19,
+      "fitbit": [{"offset": 0, "value": 42}],
+      "expected": {"source": "google_health", "value": 42.0, "status": "available", "reason": null, "level": null, "level_reason": "age_out_of_range"}
+    },
+    {
+      "name": "age_20",
+      "sex": "male",
+      "age": 20,
+      "fitbit": [{"offset": 0, "value": 42}],
+      "expected": {"source": "google_health", "value": 42.0, "status": "available", "reason": null, "level": "below_average", "to_next_level": 4.5}
+    },
+    {
+      "name": "age_89",
+      "sex": "male",
+      "age": 89,
+      "fitbit": [{"offset": 0, "value": 42}],
+      "expected": {"source": "google_health", "value": 42.0, "status": "available", "reason": null, "level": "high", "to_next_level": null}
+    },
+    {
+      "name": "age_90",
+      "sex": "male",
+      "age": 90,
+      "fitbit": [{"offset": 0, "value": 42}],
+      "expected": {"source": "google_health", "value": 42.0, "status": "available", "reason": null, "level": null, "level_reason": "age_out_of_range"}
+    }
+  ],
+  "norms": {
+    "male": {
+      "20": [35.2, 46.5, 54.5],
+      "30": [29.8, 39.7, 50.0],
+      "40": [26.7, 35.3, 45.2],
+      "50": [22.2, 29.2, 38.3],
+      "60": [18.5, 24.6, 32.0],
+      "70": [15.9, 20.6, 25.9],
+      "80": [14.8, 17.6, 21.4]
+    },
+    "female": {
+      "20": [27.2, 36.6, 44.8],
+      "30": [21.9, 28.3, 37.0],
+      "40": [19.7, 25.7, 33.0],
+      "50": [18.5, 22.9, 28.4],
+      "60": [15.4, 19.6, 24.3],
+      "70": [14.0, 17.2, 20.8],
+      "80": [12.6, 15.4, 18.4]
+    }
+  }
+}

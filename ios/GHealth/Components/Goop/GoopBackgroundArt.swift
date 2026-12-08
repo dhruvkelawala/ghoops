@@ -56,11 +56,7 @@ struct GoopHomeBackgroundDay {
         breathingRate = measured?.sleep.respiratoryRate?.fullBpm
     }
 
-    @MainActor var seed: UInt64 {
-        let day = UInt64(date.filter(\.isNumber)) ?? 0
-        var random = GoopBackgroundSeed(state: GoopBackgroundSeed.phone ^ day)
-        return random.next()
-    }
+    @MainActor var seed: UInt64 { GoopBackgroundSeed.day(date, base: GoopBackgroundSeed.phone) }
 }
 
 private struct GlowIdentity: Hashable {
@@ -181,13 +177,14 @@ struct GoopHomeArtwork: View {
     let screenSize: CGSize
     let startingAbove: CGFloat
     let isHomeVisible: Bool
+    /// Set by Home from `GoopHomeMotion.breathsPerMinute`; the cards' slices breathe at the same rate.
+    var breathsPerMinute: Double? = nil
     var backdropState: GoopHomeBackdropState? = nil
 
     @Environment(AppModel.self) private var model
     @Environment(GoopSceneStore.self) private var sceneStore: GoopSceneStore?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
-    @AppStorage(GoopHomeMotion.preference) private var motion = GoopHomeMotion.still
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @State private var glowBlurCache = GlowBlurCache()
     private let crossfadeDuration: Double = 0.6
@@ -207,10 +204,6 @@ struct GoopHomeArtwork: View {
     }
     var batteryGround: Color? { style == .ridge ? top : nil }
     private var fade: Animation? { animates ? .easeInOut(duration: crossfadeDuration) : nil }
-    private var breathingRate: Double? {
-        guard motion == .breathe, isHomeVisible, !reduceMotion, !lowPower else { return nil }
-        return day.breathingRate
-    }
 
     var body: some View {
         let identity = GlowIdentity(date: day.date, band: day.recoveryBand)
@@ -240,7 +233,7 @@ struct GoopHomeArtwork: View {
         let height = size.height
         return ZStack {
             base
-            GoopArtworkCompositor(artwork: surface(size: size, artworkFade: spec).environment(model), breathsPerMinute: breathingRate)
+            GoopArtworkCompositor(artwork: surface(size: size, artworkFade: spec).environment(model), breathsPerMinute: breathsPerMinute)
         }
             .overlay {
                 if let grain = GoopBackgroundGrain.tile {
@@ -419,27 +412,6 @@ struct GoopRecoveryGlow: View {
     private var poolX: CGFloat {
         var random = GoopBackgroundSeed(state: seed &+ 1)
         return .random(in: 0.28...0.72, using: &random)
-    }
-}
-
-struct GoopBackgroundSeed: RandomNumberGenerator {
-    static let key = "goop.background.seed"
-    @MainActor static let phone: UInt64 = {
-        let defaults = UserDefaults.standard
-        if let stored = defaults.string(forKey: key), let seed = UInt64(stored, radix: 16) { return seed }
-        let seed = UInt64.random(in: .min ... .max)
-        defaults.set(String(seed, radix: 16), forKey: key)
-        return seed
-    }()
-
-    var state: UInt64
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9E3779B97F4A7C15
-        var value = state
-        value = (value ^ (value >> 30)) &* 0xBF58476D1CE4E5B9
-        value = (value ^ (value >> 27)) &* 0x94D049BB133111EB
-        return value ^ (value >> 31)
     }
 }
 

@@ -9,6 +9,8 @@ public final class PairingFlow {
     }
 
     public private(set) var step: Step = .scan
+    /// The host's name from `pair_redeem`, once the code is redeemed (host-name-spec §5.2).
+    public private(set) var pendingName: String?
     private let transport: any EnrolmentTransport
     private let waitForPoll: @Sendable () async throws -> Void
 
@@ -38,6 +40,7 @@ public final class PairingFlow {
             let pending: PendingEnrolment
             do { pending = try await transport.redeem(code, deviceName: deviceName) }
             catch ClientError.unauthorized { throw PairingError.enrolmentExpired }
+            pendingName = pending.record.name
             try Task.checkCancellation()
             try checkMac(pending.record.mac)
             let comparison = pending.verificationCode

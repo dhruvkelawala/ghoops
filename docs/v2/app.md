@@ -62,9 +62,10 @@ The bundle IDs and App Group below are for the tracked Simulator profile. Device
 | Deployment target | iOS 26.0 |
 | Toolchain | Xcode 27.2, Swift 6 language mode, strict concurrency complete |
 | App Group | `group.io.ghealth.app` (both targets) |
+| HealthKit | `com.apple.developer.healthkit` with empty `com.apple.developer.healthkit.access` (app target only; `NSHealthShareUsageDescription` in `Info.plist`, read-only date of birth and biological sex for Profile) |
 | Keychain access group | `$(AppIdentifierPrefix)io.ghealth.shared` (both targets) |
 | URL scheme | `ghealth` (app target `CFBundleURLTypes`) |
-| Background task ID | `io.ghealth.app.refresh` (`BGTaskSchedulerPermittedIdentifiers`; `UIBackgroundModes` = `fetch`) |
+| Background task ID | `io.ghealth.app.refresh` (`BGTaskSchedulerPermittedIdentifiers`; `UIBackgroundModes` = `fetch`, `bluetooth-central`) |
 | Orientation | portrait only |
 | Appearance | dark only (`UIUserInterfaceStyle` = `Dark`) |
 | Signing | Automatic for device builds. |
@@ -81,6 +82,8 @@ APP_GROUP=<registered App Group ID>
 ```
 
 Use a prefix without the `.app` suffix. The generated bundle IDs append `.app`, `.app.widgets` and `.app.uitests` to that prefix.
+
+The app target (`<bundle ID prefix>.app`, `ios/GHealth/GHealth.entitlements`) requires the **HealthKit**, **App Groups** and **Keychain Sharing** capabilities. The widget target (`<bundle ID prefix>.app.widgets`, `ios/GHealthWidgets/GHealthWidgets.entitlements`) requires **App Groups** and **Keychain Sharing** only. Automatic signing in Xcode enables these capabilities on your App ID for both free Apple IDs and paid Apple Developer Program accounts; manual profiles must enable **HealthKit** and **App Groups** on `<bundle ID prefix>.app`.
 
 | Target | Command |
 | --- | --- |
@@ -183,7 +186,7 @@ No main sleep: dial `—`, text from §7, need breakdown still shown ("Tonight's
 ### 4.6 Trends
 
 - Metric picker (segmented, scrollable): Recovery, Strain, Sleep, Hours asleep, HRV, Resting HR, Steps.
-- Range picker: 7 days, 30 days (from the snapshot), 90 days (fetches `GET /v2/days?days=90` on demand; shows a spinner; offline shows "Needs a connection to your Mac").
+- Range picker: 7 days, 30 days (from the snapshot), 90 days (fetches `GET /v2/days?days=90` on demand; shows a spinner; offline shows "Needs a connection to {host}", where {host} is the host's name or "your ghoops host").
 - Chart: bars for scores (band colours where defined), line with points for HRV/RHR, bars for steps and hours. Null days are gaps, never zero.
 - Summary row from `days.summary`: average, min, max, days with data ("28 of 30 days").
 
@@ -191,17 +194,17 @@ No main sleep: dial `—`, text from §7, need breakdown still shown ("Tonight's
 
 1. **Overnight vitals** card for `day.date`: one row per `vitals.metrics` entry in the order HRV, Resting HR, Respiratory rate, SpO2, Skin temperature. Each row: name, value with unit, a `RangeBar` (range_low…range_high band with a marker at value), and a state word: "Within range", "Higher than usual", "Lower than usual", "Building baseline" (`no_baseline`), or the MetricStatus text. Rows in `adverse` use the `attention` colour; others neutral. Header: "4 of 5 within your range" (`metrics_with_range` − `len(outside_range)` of `metrics_with_range`).
 2. **Flags** list (`health_flags`, all severities).
-3. **Band** card from `status.device`: name, battery level and status, "Last synced to Fitbit 22 min ago"; `scope_missing` → "Band details need permission: run ghoops auth login on your Mac".
+3. **Band** card from `status.device`: name, battery level and status, "Last synced to Fitbit 22 min ago"; `scope_missing` → "Band details need permission: run ghoops auth login on {host}".
 4. **Irregular rhythm notifications**: from `status.user_resources.irn_profile`: "Not set up in Fitbit" / "Enrolled" / "Needs permission"; when the flag `irn_alert_recorded` is present, show its message. Never interpret it.
 5. **Cardio fitness**: `vo2_max` value, level, date, "estimated" badge; null → "Not available from your band yet".
 6. Footer text: "ghoops shows estimates and your own ranges. It does not diagnose. Talk to a clinician about health concerns."
 
 ### 4.8 Settings
 
-- **Mac** shows the paired name and address, last successful fetch, **Test Connection** (`GET /v2/status`) and **Pair Again**. **Unsent Activities** shows how many pending activities the phone holds for another or unknown Mac. When the count is positive, tap the row to review the groups, send a group to the paired Mac or discard the remaining rows from the phone.
+- **Host** shows the host's **Name** (`status.server.host_name`, else the name from pairing, else `—`) and address, last successful fetch, **Test Connection** (`GET /v2/status`) and **Pair Again**. **Unsent Activities** shows how many pending activities the phone holds for another or unknown host. When the count is positive, tap the row to review the groups, send a group to the paired host or discard the remaining rows from the phone.
 - **Unpair** clears the phone's pairing, scores, uploaded workout copies and waiting edits. If workouts for that Mac are still waiting, the alert asks whether to keep or delete them.
-- **Collection** (from `status`): last collect time and status, LaunchAgent installed yes/no, calibration status, missing scopes with the line "Run `ghoops auth login` on your Mac to grant: Profile, Settings, Irregular rhythm, Location".
-- **Scores**: `score_version`, `score_config` values (read-only; changed with `ghoops config set` on the Mac).
+- **Collection** (from `status`): last collect time and status, LaunchAgent installed yes/no, calibration status, missing scopes with the line "Run `ghoops auth login` on {host} to grant: Profile, Settings, Irregular rhythm, Location".
+- **Scores**: `score_version`, `score_config` values (read-only; changed with `ghoops config set` on the host).
 - **About** shows the app version and explains which data the phone backs up.
 - DEBUG builds only: "Fixture mode" picker listing the sets in §11.
 
@@ -211,7 +214,7 @@ No main sleep: dial `—`, text from §7, need breakdown still shown ("Tonight's
 
 Pairing opens when the phone has no saved pairing or the Mac revokes its credential. Run `ghoops pair` on the Mac, then tap **Scan Code** in the app or paste the line and tap **Continue**. The scanner opens inside ghoops. On a phone without camera access, the sheet offers the paste field.
 
-The sheet shows the Mac's host and port before the app contacts it. Tap **Pair with this Mac**, then compare the six digits shown on the Mac and iPhone and type `y` on the Mac. The app saves the pairing after approval. **More › Pair Again** opens the same sheet. A new address shows both addresses and asks for confirmation before replacing the pairing. The alert counts pending activities that stay on the phone and unsent changes that will be discarded if the address belongs to a different Mac. It starts each counted sentence with "If this is a different Mac," and leaves out counts of zero. [Pairing flow and commands](contract.md#8-pairing)
+The sheet shows the address and port before the app contacts it. Tap **Pair with this address**, then compare the six digits shown on the host and iPhone and type `y` on the host. The app saves the pairing after approval. **More › Pair Again** opens the same sheet. A new address shows both addresses and asks for confirmation before replacing the pairing. The alert counts pending activities that stay on the phone and unsent changes that will be discarded if the address belongs to a different host. It starts each counted sentence with "If this is a different ghoops host," and leaves out counts of zero. [Pairing flow and commands](contract.md#8-pairing)
 
 Opening a `ghealth://pair` link shows a dismissible banner and keeps the current pairing. `ghealth://today` and `ghealth://activity` still open their app screens.
 
@@ -240,7 +243,7 @@ The app excludes `Cache/` from iPhone backups and checks the setting at launch. 
 - The clients read up to 8 MiB of decoded response data. A larger response stops the request and shows the incompatible-version message.
 - Header `Authorization: Bearer <token>`, `Accept: application/json`.
 - The pairing record supplies the base URL. Request paths are in contract §7.2.
-- Errors map to: `unauthorized` (401) → show the pairing-invalid state; `rate_limited` → "Your Mac is getting too many requests. Try again in a minute."; `store_unavailable` → "Your Mac can't open its saved health data. Log in on your Mac, then try again."; transport errors → offline state; decode failure → "Your Mac and this phone run different versions of ghoops. Update both to the same version."
+- Errors map to: `unauthorized` (401) → show the pairing-invalid state; `rate_limited` → "{Host} is getting too many requests. Try again in a minute."; `store_unavailable` → "{Host} can't open its saved health data. Log in on it, then try again."; transport errors → offline state; decode failure → "Your Mac and this phone run different versions of ghoops. Update both to the same version."
 - A 429 ends the current upload or edit pass and keeps the work pending. The affected queue waits for `Retry-After` before making another attempt. The client accepts a whole number of seconds, clamps it to 1–300 s, and waits 30 s if the header is absent or invalid.
 
 ### 6.2 Decoding
@@ -297,7 +300,7 @@ Three ages, shown separately and never merged:
 | Age | Source | Stale when | Shown as |
 | --- | --- | --- | --- |
 | Phone copy | `snapshot-meta.fetched_at` | older than 2 h | pill "Updated 3 h ago"; dim all values to 55 % opacity after 6 h |
-| Mac collection | `freshness.collector_stale` / `collected_at` | contract §4 | banner "Your Mac last collected data 5 h ago" |
+| Mac collection | `freshness.collector_stale` / `collected_at` | contract §4 | banner "{Host} last collected data 5 h ago" |
 | Band sync | `freshness.device_stale` / `device_last_sync_at` | contract §4 | banner "Your band last synced 7 h ago. Open the Fitbit app to sync." |
 
 When `device_sync_source` is `scope_missing`, the Health tab's Band card explains it; no banner. Freshness pill colours: neutral under 2 h, `attention` after. Relative times use `RelativeDateTimeFormatter` with `.short` style, measured against the device clock (fixture mode: against the fixture's `generated_at`).

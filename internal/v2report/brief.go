@@ -51,7 +51,7 @@ func (b *Builder) Brief(date string, values bool, part string) Brief {
 	d := b.Day(date)
 	f := d.Freshness
 	out := Brief{
-		Envelope: b.envelope("brief"), Disclosure: "status_only", Part: part, Date: date,
+		Envelope: b.envelope("brief", date), Disclosure: "status_only", Part: part, Date: date,
 		Freshness: BriefFreshness{f.Collected, f.CollectorStale, f.DeviceStale},
 		Recovery:  BriefRecovery{Status: d.Recovery.Status, Reason: d.Recovery.Reason, Band: d.Recovery.Band, Calibrating: d.Recovery.Calibrating},
 		Strain:    BriefStrain{Status: d.Strain.Status, Reason: d.Strain.Reason, Band: d.Strain.Band, Confidence: d.Strain.Confidence},

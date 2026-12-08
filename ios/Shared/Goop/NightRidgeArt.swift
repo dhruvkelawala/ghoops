@@ -1,43 +1,6 @@
 import SwiftUI
 import GHealthCore
 
-struct NightRidgeNight: Hashable, Sendable {
-    let duration: TimeInterval
-    let stages: [Stage]
-
-    struct Stage: Hashable, Sendable {
-        let start: TimeInterval
-        let end: TimeInterval
-        let height: CGFloat
-    }
-
-    init(duration: TimeInterval, stages: [Stage]) {
-        self.duration = duration
-        self.stages = stages
-    }
-
-    init?(sleep: Sleep) {
-        guard let session = sleep.session, session.mainSleep, session.type?.uppercased() != "CLASSIC",
-              let chart = sleep.hypnogram, chart.end > chart.start else { return nil }
-        let stages = chart.segments.compactMap { segment -> Stage? in
-            let height: CGFloat
-            switch segment.stage {
-            case "awake": height = 0
-            case "rem": height = 0.42
-            case "light": height = 0.6
-            case "deep": height = 1
-            default: return nil
-            }
-            guard segment.end > segment.start else { return nil }
-            return Stage(start: segment.start.timeIntervalSince(chart.start),
-                         end: segment.end.timeIntervalSince(chart.start), height: height)
-        }
-        guard stages.contains(where: { $0.height > 0 }) else { return nil }
-        duration = chart.end.timeIntervalSince(chart.start)
-        self.stages = stages
-    }
-}
-
 struct NightRidgeArt {
     let night: NightRidgeNight?
     let date: String
@@ -194,5 +157,40 @@ struct NightRidgeArt {
         guard let a = low.components, let b = high.components, a.count == 4, b.count == 4 else { return low }
         let rgb = zip(a, b).map { $0 + ($1 - $0) * fraction }
         return CGColor(red: rgb[0], green: rgb[1], blue: rgb[2], alpha: 1)
+    }
+}
+
+/// The phone's art seed, kept in the App Group so the widgets draw the same stars and ridges as Home.
+struct GoopBackgroundSeed: RandomNumberGenerator {
+    static let key = "goop.background.seed"
+    @MainActor static let phone: UInt64 = {
+        let group = UserDefaults(suiteName: SharedAppGroup.id)
+        if let seed = stored(in: group) { return seed }
+        let seed = stored(in: .standard) ?? UInt64.random(in: .min ... .max)
+        (group ?? .standard).set(String(seed, radix: 16), forKey: key)
+        return seed
+    }()
+
+    /// The seed the app saved, read without writing. Widgets draw with this and never create one.
+    static func stored(in defaults: UserDefaults?) -> UInt64? {
+        guard let stored = defaults?.string(forKey: key) else { return nil }
+        return UInt64(stored, radix: 16)
+    }
+
+    /// The seed for one day's art, so Home and the widgets draw the same stars and ridges for a date.
+    static func day(_ date: String, base: UInt64) -> UInt64 {
+        let day = UInt64(date.filter(\.isNumber)) ?? 0
+        var random = GoopBackgroundSeed(state: base ^ day)
+        return random.next()
+    }
+
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var value = state
+        value = (value ^ (value >> 30)) &* 0xBF58476D1CE4E5B9
+        value = (value ^ (value >> 27)) &* 0x94D049BB133111EB
+        return value ^ (value >> 31)
     }
 }

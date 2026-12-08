@@ -922,7 +922,7 @@ Loading another date: dials show tracks only with `—`, monitor cards and tiles
 | Unstaged | `UNSTAGED` | `round(unstaged.pct_of_asleep)`% in `textSoft` | `unstaged.minutes` | `stageUnstaged` | none |
 
       Bar scale: `scale = max(all shown stage minutes, all four non-null typical highs) / 0.87`; fill fraction = minutes / scale; typical box from low / scale to high / scale.
-      The unstaged row has id `stage-unstaged`, no typical box, and reads "Unstaged, 15 percent, 1 hour 12 minutes" for the fixture's 14.8% and 72 minutes. The Night info section adds `Includes <h:mm> without stages` under Hours of sleep when unstaged minutes are positive. How this works reads `score_constants.sleep.unstaged_counts_as`: `asleep` gives "Time in a night with no sleep stages counts as sleep. It shows as unstaged."; `awake` gives "Time in a night with no sleep stages counts as awake."; missing or unknown omits the sentence. Dials, Home, widgets and Trends carry no unstaged marker.
+      The unstaged row has id `stage-unstaged`, no typical box, and reads "Unstaged, 15 percent, 1 hour 12 minutes" for the fixture's 14.8% and 72 minutes. The Night info section adds `Includes <h:mm> without stages` under Hours of sleep when unstaged minutes are positive. How this works reads `score_constants.sleep.unstaged_counts_as`: `asleep` gives "Time with no sleep stages at the start or end of a night counts as sleep. It shows as unstaged."; `awake` gives "Time in a night with no sleep stages counts as awake."; missing or unknown omits the sentence. Dials, Home, widgets and Trends carry no unstaged marker.
    5. Restorative row (§5.17): `deep.minutes + rem.minutes` (null if either is null), comparison `C.restorative_minutes`.
 5. A full-width outline `EDIT SLEEP` button (`sleep-edit-open`) sits 12 pt below the sleep card and opens the editor for the selected night. It appears when the Mac supplies `session.edit_range` and no pending sleep change locks that night.
    - Outside the Mac's horizon, show `Only nights from the last <n> days can be edited.` (`sleep-edit-horizon`). Use `Only last night's sleep can be edited.` for one day.
@@ -970,8 +970,8 @@ Content, side margins 16:
 3. `Overnight Vitals` heading (30 top, inset 4) with, on the right, `Synced {HH:mm}` (`bodySmall` 12 pt `iconMuted`) from `S.freshness.device_last_sync_at`, only when `selectedDate == default_date` and the time is non-null.
 4. Vital grid (§5.23) in this order: Respiratory Rate (`respiratory_rate`, unit `rpm`), Blood Oxygen (`spo2`, `%`), Resting HR (`resting_hr`, `bpm`), HRV (`hrv_rmssd`, `ms`), Skin Temp (`skin_temp_deviation`, `°C`).
 5. `VIEW TRENDS` outline button, 14 pt top (identifier `view-trends`).
-6. `More Health Data` heading (30 top, inset 4), then two monitor-style rows (min height 62, corner 12, tile fill, padding 16, label `labelCard` + value right):
-   - `CARDIO FITNESS`: `D.vo2_max.value` 1 dp + ` ml/kg/min` (unit `unit` 13), with `estimated` appended in `bodySmall` `text2` when `estimated == true`; null → `Not available from your band yet` (`bodySmall` `text2`).
+6. `More Health Data` heading (30 top, inset 4), then the cardio fitness card and one monitor-style row (min height 62, corner 12, tile fill, padding 16, label `labelCard` + value right):
+   - `CARDIO FITNESS`: the `GoopCardioFitnessCard` of [vo2max-spec.md](vo2max-spec.md) §6.2, which pushes the Cardio Fitness screen (§6.3). It replaced the plain row on 2026-12-03.
    - `IRREGULAR RHYTHM`: `S.status.user_resources.irn_profile`: `permission_missing` → `Needs permission`; `enrolled == true` → `Enrolled`; else `Not set up in Fitbit`. If a flag `irn_alert_recorded` exists, its message is already in the flags list.
 7. Footer (`bodySmall` `text2`, 20 pt top): `ghoops shows estimates and your own ranges. It does not diagnose. Talk to a clinician about health concerns.`
 8. Bottom margin for the tab bar.
@@ -1364,7 +1364,7 @@ App.md §7.1 reason texts and §7.2 MetricStatus texts are unchanged, except tha
 | Trend window empty | `No data in this range` |
 | Workout HR | `No heart rate recorded for this workout` |
 | Workout zones | `No heart-rate zones for this workout` |
-| Cardio fitness | `Not available from your band yet` |
+| Cardio fitness, no estimate | `—` and the not-enough-data note of vo2max-spec §6.2 (`Needs resting heart rate on ‹min› of ‹days› days`) |
 | Loading | `Loading from your Mac` |
 
 ### 14.4 Health status sentences

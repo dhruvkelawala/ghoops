@@ -431,7 +431,8 @@
     "server": {
       "version": "0.2.0",
       "revision": "synthetic",
-      "profile_id": "ghoops-fixture-profile"
+      "profile_id": "ghoops-fixture-profile",
+      "host_name": "Studio"
     },
     "edit_limits": {
       "horizon_days": 30,
@@ -444,6 +445,66 @@
       "heart_rate_span_max_minutes": 1080,
       "sleep_min_minutes": 60,
       "rpe_scale": "cr10"
+    },
+    "profile": {
+      "confirmed_at": null,
+      "sex": {
+        "value": null,
+        "source": "default",
+        "options": [
+          "female",
+          "male",
+          "not_stated"
+        ]
+      },
+      "trimp_profile": {
+        "value": "banister_b192",
+        "from": "default",
+        "fallback": "banister_b192",
+        "default": "banister_b192",
+        "options": [
+          {
+            "id": "banister_b192",
+            "population": "male"
+          },
+          {
+            "id": "banister_b167",
+            "population": "female"
+          }
+        ]
+      },
+      "birth_year": {
+        "value": null,
+        "source": "default",
+        "min": 1926,
+        "max": 2013
+      },
+      "fitbit_age": 30,
+      "age": {
+        "value": 30,
+        "source": "fitbit_profile"
+      },
+      "max_hr_override_bpm": {
+        "value": null,
+        "source": "default",
+        "min": 120,
+        "max": 230
+      },
+      "max_hr": {
+        "value": 187,
+        "source": "age_predicted_profile"
+      },
+      "max_hr_estimate": {
+        "value": 187,
+        "source": "age_predicted_profile"
+      },
+      "sleep_base_need_minutes": {
+        "value": 450,
+        "source": "default",
+        "min": 360,
+        "max": 600,
+        "default": 450
+      }
     }
   },
   "day": {
@@ -875,6 +936,15 @@
           "range_high": 0.2,
           "baseline_values": null,
           "position": "within"
+        },
+        "resting_hr": {
+          "value": 56,
+          "unit": "bpm",
+          "status": "available",
+          "range_low": 54,
+          "range_high": 59,
+          "baseline_values": 28,
+          "position": "within"
         }
       },
       "outside_range": [
@@ -884,7 +954,7 @@
         "respiratory_rate"
       ],
       "persistent": [],
-      "metrics_with_range": 5,
+      "metrics_with_range": 6,
       "values_needed": 7,
       "monitor_state": "outside",
       "hrv_trend": {
@@ -1013,6 +1083,12 @@
         "non_rem_hr_bpm": {
           "mean": null,
           "available_days": 5
+        },
+        "resting_hr_bpm": {
+          "mean": 56.2,
+          "available_days": 30,
+          "steady": 1,
+          "scale": "linear"
         },
         "respiratory_rate_bpm": {
           "mean": 14.6,

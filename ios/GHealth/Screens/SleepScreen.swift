@@ -19,7 +19,7 @@ struct SleepScreen: View {
                 GoopRollbackBanner(notice: notice).padding(.horizontal, 16).padding(.top, 12).accessibilityIdentifier("change-rollback-banner")
             }
             if model.pending.contains(where: { $0.state == .waiting && $0.targets.contains("sleep-\(model.selectedDate)") }) {
-                GoopBanner(text: "Saved on your phone. It will be sent to your Mac when it can be reached.", symbol: "arrow.triangle.2.circlepath", tone: .strain).padding(.horizontal, 16).padding(.top, 12).accessibilityIdentifier("change-waiting-banner")
+                GoopBanner(text: "Saved on your phone. It will be sent to \(model.hostName.phrase) when it can be reached.", symbol: "arrow.triangle.2.circlepath", tone: .strain).padding(.horizontal, 16).padding(.top, 12).accessibilityIdentifier("change-waiting-banner")
             }
             GoopDetailDial(score: .sleep, value: pending ? nil : score?.value.map(Double.init), secondary: updating ? "UPDATING" : nil, level: pending ? nil : SleepLevel(score?.band), fixture: model.isFixture, dimmed: model.valuesOpacity < 1).padding(.top, 16)
             GoopNotchedCard {
@@ -33,7 +33,7 @@ struct SleepScreen: View {
                 } else { GoopDayPlaceholder().frame(minHeight: 221) }
             }.padding(.horizontal, 16).padding(.top, 26)
             if let sleep {
-                GoopInsightCard(text: Insights.sleep(sleep, pending: pending), actionTitle: "DIVE INTO MY SLEEP") { info = true }.padding(.horizontal, 16).padding(.top, 12)
+                GoopInsightCard(text: Insights.sleep(sleep, pending: pending, host: model.hostName), actionTitle: "DIVE INTO MY SLEEP") { info = true }.padding(.horizontal, 16).padding(.top, 12)
                 Text(model.selectedDate == model.defaultDate ? "Last Night's Sleep" : "Sleep").goop(.heading).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 30).padding(.bottom, 14).accessibilityAddTraits(.isHeader)
                 sleepCard(sleep, day: bundle?.day).padding(.horizontal, 16)
                 editEntry(sleep).padding(.horizontal, 16).padding(.top, 12)
@@ -56,7 +56,7 @@ struct SleepScreen: View {
                 if case .loaded(let bundle) = model.bundles[model.selectedDate] {
                     SleepInfo(sleep: bundle.sleep, plan: plan, oxygen: bundle.day.vitals.metrics.spo2, latest: model.selectedDate == model.defaultDate, pending: pending)
                 }
-                else { GoopSheet(title: "SLEEP") { GoopPlaceholder(text: "Needs a connection to your Mac") } }
+                else { GoopSheet(title: "SLEEP") { GoopPlaceholder(text: "Needs a connection to \(model.hostName.phrase)") } }
             }
     }
     private func contributor(_ metric: TrendMetricKey, title: String? = nil, value: Int?, level: SleepLevel?, day: Day?) -> some View {
@@ -115,6 +115,7 @@ struct SleepScreen: View {
 }
 
 private struct SleepInfo: View {
+    @Environment(AppModel.self) private var model
     let sleep: Sleep
     let plan: SleepPlan?
     let oxygen: VitalMetric
@@ -127,7 +128,7 @@ private struct SleepInfo: View {
             VStack(spacing: 0) {
                 if pending {
                     GoopSheetSection(title: plan == nil ? "Need" : "Tonight") {
-                        GoopFootnote(text: Insights.updating(plan == nil ? "Your sleep need" : "Tonight's plan")).accessibilityIdentifier("sleep-info-updating")
+                        GoopFootnote(text: Insights.updating(plan == nil ? "Your sleep need" : "Tonight's plan", host: model.hostName)).accessibilityIdentifier("sleep-info-updating")
                     }
                 } else if let plan { tonight(plan) } else {
                     GoopSheetSection(title: "Need") {
@@ -223,7 +224,7 @@ private struct SleepInfo: View {
                         GoopBreakdownRule(strong: true)
                         GoopBreakdownTotal(label: "TIME IN BED", spoken: "Time in bed", value: GoopFormat.duration(goal.inBedMinutes), result: true, identifier: "plan-in-bed")
                     }.padding(.top, 16)
-                    GoopFootnote(text: SleepPlanText.footnote(plan)).padding(.top, 10)
+                    GoopFootnote(text: SleepPlanText.footnote(plan, host: model.hostName)).padding(.top, 10)
                 }
             }
         } else {
@@ -275,7 +276,7 @@ private struct SleepInfo: View {
             GoopFootnote(text: "Awake % is a share of time in bed; the other stages are shares of time asleep. " + EngineText.typicalNote(sleep.stageTypical))
             GoopFootnote(text: "Sleep stages come from your band and are estimates.")
             switch sleep.scoreConstants?.sleep.unstagedCountsAs {
-            case "asleep": GoopFootnote(text: "Time in a night with no sleep stages counts as sleep. It shows as unstaged.")
+            case "asleep": GoopFootnote(text: "Time with no sleep stages at the start or end of a night counts as sleep. It shows as unstaged.")
             case "awake": GoopFootnote(text: "Time in a night with no sleep stages counts as awake.")
             default: EmptyView()
             }

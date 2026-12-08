@@ -10,6 +10,29 @@ public struct ScoreConstants: Codable, Sendable, Equatable {
     public var hrvTrend: HRVTrendConstants?
     public var comparison: ComparisonConstants?
     public var journal: JournalConstants?
+    public var vo2Max: VO2Constants?
+}
+
+public struct VO2Constants: Codable, Sendable, Equatable {
+    public var factor: Double
+    public var restingDays: Int
+    public var restingMinDays: Int
+    public var typicalError: Double
+    public var norm: String
+    public var group: VO2Group?
+    public var levels: VO2LevelEdges?
+}
+
+public struct VO2Group: Codable, Sendable, Equatable {
+    public var sex: String
+    public var ageFrom: Int
+    public var ageTo: Int
+}
+
+public struct VO2LevelEdges: Codable, Sendable, Equatable {
+    public var belowAverage: Double
+    public var aboveAverage: Double
+    public var high: Double
 }
 
 public struct Band3Edges: Codable, Sendable, Equatable {
@@ -39,6 +62,7 @@ public struct StrainModel: Codable, Sendable, Equatable {
     public var scale: StrainScale
     public var coverage: CoverageCuts
     public var peakMinuteRank: Int?
+    public var belowFloorFactor: Double?
 }
 
 public struct StrainBandEdges: Codable, Sendable, Equatable {

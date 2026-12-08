@@ -14,8 +14,8 @@ func (e *Engine) Load(date string) Load {
 	if len(e.minutes) == 0 {
 		return load
 	}
-	first := time.Unix(e.minutes[0].Start, 0).In(e.loc).AddDate(0, 0, -1).Format(time.DateOnly)
-	last := time.Unix(e.minutes[len(e.minutes)-1].Start, 0).In(e.loc).Format(time.DateOnly)
+	first := e.add(e.calendar.DateOf(time.Unix(e.minutes[0].Start, 0)), -1)
+	last := e.calendar.DateOf(time.Unix(e.minutes[len(e.minutes)-1].Start, 0))
 	for day := first; day <= last && day < date; day = e.add(day, 1) {
 		cycle := e.Cycle(day)
 		if cycle.Status != "closed" {

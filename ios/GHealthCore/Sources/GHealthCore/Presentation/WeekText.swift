@@ -209,7 +209,7 @@ public enum WeekText {
         return parts.isEmpty ? nil : "Averages leave out " + parts.joined(separator: " and ") + "."
     }
 
-    public static let footnote = "Weeks run Monday to Sunday. Set the targets on your Mac with ghoops config set."
+    public static func footnote(host: HostName) -> String { "Weeks run Monday to Sunday. Set the targets on \(host.phrase) with ghoops config set." }
 
     /// VoiceOver for the Trends card, for example "Week in review, Monday 9 to Sunday 15 March, so far. 5 days left. … Sleep, 1 of 5 nights. …".
     public static func cardSpoken(_ week: Week) -> String {

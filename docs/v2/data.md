@@ -10,11 +10,11 @@ All public API facts below come from the v4 discovery document, revision `202611
 
 | Term | Meaning |
 | --- | --- |
-| London day `D` | The civil date in `Europe/London` (embedded tzdata, as v1). A London day runs from local 00:00 to the next local 00:00, so it lasts 23 or 25 hours on DST change days. |
+| Reporting day `D` | The civil date in the store's IANA reporting zone, using embedded tzdata. Legacy stores with no zone use `Europe/London`. |
 | `[from, until)` | Every range is closed-open. CLI `--to` is inclusive and becomes `until = to + 1 day`. |
-| UTC bounds of a London day | `local_midnight(D).UTC()` to `local_midnight(D+1).UTC()`. |
-| Provider civil date | The `date` object (`{year, month, day}`) on daily types. Google computes it in the account's timezone. v2 treats it as the London day and checks the account timezone through `settings.timeZone` (§6). |
-| Stream | One (data type, route) pair, named `<data-type>/<route>`, for example `heart-rate/rollUp`. Coverage is tracked per stream and per London day. |
+| UTC bounds of a reporting day | `[start(D), start(D+1))`. The start is the first instant of the date. If the clocks skip midnight, the day starts at the jump. |
+| Provider civil date | The `date` object (`{year, month, day}`) on daily types. Google computes it in the account's timezone. v2 files that date unchanged and checks the account zone through `settings.timeZone` (§6). |
+| Stream | One (data type, route) pair, named `<data-type>/<route>`, for example `heart-rate/rollUp`. Coverage is tracked per stream and per reporting day. |
 | Core streams | `sleep/reconcile`, `daily-heart-rate-variability/list`, `daily-resting-heart-rate/list`, `heart-rate/rollUp`. A run is `core_complete` only when all four succeed for every requested day. |
 | Scope suffix | Appended to `https://www.googleapis.com/auth/googlehealth.` |
 
@@ -24,13 +24,13 @@ Every health request stays read-only: GET for list, reconcile and user resources
 
 Base URL `https://health.googleapis.com`. In the tables, `.../<type>/dataPoints` abbreviates `/v4/users/me/dataTypes/<type>/dataPoints`. All paths use the user alias `me`.
 
-List and reconcile requests build their query exactly like v1 `health.Client.Fetch`: `filter=<field> >= "<lower>" AND <field> < "<upper>"` (URL-encoded) plus `pageSize`, following `nextPageToken` with the v1 repeated-token and changed-record guards. For time fields (`…_time`) the bounds are the UTC instants of the London range, formatted RFC 3339 with `Z`. For `.date` fields and `civil_start_time` they are `YYYY-MM-DD`. After decoding, each record gets its London-day key (last column) and records outside the requested London dates are dropped, as v1 does.
+List and reconcile requests build their query exactly like v1 `health.Client.Fetch`: `filter=<field> >= "<lower>" AND <field> < "<upper>"` (URL-encoded) plus `pageSize`, following `nextPageToken` with the v1 repeated-token and changed-record guards. For time fields (`…_time`) the bounds are the UTC instants of the reporting date range, formatted RFC 3339 with `Z`. For `.date` fields and `civil_start_time` they are `YYYY-MM-DD`. After decoding, each record gets its reporting date (last column) and records outside the requested reporting dates are dropped, as v1 does.
 
 ### 2.1 Data-point streams
 
-| # | Stream | Route | Filter field (list/reconcile) | Page size | Scope | Fields v2 relies on | London-day key |
+| # | Stream | Route | Filter field (list/reconcile) | Page size | Scope | Fields v2 relies on | Reporting date |
 | - | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `sleep/reconcile` | `GET /v4/users/me/dataTypes/sleep/dataPoints:reconcile` | `sleep.interval.end_time` (RFC 3339 UTC) | 25 | `sleep.readonly` | `dataPointName`; `sleep.interval.startTime`, `.endTime`; `sleep.type`; `sleep.stages[]` (`type`, `startTime`, `endTime`); `sleep.shortAwakenings[]` (same fields); `sleep.summary.minutesAsleep`, `.minutesAwake`, `.minutesInSleepPeriod`, `.minutesToFallAsleep`, `.minutesAfterWakeUp`, `.stagesSummary[]` (`type`, `minutes`, `count`); `sleep.metadata.mainSleep`, `.nap`, `.processed`, `.stagesStatus` | London date of `interval.endTime` (date of waking, as v1) |
+| 1 | `sleep/reconcile` | `GET /v4/users/me/dataTypes/sleep/dataPoints:reconcile` | `sleep.interval.end_time` (RFC 3339 UTC) | 25 | `sleep.readonly` | `dataPointName`; `sleep.interval.startTime`, `.endTime`; `sleep.type`; `sleep.stages[]` (`type`, `startTime`, `endTime`); `sleep.shortAwakenings[]` (same fields); `sleep.summary.minutesAsleep`, `.minutesAwake`, `.minutesInSleepPeriod`, `.minutesToFallAsleep`, `.minutesAfterWakeUp`, `.stagesSummary[]` (`type`, `minutes`, `count`); `sleep.metadata.mainSleep`, `.nap`, `.processed`, `.stagesStatus` | Reporting date of `interval.endTime` (date of waking, as v1) |
 | 2 | `daily-heart-rate-variability/list` | `GET .../daily-heart-rate-variability/dataPoints` | `daily_heart_rate_variability.date` (`YYYY-MM-DD`) | 1440 | `health_metrics_and_measurements.readonly` | `date`; `averageHeartRateVariabilityMilliseconds` (score input); `nonRemHeartRateBeatsPerMinute` (optional int64 string exposed in `days`); `deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds` and `entropy` (decoded as optional numbers); `dataSource` | provider civil date |
 | 3 | `daily-resting-heart-rate/list` | `GET .../daily-resting-heart-rate/dataPoints` | `daily_resting_heart_rate.date` | 1440 | `health_metrics_and_measurements.readonly` | `date`; `beatsPerMinute` (int64 string); `dailyRestingHeartRateMetadata.calculationMethod` | provider civil date |
 | 4 | `daily-respiratory-rate/list` | `GET .../daily-respiratory-rate/dataPoints` | `daily_respiratory_rate.date` | 1440 | `health_metrics_and_measurements.readonly` | `date`; `breathsPerMinute` | provider civil date |
@@ -38,18 +38,18 @@ List and reconcile requests build their query exactly like v1 `health.Client.Fet
 | 6 | `daily-sleep-temperature-derivations/list` | `GET .../daily-sleep-temperature-derivations/dataPoints` | `daily_sleep_temperature_derivations.date` | 1440 | `health_metrics_and_measurements.readonly` | `date`; `nightlyTemperatureCelsius`; `baselineTemperatureCelsius` (optional); `relativeNightlyStddev30dCelsius` (optional) | provider civil date |
 | 7 | `daily-heart-rate-zones/list` | `GET .../daily-heart-rate-zones/dataPoints` | `daily_heart_rate_zones.date` | 1440 | `health_metrics_and_measurements.readonly` | `date`; `heartRateZones[]` (`heartRateZoneType`, `minBeatsPerMinute`, `maxBeatsPerMinute`) | provider civil date |
 | 8 | `daily-vo2-max/list` | `GET .../daily-vo2-max/dataPoints` | `daily_vo2_max.date` | 1440 | `activity_and_fitness.readonly` | `date`; `vo2Max`; `estimated`; `cardioFitnessLevel` | provider civil date |
-| 9 | `respiratory-rate-sleep-summary/list` | `GET .../respiratory-rate-sleep-summary/dataPoints` | `respiratory_rate_sleep_summary.sample_time.physical_time` (RFC 3339 UTC) | 1440 | `health_metrics_and_measurements.readonly` | `sampleTime.physicalTime`; `fullSleepStats.breathsPerMinute` (required); `deepSleepStats.breathsPerMinute`, `lightSleepStats.breathsPerMinute`, `remSleepStats.breathsPerMinute` (optional; `0` means not measured) | London date of `sampleTime.physicalTime`; matched to a sleep session by time ([scores.md §4.9](scores.md#49-respiratory-rate-by-stage)) |
-| 10 | `heart-rate-variability/list` | `GET .../heart-rate-variability/dataPoints` | `heart_rate_variability.sample_time.physical_time` | 1440 | `health_metrics_and_measurements.readonly` | `sampleTime.physicalTime`; `rootMeanSquareOfSuccessiveDifferencesMilliseconds` (display only: overnight HRV chart) | London date of `sampleTime.physicalTime` |
-| 11 | `exercise/list` | `GET .../exercise/dataPoints` | `exercise.interval.civil_start_time` (`YYYY-MM-DD`), widened by one day on both sides as v1 | 25 | `activity_and_fitness.readonly` | `name` (ID for TCX export); `exercise.exerciseType`; `.displayName`; `.interval.startTime`, `.endTime`; `.activeDuration`; `.metricsSummary.caloriesKcal`, `.averageHeartRateBeatsPerMinute`, `.activeZoneMinutes`; `.exerciseMetadata.hasGps`; `dataSource.recordingMethod`, `.platform`, `.device.formFactor` | London date of `interval.startTime` (v1 rule) |
-| 12 | `irregular-rhythm-notification/list` | `GET .../irregular-rhythm-notification/dataPoints` | `irregular_rhythm_notification.interval.start_time` (RFC 3339 UTC); see note | 25 | `irn.readonly` | `interval.startTime`, `.endTime` only. `alertWindows[].heartBeats` is never stored. | London date of `interval.startTime` |
+| 9 | `respiratory-rate-sleep-summary/list` | `GET .../respiratory-rate-sleep-summary/dataPoints` | `respiratory_rate_sleep_summary.sample_time.physical_time` (RFC 3339 UTC) | 1440 | `health_metrics_and_measurements.readonly` | `sampleTime.physicalTime`; `fullSleepStats.breathsPerMinute` (required); `deepSleepStats.breathsPerMinute`, `lightSleepStats.breathsPerMinute`, `remSleepStats.breathsPerMinute` (optional; `0` means not measured) | Reporting date of `sampleTime.physicalTime`; matched to a sleep session by time ([scores.md §4.9](scores.md#49-respiratory-rate-by-stage)) |
+| 10 | `heart-rate-variability/list` | `GET .../heart-rate-variability/dataPoints` | `heart_rate_variability.sample_time.physical_time` | 1440 | `health_metrics_and_measurements.readonly` | `sampleTime.physicalTime`; `rootMeanSquareOfSuccessiveDifferencesMilliseconds` (display only: overnight HRV chart) | Reporting date of `sampleTime.physicalTime` |
+| 11 | `exercise/list` | `GET .../exercise/dataPoints` | `exercise.interval.civil_start_time` (`YYYY-MM-DD`), widened by one day on both sides as v1 | 25 | `activity_and_fitness.readonly` | `name` (ID for TCX export); `exercise.exerciseType`; `.displayName`; `.interval.startTime`, `.endTime`; `.activeDuration`; `.metricsSummary.caloriesKcal`, `.averageHeartRateBeatsPerMinute`, `.activeZoneMinutes`; `.exerciseMetadata.hasGps`; `dataSource.recordingMethod`, `.platform`, `.device.formFactor` | Reporting date of `interval.startTime` |
+| 12 | `irregular-rhythm-notification/list` | `GET .../irregular-rhythm-notification/dataPoints` | `irregular_rhythm_notification.interval.start_time` (RFC 3339 UTC); see note | 25 | `irn.readonly` | `interval.startTime`, `.endTime` only. `alertWindows[].heartBeats` is never stored. | Reporting date of `interval.startTime` |
 
 Note on row 12: the filter guide names session filters for exercise, sleep and ECG only. `interval.start_time` follows the ECG pattern and is what `ghoops probe` already sends. Plan step G1 confirms it once the IRN scope is granted. If Google rejects it with HTTP 400, use `irregular_rhythm_notification.interval.civil_start_time` with `YYYY-MM-DD` bounds widened by one day, as for exercise.
 
 ### 2.2 Roll-up streams
 
-| # | Stream | Route | Request body | Max range per request | Scope | Response fields used | London-day key |
+| # | Stream | Route | Request body | Max range per request | Scope | Response fields used | Reporting date |
 | - | --- | --- | --- | --- | --- | --- | --- |
-| 13 | `heart-rate/rollUp` | `POST /v4/users/me/dataTypes/heart-rate/dataPoints:rollUp` | `{"range":{"startTime":"<D 00:00 London as UTC RFC 3339>","endTime":"<D+1 00:00 London as UTC>"},"windowSize":"60s","pageSize":1500}` | one London day per request (Google allows 14 days) | `health_metrics_and_measurements.readonly` | `rollupDataPoints[].startTime`, `.endTime`, `.heartRate.beatsPerMinuteMin`, `.beatsPerMinuteAvg`, `.beatsPerMinuteMax` | the London day requested |
+| 13 | `heart-rate/rollUp` | `POST /v4/users/me/dataTypes/heart-rate/dataPoints:rollUp` | `{"range":{"startTime":"<start(D) as UTC RFC 3339>","endTime":"<start(D+1) as UTC RFC 3339>"},"windowSize":"60s","pageSize":1500}` | one reporting day per request (Google allows 14 days) | `health_metrics_and_measurements.readonly` | `rollupDataPoints[].startTime`, `.endTime`, `.heartRate.beatsPerMinuteMin`, `.beatsPerMinuteAvg`, `.beatsPerMinuteMax` | the reporting date of the window start |
 | 14 | `steps/dailyRollUp` | `POST .../steps/dataPoints:dailyRollUp` | `{"range":{"start":{"date":{"year":Y,"month":M,"day":D}},"end":{"date":{...}}},"windowSizeDays":1,"pageSize":90}` | 90 days | `activity_and_fitness.readonly` | `rollupDataPoints[].civilStartTime.date`; `.steps.countSum` | `civilStartTime.date` |
 | 15 | `active-zone-minutes/dailyRollUp` | `POST .../active-zone-minutes/dataPoints:dailyRollUp` | as row 14 | 90 days | `activity_and_fitness.readonly` | `.activeZoneMinutes.sumInFatBurnHeartZone`, `.sumInCardioHeartZone`, `.sumInPeakHeartZone` | `civilStartTime.date` |
 | 16 | `total-calories/dailyRollUp` | `POST .../total-calories/dataPoints:dailyRollUp` | as row 14 with `"pageSize":14` | 14 days | `activity_and_fitness.readonly` | `.totalCalories.kcalSum` | `civilStartTime.date` |
@@ -60,7 +60,7 @@ Roll-up rules:
 - Google computes roll-ups from reconciled data and excludes wearable intervals when the device was not worn (`RollupDataPoint` description). That is the behaviour v2 wants: a minute without a heart-rate value is a minute without coverage.
 - A 60 s window counts as covered only when `heartRate.beatsPerMinuteAvg` is present and is a finite number in `[1, 300]`. Windows that are absent, have no `heartRate` object, or carry an out-of-range average are uncovered. Never insert zeros.
 - Sort windows by `startTime`. Reject a page whose windows are not 60 s long, overlap, or fall outside the requested range, with error code `invalid_rollup_window`.
-- A London day has 1440 windows, or 1380 / 1500 on DST change days. `pageSize` 1500 fits every day in one page. Still follow `nextPageToken` if present, with the v1 repeated-token guard.
+- A 24-hour reporting day has up to 1440 windows. London's clock changes give 1380 and 1500. Follow `nextPageToken` for further pages, using the v1 repeated-token guard.
 - Daily roll-ups: the `range.end` date is exclusive. A returned window with no value object (for example no `steps` key) means no data for that day, not zero. A present `countSum` of `"0"` is an observed zero.
 - `dailyRollUp` on `daily-heart-rate-variability` and `daily-resting-heart-rate` returned HTTP 400 for this account even though the discovery document advertises personal-range roll-ups. v2 does not call them and computes its own baselines.
 
@@ -68,10 +68,14 @@ Roll-up rules:
 
 | # | Stream | Route | Scope | Fields used | Stored | Output |
 | - | --- | --- | --- | --- | --- | --- |
-| 18 | `user/profile` | `GET /v4/users/me/profile` | `profile.readonly` | `age` (int32) | whole body, encrypted | `age` feeds the age-predicted maximum heart rate. Never printed. |
+| 18 | `user/profile` | `GET /v4/users/me/profile` | `profile.readonly` | `age` (int32) | whole body, encrypted | `age` feeds the age-predicted maximum heart rate. As of 2026-12-02 it appears as `status.profile.fitbit_age` in the local CLI and authenticated HTTP. Brief and logs omit it. |
 | 19 | `user/settings` | `GET /v4/users/me/settings` | `settings.readonly` | `timeZone`, `utcOffset`, `distanceUnit`, `temperatureUnit` | whole body | `timeZone` drives the `provider_timezone_mismatch` flag. Units are not used: v2 always outputs metric units. |
 | 20 | `user/paired-devices` | `GET /v4/users/me/pairedDevices?pageSize=10` | `settings.readonly` | `pairedDevices[].name`, `.deviceType`, `.deviceVersion`, `.batteryLevel`, `.batteryStatus`, `.lastSyncTime`, `.features` | body without `macAddress` (drop it before storing) | device battery and "Fitbit last synced" freshness |
 | 21 | `user/irn-profile` | `GET /v4/users/me/irnProfile` | `irn.readonly` | `onboardingStatus`, `enrollmentStatus`, `updateTime` | whole body | Health monitor shows enrolment state only |
+
+| Local input | Stored | Output |
+| --- | --- | --- |
+| `sex`, `birth_year` (2026-12-02) | `config.json`, mode `0600` | The local CLI and authenticated HTTP reports carry these keys in `score_config`. Brief and logs omit both. |
 
 ### 2.4 On-demand route: TCX export
 
@@ -113,9 +117,9 @@ Plaintext JSON inside the envelope (field names are exact):
   "schema_version": 2,
   "source": "google_health_v4",
   "account": "<health user id from identity>",
-  "timezone": "Europe/London",
+  "timezone": "Asia/Singapore",
   "records": [ { "data_type": "sleep", "stream": "reconciled", "date": "2026-03-10", "data_point": { } } ],
-  "hr_minutes": [ { "date": "2026-03-10", "windows": [[1773100800, 62, 66.4, 70]] } ],
+  "hr_minutes": [ { "date": "2026-03-10", "windows": [[1773072000, 62, 66.4, 70]] } ],
   "daily_rollups": [ { "data_type": "steps", "date": "2026-03-10", "value": { } } ],
   "user": {
     "profile":        { "status": "ok", "fetched_at": "2026-03-10T14:15:40Z", "error": null, "body": { } },
@@ -130,14 +134,15 @@ Plaintext JSON inside the envelope (field names are exact):
 
 | Field | Type | Rule |
 | --- | --- | --- |
+| `timezone` | IANA name | The reporting zone. A first collect takes it from Google settings unless the user sets it locally. A missing or empty field in an existing store means `Europe/London`. |
 | `records[]` | v1 `health.Record` (`data_type`, `stream`, `date`, `data_point`, optional `synthetic_fixture`) | Holds rows 1 to 12. `stream` is `"reconciled"` for `sleep` and `"raw"` for the rest. `data_point` is the provider JSON unchanged except that IRN `alertWindows` are removed. Replacement per (data_type, stream, date) follows v1 `cache.Sync` exactly (replace successful dates, keep failed dates, `record_timestamp_changed` handling). |
-| `hr_minutes[]` | one object per London day | `windows` is an array of `[start_unix_seconds (int), min (number), avg (number), max (number)]` sorted by start, covered windows only. A successful fetch replaces the whole day. A failed fetch keeps the previous day. |
+| `hr_minutes[]` | one object per reporting day | `windows` is an array of `[start_unix_seconds (int), min (number), avg (number), max (number)]` sorted by start, covered windows only. A successful fetch replaces the whole day. A failed fetch keeps the previous day. |
 | `daily_rollups[]` | one object per (data_type, date) | `value` is the provider `DailyRollupDataPoint` unchanged. A successful chunk replaces every date in the chunk; a date with no returned window, or a window without the value object, is removed (no data). A failed chunk keeps its previous rows. |
 | `user.*` | resource snapshot | `status` is `ok`, `permission_missing` (HTTP 403), `unavailable` (other failure; keep the previous `body` and `fetched_at`) or `never`. `paired_devices.body` has `macAddress` removed. |
-| `coverage[]` | v1 `cache.Coverage` | One row per (stream, London date). Here `stream` holds the **route** (`list`, `reconcile`, `rollUp`, `dailyRollUp`), so `data_type + "/" + stream` is the stream name of §2 (unlike `records[].stream`, which keeps v1's `raw`/`reconciled`). `record_count` = records, covered minute windows, or 0/1 roll-up days for that date. New status value `permission_missing` for HTTP 403. User resources are not in `coverage`. |
+| `coverage[]` | v1 `cache.Coverage` | One row per (stream, reporting date). Here `stream` holds the **route** (`list`, `reconcile`, `rollUp`, `dailyRollUp`), so `data_type + "/" + stream` is the stream name of §2 (unlike `records[].stream`, which keeps v1's `raw`/`reconciled`). `record_count` = records, covered minute windows, or 0/1 roll-up days for that date. New status value `permission_missing` for HTTP 403. User resources are not in `coverage`. |
 | `runs[]` | collect history | Keep the most recent 50. `status` is `ok`, `partial` or `failed` (§4.4). |
 
-Retention: on every successful save, drop `records`, `hr_minutes`, `daily_rollups` and `coverage` older than 400 London days before today. 400 days covers the 365-day observed-maximum-HR window in [scores.md §3.3](scores.md#33-maximum-heart-rate).
+Retention: on every successful save, drop `records`, `hr_minutes`, `daily_rollups` and `coverage` older than 400 reporting days before today. 400 days covers the 365-day observed-maximum-HR window in [scores.md §3.3](scores.md#33-maximum-heart-rate).
 
 Validation: reuse v1 `health.Decode` rules for sleep, HRV, RHR and exercise. As in v1, one invalid record fails its whole job with the error code, and the job's dates keep their previous data with coverage `unavailable`. New types fail closed with error code `invalid_data_point` when a required field is missing or out of the documented range: SpO2 percentages outside `[0,100]`, respiratory rate outside `[4,60]`, skin temperature outside `[20,45]` °C, VO2 max outside `[0,100]`, zone bounds outside `[30,250]`, roll-up heart rate outside `[1,300]`.
 
@@ -159,7 +164,7 @@ Tests for G3 must cover each row with a synthetic record: SpO2 without SD accept
 
 ### 4.1 Why
 
-v1 spends almost all of its time paging 1 s heart-rate samples: tens of thousands per day per stream, 1440 per page, for both the raw and the reconciled stream. A 7-day sync makes several hundred heart-rate requests and ran past 240 s. With roll-ups, one request returns a whole London day (≤1500 windows), so 7 days take 7 heart-rate requests.
+v1 spends almost all of its time paging 1 s heart-rate samples: tens of thousands per day per stream, 1440 per page, for both the raw and the reconciled stream. A 7-day sync makes several hundred heart-rate requests and ran past 240 s. Roll-ups request one reporting day at a time and follow pagination when needed. For London, a week takes 7 heart-rate requests.
 
 | Option | Requests per 3-day window | Strain accuracy | Workout chart | Chosen |
 | --- | --- | --- | --- | --- |
@@ -176,16 +181,16 @@ Trade-offs of option C, accepted:
 
 ### 4.2 Windows per run
 
-`ghoops collect` with no range flags runs the **incremental** plan. `today` is the current London date at run start.
+`ghoops collect` with no range flags runs the **incremental** plan. `today` is the current reporting date at run start.
 
-| Pass | When | London dates | Streams |
+| Pass | When | reporting dates | Streams |
 | --- | --- | --- | --- |
 | Hot | every run | `today-2` to `today` (3 days) | rows 1 to 13 and 14 to 17. Exercise uses the v1 widened civil filter. |
-| Settle | the first run whose start time is at or after 12:00 London on a given day, if no run with `pass: "settle"` and `core_complete: true` has started on that London day | `today-9` to `today` (10 days: the 3 hot days plus 7 older ones, in one run) | rows 1 to 13 and 14 to 17. Catches late syncs and Google reprocessing. The run is recorded with `pass: "settle"`. |
+| Settle | the first run whose start time is at or after 12:00 in the reporting zone on a given day, if no run with `pass: "settle"` and `core_complete: true` has started on that reporting day | `today-9` to `today` (10 days: the 3 hot days plus 7 older ones, in one run) | rows 1 to 13 and 14 to 17. Catches late syncs and Google reprocessing. The run is recorded with `pass: "settle"`. |
 | User | every run | n/a | row 20 (`pairedDevices`, for battery and last sync) |
 | User daily | when the last `ok` fetch is older than 24 h, or the resource has never been fetched | n/a | rows 18, 19, 21 |
 
-`ghoops collect --days N` (1 to 90) or `--from YYYY-MM-DD --to YYYY-MM-DD` runs the **explicit** plan instead: the given London dates for rows 1 to 17, plus all user resources. Use `ghoops collect --days 60` once after install to build baselines; it should finish in about two minutes (60 heart-rate requests plus about 30 others).
+`ghoops collect --days N` (1 to 90) or `--from YYYY-MM-DD --to YYYY-MM-DD` runs the **explicit** plan instead: the given reporting dates for rows 1 to 17, plus all user resources. Use `ghoops collect --days 60` once after install to build baselines; it should finish in about two minutes (60 heart-rate requests plus about 30 others).
 
 Every `runs[]` entry has `pass`: `"hot"`, `"settle"` or `"explicit"`.
 
@@ -194,7 +199,7 @@ Every `runs[]` entry has `pass`: `"hot"`, `"settle"` or `"explicit"`.
 1. Acquire `collect.lock` (non-blocking; if held, exit 1 with error code `collect_in_progress`).
 2. Read the stored session's account and check it against the encrypted store. The collection gets or refreshes tokens only for this account. An account or timezone mismatch with the store stops the run.
 3. Build the job list. One job per (stream, request range):
-   - `heart-rate/rollUp`: one job per London date.
+   - `heart-rate/rollUp`: one job per reporting date.
    - list and reconcile streams: one job covering the whole window, paginated inside the job.
    - `dailyRollUp` streams: one job per chunk of at most 90 days (14 for `total-calories`).
    - user resources: one job each.
@@ -227,11 +232,11 @@ Output: `ghoops collect --json` prints one object to stdout (full examples: `fix
 | envelope | | `schema_version`, `kind: "collect"`, `source`, `generated_at` (run finish time), `timezone` (contract §5.1, no `score_version`) |
 | `status` | `"ok"`, `"partial"`, `"failed"` | §4.4 table |
 | `pass` | `"hot"`, `"settle"`, `"explicit"` | §4.2 |
-| `from`, `until_exclusive` | Date | London dates covered by the run's data-point and roll-up jobs |
+| `from`, `until_exclusive` | Date | reporting dates covered by the run's data-point and roll-up jobs |
 | `requests` | int | HTTP requests sent, including retries and pages |
 | `duration_ms` | int | wall time of the run |
 | `core_complete` | bool | §4.4 |
-| `streams[]` | array | one entry per stream of §2.1 and §2.2 in table order: `{stream, dates: int (London dates attempted), status, records: int (sum of coverage record_count), error: string? (first error code)}` |
+| `streams[]` | array | one entry per stream of §2.1 and §2.2 in table order: `{stream, dates: int (reporting dates attempted), status, records: int (sum of coverage record_count), error: string? (first error code)}` |
 
 `streams[].status` is the worst status over its dates (`ok` < `permission_missing` < `unavailable` < `unsupported`). Counts only; never values. A recorded run prints its object to stdout. If the account changes during collection, the command sends the error object to stderr. Without `--quiet`, one progress line per finished job also goes to stderr, for example `heart-rate/rollUp 2026-03-10 ok 1312 windows`; `--quiet` suppresses those lines.
 
@@ -251,21 +256,23 @@ Rules:
 - Keychain access needs the user's login session. After a reboot without login, `collect` fails with the existing Keychain error. That run is recorded as `failed` only if the store can be opened; otherwise nothing is written and `status` shows the old `collected_at`, so the app shows staleness.
 - A daily v1 `sync` run by an assistant and the 30-minute v2 `collect` can overlap; they use different locks and stores.
 
-## 5. Mapping to London days and cycles
+## 5. Mapping to reporting days and cycles
 
-| Data | London-day rule | Notes |
+| Data | Reporting date rule | Notes |
 | --- | --- | --- |
 | Sleep session | date of `interval.endTime` | A night that ends 07:10 on 10 March belongs to 10 March. Naps belong to the date they end. |
 | Daily types (rows 2 to 8) | provider `date` | Fitbit dates nightly HRV, respiratory rate, SpO2 and skin temperature with the wake-up date. Plan step G1 verifies this against sleep end dates (count of matching dates only). |
 | Daily resting HR | provider `date` | Computed by Google from the whole day; it can appear later than the nightly metrics. |
-| Heart-rate roll-up windows | the London day requested; each window keeps its UTC `startTime` | Strain uses windows by timestamp, not by date, because a physiological cycle crosses midnight ([scores.md §3.1](scores.md#31-the-cycle)). |
-| Exercise | London date of `interval.startTime` for storage; for display, a workout belongs to the cycle that contains its start time | |
+| Heart-rate roll-up windows | the reporting date of the window start; each window keeps its UTC `startTime` | Strain uses windows by timestamp, not by date, because a physiological cycle crosses midnight ([scores.md §3.1](scores.md#31-the-cycle)). |
+| Exercise | Reporting date of `interval.startTime` for storage; for display, a workout belongs to the cycle that contains its start time | |
 | Daily roll-ups | `civilStartTime.date` | |
-| HRV samples, respiratory-rate summaries, IRN | London date of their timestamp | |
+| HRV samples, respiratory-rate summaries, IRN | Reporting date of their timestamp | |
 
-## 6. Timezone check
+## 6. Reporting and provider zones
 
-When `user/settings` is `ok` and `body.timeZone` is not `"Europe/London"`, every v2 response carries the health flag `provider_timezone_mismatch` (contract §5.9) and `ghoops status` reports `provider_timezone` with the value. Nothing is shifted: provider dates stay provider dates, as in v1. When settings are not available, the check is skipped and `status` reports `provider_timezone: null`.
+On the first collect without a store, ghoops fetches `user/settings` before planning requests. It saves the Google zone as the store's reporting zone when `timeZone` is a usable IANA name. Otherwise it exits 1 with `timezone_unknown` and saves no store. Run `ghoops timezone set <Area/City>` to choose the initial zone when Google cannot supply it. The store keeps its zone on later collects.
+
+When Google reports a different zone, `status.provider_timezone` names it and the `provider_timezone_mismatch` flag names both zones. Provider civil dates are stored as given. For a main sleep whose wake falls on different dates in the two zones, Recovery is unavailable with `timezone_mismatch`. Sleep, Strain and the vitals panel are still computed. With no usable Google zone, `status.provider_timezone` is null and the check is skipped.
 
 ## 7. Missing scopes (until the owner logs in again)
 
@@ -284,7 +291,7 @@ These streams record `permission_missing`, never `unavailable`, so a run stays `
 
 `<state dir>/activities-v2.enc` uses the same AES-256-GCM envelope and Keychain key as `records-v2.enc`, with `{version: 1, activities: [...], edits: [...], sleep_edits: [...], ratings: [...]}`. Activity writes use atomic rename under their own advisory lock, `activities.lock`. The collector never touches it. Missing file means no activities. The server reloads on modification time or size changes. Retention is 400 days. Optional phone estimates are stored but never used as score inputs. See [activity-spec.md §8](../goop/activity-spec.md#8-mac-side-contract-additions-schema-2-additive) for validation and routes.
 
-`<state dir>/journal-v2.enc` holds the owner's journal answers with the same envelope and Keychain key. Its version stays `1`. The `behaviours` list is null for the defaults (Alcohol, Late caffeine and Late meal). `started_on` is null until the first write that stores an entry. That write sets it to the later of the entry date and yesterday in London. An older book without `started_on` takes its earliest entry's date. `enabled_since` maps newly enabled keys to yesterday in London when the owner enables them. Entries use `{date, answers: {key: bool}, updated_at}`. The store writes by atomic rename under `journal.lock` and drops entries older than 400 London days. The collector and activity routes leave the journal file alone. A missing file means the defaults and no answers. No behaviour key or answer is ever written in plaintext. See [journal-spec.md](../goop/journal-spec.md) §5.
+`<state dir>/journal-v2.enc` holds the owner's journal answers with the same envelope and Keychain key. Its version stays `1`. The `behaviours` list is null for the defaults (Alcohol, Late caffeine and Late meal). `started_on` is null until the first write that stores an entry. That write sets it to the later of the entry date and yesterday in the reporting zone. An older book without `started_on` takes its earliest entry's date. `enabled_since` maps newly enabled keys to yesterday in the reporting zone when the owner enables them. Entries use `{date, answers: {key: bool}, updated_at}`. The store writes by atomic rename under `journal.lock` and drops entries older than 400 reporting days. The collector and activity routes leave the journal file alone. A missing file means the defaults and no answers. No behaviour key or answer is ever written in plaintext. See [journal-spec.md](../goop/journal-spec.md) §5.
 
 Activity and journal writes allow up to 16 MiB of encrypted data per file. Readers accept files up to 64 MiB, including files made by earlier builds. `ghoops activities compact` can shrink the activity file under `activities.lock` by removing phone estimates from activities that ended more than 30 days ago. Compaction keeps the activities, edits and ratings. If the result still exceeds 16 MiB, the command leaves the file byte for byte as it was.
 
@@ -296,7 +303,7 @@ An all-null edit with `hidden: false` and `merge_with: []` is removed. Restore d
 
 Activity POST accepts optional `origin` and `notes`. Origin defaults to `live`, including existing records without it. `added` requires `live` to be absent. Stored records and response objects always contain origin and nullable notes. Notes are trimmed, 1–500 characters. The lower start bound is now `now − 30 days`; end remains at most five minutes ahead. Past windows without live samples and with missing or empty pauses are valid. Idempotency compares the whole body, including the new fields. See [edit-spec.md §5–§6](../goop/edit-spec.md#5-data-model).
 
-Sleep edits are one override per London wake date, stored as `{date, start, end, updated_at}` in `sleep_edits`, under the same lock and atomic rename. Both endpoints are whole-minute RFC 3339 times. The array is empty when absent in an older file; `version` stays 1. A PUT equal to the stored window keeps its timestamp and writes nothing. A PUT equal to Google's current window removes the override. A precondition is checked after this replay comparison, before any write.
+Sleep edits are one override per reporting wake date, stored as `{date, start, end, updated_at}` in `sleep_edits`, under the same lock and atomic rename. Both endpoints are whole-minute RFC 3339 times. The array is empty when absent in an older file; `version` stays 1. A PUT equal to the stored window keeps its timestamp and writes nothing. A PUT equal to Google's current window removes the override. A precondition is checked after this replay comparison, before any write.
 
 An edit applies only when that date has a main sleep whose Google interval overlaps the edited window. Otherwise it is an orphan, retained and listed with `applies: false`; it applies again if the night returns. Neither selection of the main sleep nor Google's raw record changes. Sleep edits older than 400 days after `updated_at` are dropped on the next write, including an activity write. The collector never touches `sleep_edits`. See [sleep-edit-spec.md §4.7–§4.9](../goop/sleep-edit-spec.md#47-data-model).
 

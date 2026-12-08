@@ -9,7 +9,8 @@ struct LiveActivityScreen: View {
             if let session = activity.session {
                 let estimate = activity.estimate
                 let readout = LiveReadout(session: session, estimate: estimate, now: activity.now)
-                let caption = session.state == .paused ? "Paused" : activity.estimator.isAvailable ? "Est. Activity Strain" : "Strain needs your Mac"
+                let projected = session.target?.projected(liveTrimp: estimate?.trimp, scale: estimate?.scale)
+                let caption = session.state == .paused ? "Paused" : activity.estimator.isAvailable ? "Est. Activity Strain" : "Strain needs \(model.hostName.phrase)"
                 VStack(spacing: 0) {
                     navigation(session, readout: readout)
                     Text(activity.elapsed).monospacedDigit().goop(.valueTimer).padding(.top, 4).accessibilityIdentifier("activity-timer")
@@ -25,10 +26,12 @@ struct LiveActivityScreen: View {
                         }
                     }.padding(.top, 6)
                     if let target = session.target {
-                        LiveTargetRow(projected: target.projected(liveTrimp: estimate?.trimp, scale: estimate?.scale), low: target.low, high: target.high)
+                        LiveTargetRow(projected: projected, low: target.low, high: target.high,
+                                      note: target.syncNote(sessionStart: session.start))
                             .padding(.horizontal, 16).padding(.top, 14)
                     }
-                    heartCard(session, readout: readout, estimate: estimate).padding(.horizontal, 16).padding(.top, 22)
+                    heartCard(session, readout: readout, estimate: estimate)
+                        .padding(.horizontal, 16).padding(.top, projected == nil ? 22 : 12)
                     HStack(spacing: 12) {
                         Button { Task { await activity.togglePause() } } label: { GoopSymbol(name: session.state == .paused ? "play.fill" : "pause.fill", size: 18, color: .white).frame(width: 64, height: 58).background(Goop.Color.controlFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusButton)) }.accessibilityIdentifier("activity-pause").accessibilityLabel(session.state == .paused ? "Resume" : "Pause")
                         HoldToEnd(highlighted: activity.highlightEnd) { Task { await activity.finish() } }

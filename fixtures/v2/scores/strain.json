@@ -1,6 +1,6 @@
 {
   "kind": "score_vectors",
-  "score_version": "2.1.0",
+  "score_version": "3.4.0",
   "synthetic_fixture": true,
   "trimp_to_strain": [
     {
@@ -671,8 +671,8 @@
         "expected_minutes": 600
       },
       "expected": {
-        "trimp": 0.0,
-        "strain": 0.0,
+        "trimp": 8.9,
+        "strain": 3.1,
         "band": "light",
         "hr_coverage": 1.0,
         "zones_minutes": {

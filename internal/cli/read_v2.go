@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 
 	"github.com/dhruvkelawala/ghoops/internal/activities"
+	"github.com/dhruvkelawala/ghoops/internal/config"
+	"github.com/dhruvkelawala/ghoops/internal/hostname"
 	"github.com/dhruvkelawala/ghoops/internal/journal"
 	"github.com/dhruvkelawala/ghoops/internal/secure"
 	"github.com/dhruvkelawala/ghoops/internal/store2"
@@ -33,19 +35,11 @@ func (a *app) readV2(ctx context.Context, kind string, args []string) error {
 
 // builder loads the store, config, activities and, when asked, the journal for a v2 body.
 func (a *app) builder(ctx context.Context, withJournal bool) (*v2report.Builder, error) {
-	state, profileID, err := (store2.Store{Dir: a.dir, Vault: a.store.Vault}).LoadWithProfile()
+	state, profileID, err := a.recordsStore().LoadWithProfile()
 	if err != nil {
 		return nil, v2report.StoreError(err)
 	}
-	file, err := configFile(a.dir)
-	if err != nil {
-		return nil, err
-	}
-	cfg, err := file.Load()
-	if err != nil {
-		return nil, err
-	}
-	options, err := a.reportOptions(ctx)
+	options, cfg, err := a.reportOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -61,6 +55,15 @@ func (a *app) builder(ctx context.Context, withJournal bool) (*v2report.Builder,
 		}
 	}
 	return v2report.New(state, a.now, cfg, options)
+}
+
+func (a *app) recordsStore() store2.Store {
+	return store2.Store{Dir: a.dir, Vault: a.store.Vault}
+}
+
+func (a *app) commandEnvelope(kind string) v2report.Envelope {
+	state, _ := a.recordsStore().Load()
+	return v2report.CommandEnvelope(kind, a.now, state.ReportingTimezone())
 }
 
 func readParameters(kind string, args []string) (url.Values, error) {
@@ -94,7 +97,24 @@ func readParameters(kind string, args []string) (url.Values, error) {
 	})
 	return params, nil
 }
-func (a *app) reportOptions(ctx context.Context) (v2report.Options, error) {
+
+func (a *app) reportOptions(ctx context.Context) (v2report.Options, config.Values, error) {
+	file, err := configFile(a.dir)
+	if err != nil {
+		return v2report.Options{}, config.Values{}, err
+	}
+	cfg, err := file.Load()
+	if err != nil {
+		return v2report.Options{}, config.Values{}, err
+	}
+	options, err := a.baseReportOptions(ctx)
+	if err == nil {
+		options.Server.HostName = hostname.Resolve(cfg.HostName)
+	}
+	return options, cfg, err
+}
+
+func (a *app) baseReportOptions(ctx context.Context) (v2report.Options, error) {
 	status, err := a.auth.Status(ctx)
 	if errors.Is(err, secure.ErrKeychainAccess) {
 		return v2report.Options{}, err

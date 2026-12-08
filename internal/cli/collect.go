@@ -10,7 +10,6 @@ import (
 	"github.com/dhruvkelawala/ghoops/internal/collect"
 	"github.com/dhruvkelawala/ghoops/internal/health"
 	"github.com/dhruvkelawala/ghoops/internal/schedule"
-	"github.com/dhruvkelawala/ghoops/internal/store2"
 	"github.com/dhruvkelawala/ghoops/internal/v2report"
 )
 
@@ -25,18 +24,16 @@ func (a *app) collectV2(ctx context.Context, args []string) error {
 		return err
 	}
 	options := collect.Options{Now: a.options.Now}
-	explicit := false
+	explicit, daysSet := false, false
 	f.Visit(func(f *flag.Flag) {
-		if f.Name != "quiet" {
-			explicit = true
-		}
+		explicit = explicit || f.Name != "quiet"
+		daysSet = daysSet || f.Name == "days"
 	})
 	if explicit {
-		var err error
-		options.From, options.Until, err = a.dateRange(f, rangeFlags)
-		if err != nil {
-			return err
+		if daysSet && (*rangeFlags.from != "" || *rangeFlags.to != "") {
+			return usageError{"use --days or --from/--to"}
 		}
+		options.Range = &collect.DateRange{Days: *rangeFlags.days, From: *rangeFlags.from, To: *rangeFlags.to}
 	}
 	if !*quiet {
 		options.Progress = func(stream, status string, records int) {
@@ -47,7 +44,7 @@ func (a *app) collectV2(ctx context.Context, args []string) error {
 	if !ok {
 		return errors.New("collector client unavailable")
 	}
-	result, err := collect.Run(ctx, store2.Store{Dir: a.dir, Vault: a.store.Vault}, client, a.auth, options)
+	result, err := collect.Run(ctx, a.recordsStore(), client, a.auth, options)
 	if errors.Is(err, auth.ErrAccountChanged) {
 		failure := v2report.NewError("collect_failed")
 		failure.Message = auth.ErrAccountChanged.Error()

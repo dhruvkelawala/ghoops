@@ -58,7 +58,7 @@ func TestV2ReadsStayOfflineAndFailClosed(t *testing.T) {
 	if code != 1 || len(out) != 0 {
 		t.Fatalf("corrupt exit %d", code)
 	}
-	if json.Unmarshal(stderr, &e) != nil || e.Error.Code != "store_unavailable" {
+	if json.Unmarshal(stderr, &e) != nil || e.Error.Code != "store_unavailable" || e.Timezone != nil {
 		t.Fatal(string(stderr))
 	}
 }

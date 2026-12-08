@@ -1,6 +1,6 @@
 # ghoops v2: scores
 
-The engine reports `score_version` **`3.1.0`**. Inputs come from the v2 store described in [data.md](data.md). [contract.md](contract.md) defines the output fields. Golden test vectors live in [`fixtures/v2/scores/`](../../fixtures/v2/scores/). [`fixtures/v2/README.md`](../../fixtures/v2/README.md) lists the whole-response goldens.
+The engine reports `score_version` **`3.4.0`**. Inputs come from the v2 store described in [data.md](data.md). [contract.md](contract.md) defines the output fields. Golden test vectors live in [`fixtures/v2/scores/`](../../fixtures/v2/scores/). [`fixtures/v2/README.md`](../../fixtures/v2/README.md) lists the whole-response goldens.
 
 These are ghoops's own transparent estimates. They are not WHOOP's or Fitbit's algorithms, they are not medical measurements, and no output may describe them as a diagnosis. Every score carries its inputs, the baseline it used, a confidence or coverage value, and is `null` with a machine-readable reason when an input is missing.
 
@@ -33,6 +33,7 @@ Every constant below is a named Go constant in `internal/score/constants.go` wit
 | `TrimpA`, `TrimpB` (profile `banister_b192`, default) | 0.64, 1.92 | §3.5 |
 | `TrimpA`, `TrimpB` (profile `banister_b167`) | 0.86, 1.67 | §3.5 |
 | `HRRFloor` | 0.30 | §3.5 |
+| `HRRBelowFactor` | 0.15 | §3.5. Reported in `score_constants.strain.below_floor_factor`. |
 | `StrainK`, `StrainTrimpCap` | 10.0, 700.0 | §3.6 |
 | `CoverageHigh`, `CoverageMedium` | 0.80, 0.50 | §3.7 |
 | `TypicalWakeDays`, `TypicalWakeMinNights`, `TypicalWakeDefaultMinutes` | 14, 3, 420 | §3.1 |
@@ -77,6 +78,10 @@ Every constant below is a named Go constant in `internal/score/constants.go` wit
 | `HRVTrendMinNights` | 4 | §5.3; reported in `score_constants` |
 | `HRVTrendBandSD` | 1.0 | §5.3; reported in `score_constants` |
 | `HRVTrendMinBaseline` | 14 | §5.3; reported in `score_constants` |
+| `VO2Factor`, `VO2FactorFemale` | 15.3, 14.5 | §8. The effective factor is in `score_constants.vo2_max`. |
+| `VO2RestingDays`, `VO2RestingMinDays` | 14, 7 | §8. Reported in `score_constants.vo2_max`. |
+| `VO2TypicalError` | 6.7 mL/kg/min | §8. Reported for display in `score_constants.vo2_max` (Haller et al. 2013). |
+| `VO2Norms` | FRIEND 2022 treadmill percentiles 20, 50 and 80 by sex and age decade | §8. `score_constants.vo2_max.levels` reports the matching row (Kaminsky et al. 2022). |
 
 ### 0.1 Owner configuration
 
@@ -86,7 +91,9 @@ Every constant below is a named Go constant in `internal/score/constants.go` wit
 | --- | --- | --- | --- | --- |
 | `max_hr_override_bpm` | integer or null | null | 120 to 230 | §3.3 source 1 |
 | `sleep_base_need_minutes` | integer | 450 | 360 to 600 | §4.4 |
-| `trimp_profile` | string | `"banister_b192"` | `"banister_b192"`, `"banister_b167"` | §3.5 |
+| `sex` | string or null | null | `"female"`, `"male"`, `"not_stated"` | Selects TRIMP (§3.5) and the VO2 max factor and norm row (§8). |
+| `birth_year` | integer or null | null | reporting year minus 100 through reporting year minus 13 for writes, 1900 through 2100 on load | §3.3 source 2 |
+| `trimp_profile` | string | `"banister_b192"` | `"banister_b192"`, `"banister_b167"` | TRIMP fallback when `sex` is null or `"not_stated"` (§3.5) |
 | `sport_aliases` | object from band type to sport type | `{}` | source `^[A-Z][A-Z0-9_]{0,39}$`; target in activity-spec.md §2.1; source differs from target; at most 20 | recorded labels and categories (§3.8a) |
 | `strain_intent` | string | `"maintain"` | `"restore"`, `"maintain"`, `"overreach"`; null invalid | §3.12 |
 | `wake_target` | string or null | null | exact 24-hour `HH:MM`, `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | §4.11 |
@@ -96,7 +103,7 @@ Set or unset one alias with `ghoops config set sport_alias.KICKBOXING BOXING` or
 
 `config unset strain_intent` restores `maintain`. `config set wake_target null` and `config unset wake_target` clear the fixed wake time. A config file with `strain_intent: null` is invalid, like `trimp_profile: null`. Invalid values exit 2. Both keys appear in config `values`, `defaults` and every `score_config`.
 
-Every response echoes the effective configuration in `score_config` (contract §5.1), so two consumers can see when they used different settings.
+Score responses echo the stored configuration in `score_config` (contract §5.1). `score_constants.strain.trimp` reports the coefficients in use.
 
 ## 1. Shared rules
 
@@ -114,13 +121,14 @@ Every response echoes the effective configuration in `score_config` (contract §
 | `ok` | Value present, inputs complete. |
 | `calibrating` | Recovery only: value present, baseline has 7 to 13 values. |
 | `in_progress` | Strain only: the cycle is still open; the value will grow. |
-| `pending` | Value null; the day is the current London date (or the current open cycle) and the missing input may still arrive. |
+| `pending` | Value null; the day is the current reporting date (or the current open cycle) and the missing input may still arrive. |
 | `unavailable` | Value null; it will not appear without new data. |
 
 For scores, `reason` is null when the value is present. `missing_inputs` (Recovery only) lists every applicable code in this order.
 
 | `reason` | Meaning |
 | --- | --- |
+| `timezone_mismatch` | The main sleep's wake falls on different civil dates in the reporting zone and Google's zone. |
 | `no_sleep` | No main sleep session for the date, or its asleep minutes are unknown. |
 | `sleep_processing` | Main sleep present but `metadata.processed` is `false`. |
 | `no_hrv` | No `averageHeartRateVariabilityMilliseconds` for the date. |
@@ -130,15 +138,16 @@ For scores, `reason` is null when the value is present. `missing_inputs` (Recove
 | `insufficient_baseline` | Fewer than 7 baseline values for HRV or non-REM heart rate. |
 | `cycle_not_started` | Strain: the cycle starts in the future. |
 | `resting_hr_unknown` | Strain: no resting HR for the date and no baseline mean. |
-| `max_hr_unknown` | Strain: no maximum heart rate source (§3.3). |
+| `max_hr_unknown` | Strain or VO2 max: no maximum heart rate or maximum at or below the resting rate (§3.3, §8). |
 | `no_heart_rate` | Strain: zero covered minutes in the window. |
 | `low_coverage` | Strain target: low-confidence Strain has no target position. |
 | `insufficient_nights` | Consistency: fewer than 4 main sleeps in the 7-night window. |
-| `no_data` | VO2 max: no record in the last 31 days. |
+| `no_data` | Older hosts use this for absent Fitbit VO2 max data. |
+| `insufficient_resting_hr` | VO2 max has fewer than `VO2RestingMinDays` resting heart-rate readings. |
 
 ### 1.3 Personal baselines
 
-For metric `m` (HRV, non-REM heart rate, resting HR for Strain, respiratory rate, SpO2) and London date `D`:
+For metric `m` (HRV, non-REM heart rate, resting HR for Strain, respiratory rate, SpO2) and reporting date `D`:
 
 1. Walk dates `D-1`, `D-2`, … `D-42` (never `D` itself).
 2. Keep a date's value only when that metric is `available` for that date: exactly one value, or several identical values. Conflicting dates are skipped.
@@ -169,7 +178,9 @@ Sources: ln-transformed RMSSD compared with a rolling individual baseline follow
 
 ### 2.2 Gate
 
-Collect the reasons in this order: `no_sleep` or `sleep_processing`, then `hrv_conflict` or `no_hrv`, then `non_rem_hr_conflict` or `no_non_rem_hr`, then `insufficient_baseline`. If the list is not empty: `value = null`, `band = null`, `confidence = null`, `components = null`, `reason` = first code, `missing_inputs` = the list. `status` is `pending` when D is the current London date and the list contains any of `no_sleep`, `sleep_processing`, `no_hrv`, `no_non_rem_hr`; otherwise `unavailable`. `inputs` and `baseline` are still filled with whatever exists.
+Start with `timezone_mismatch` when Google reports a zone different from the store's and the main sleep's wake is on a different date in Google's zone. Next collect `no_sleep` or `sleep_processing`, then `hrv_conflict` or `no_hrv`, then `non_rem_hr_conflict` or `no_non_rem_hr`, then `insufficient_baseline`.
+
+If the list is non-empty, set `value`, `band`, `confidence` and `components` to null. `reason` is the first code and `missing_inputs` holds the list. A time-zone mismatch always yields `unavailable`. Otherwise, status is `pending` for the current reporting date if the list contains `no_sleep`, `sleep_processing`, `no_hrv` or `no_non_rem_hr`. For any other missing input the status is `unavailable`. Fill `inputs` and `baseline` with the data available.
 
 ### 2.3 Formula
 
@@ -260,12 +271,12 @@ Other golden cases in the same file: `poor_night_and_illness_signs` (9, low), `a
 
 ### 3.1 The cycle
 
-Strain is measured over a physiological cycle rather than a calendar day, because sleep can start well after midnight and a workout can cross midnight. Cycle `D` (named by its London date) runs from the wake time of the main sleep that ends on `D` to the start of cycle `D+1`.
+Strain is measured over a physiological cycle rather than a calendar day, because sleep can start well after midnight and a workout can cross midnight. Cycle `D` (named by its reporting date) runs from the wake time of the main sleep that ends on `D` to the start of cycle `D+1`.
 
 ```
 cycle_start(D) =
     effective_wake(D)                                  if main_sleep(D) exists   (start_source "main_sleep_wake")
-    local wall clock D at typical_wake_minutes(D)       otherwise                 (start_source "typical_wake_fallback")
+    wall(D, typical_wake_minutes(D))       otherwise                 (start_source "typical_wake_fallback")
 
 typical_wake_minutes(D) = floor(median of the local wake time-of-day, in minutes after local 00:00
                           including seconds as fractions, of main sleeps ending on D-1 … D-14),
@@ -279,9 +290,9 @@ status:  now < cycle_start(D)          → "not_started"  (end null, strain null
 
 `effective_wake(D)` is the main sleep's effective wake after a ghoops edit (sleep-edit-spec §3.3). Typical wake samples use effective wakes too.
 
-"Local wall clock D at m minutes" means `time.Date(D.year, D.month, D.day, m/60, m%60, 0, 0, Europe/London)`; if that local time does not exist (the spring-forward gap, 01:00–02:00 on the last Sunday of March), use 02:00 local. Because `wake(D)` and the fallback always fall inside London day `D`, cycles never overlap and always advance. When a late sleep sync moves `cycle_start(D+1)`, the previous cycle's end moves with it on the next read; values are recomputed, never stored.
+`wall(D, m)` is the instant at minute `m` on the reporting zone's wall clock. A skipped time resolves to the clock jump. A repeated time follows Go's choice, which is the later instant in London. The wake and fallback fall on reporting date `D`. When a late sleep sync moves `cycle_start(D+1)`, the next read recomputes the previous cycle's end.
 
-**Default date.** `ghoops day` with no `--date`, and the app's "today", use the latest of {current London date, previous London date} whose cycle `status` is `open`; if neither is open, the current London date. At 01:30, before going to bed, the open cycle is still yesterday's, so the app keeps showing it.
+**Default date.** `ghoops day` with no `--date`, and the app's "today", use the latest of {current reporting date, previous reporting date} whose cycle `status` is `open`; if neither is open, the current reporting date. At 01:30, before going to bed, the open cycle is still yesterday's, so the app keeps showing it.
 
 ### 3.2 Resting heart rate for strain
 
@@ -294,10 +305,11 @@ status:  now < cycle_start(D)          → "not_started"  (end null, strain null
 Sources, in order:
 
 1. `max_hr_override_bpm` from config → `max_hr_source: "override"`. Used as is.
-2. Age-predicted: `round(208 − 0.7 × age)` (Tanaka et al. 2001) with `age` from `user/profile` → `"age_predicted_profile"`.
-3. If source 2 is not available (profile status not `ok`, or `age` absent): the most recent `daily-heart-rate-zones` record dated D−30 … D, `PEAK` zone `maxBeatsPerMinute`, accepted only in 150 to 220 → `"fitbit_zone_peak"`. Fitbit derives its zones from heart-rate reserve (Karvonen), so the top of the peak zone is Fitbit's own maximum estimate.
-4. Observed maximum uses visible recorded workouts and ghoops activities (§3.8a) with an effective start in London dates D−365 through D. Each session needs at least two covered minutes. Use the second-highest minute maximum in its effective window, excluding paused slots. Keep peaks from 120 to 220 bpm. If at least two sessions qualify, take the second-highest session peak. Use it as `"observed"` if it exceeds source 2 or 3. Detected efforts are excluded because their detection already uses maximum HR.
-5. No source from 1 to 3 → strain null, `max_hr_unknown`. The observed maximum alone is never used, because a short history of easy workouts would underestimate it and inflate strain. If the chosen maximum is not greater than the resting HR, strain is also null with `max_hr_unknown`.
+2. With `birth_year` set, use `round(208 − 0.7 × age)` (Tanaka et al. 2001) with `age = year(D) − birth_year`. The source is `"age_predicted_birth_year"`. An age below 1 counts as absent for D.
+3. With `user/profile` status `ok` and an `age`, use the same formula with that age. The source is `"age_predicted_profile"`.
+4. The most recent `daily-heart-rate-zones` record dated D−30 … D, `PEAK` zone `maxBeatsPerMinute`, accepted only in 150 to 220 → `"fitbit_zone_peak"`. Fitbit derives its zones from heart-rate reserve (Karvonen), so the top of the peak zone is Fitbit's own maximum estimate.
+5. Observed maximum uses visible recorded workouts and ghoops activities (§3.8a) with an effective start in reporting dates D−365 through D. Each session needs at least two covered minutes. Use the second-highest minute maximum in its effective window, excluding paused slots. Keep peaks from 120 to 220 bpm. If at least two sessions qualify, take the second-highest session peak. Use it as `"observed"` if it exceeds the estimate from source 2, 3 or 4. Detected efforts are excluded because their detection already uses maximum HR.
+6. No source from 1 to 4 → strain null, `max_hr_unknown`. The observed maximum alone is never used, because a short history of easy workouts would underestimate it and inflate strain. If the chosen maximum is not greater than the resting HR, strain is also null with `max_hr_unknown`.
 
 ### 3.4 Minutes in a window
 
@@ -315,16 +327,15 @@ Missing minutes contribute nothing. They are never filled, interpolated or count
 For each covered minute with average heart rate `avg`:
 
 ```
-hrr = (avg − rest) / (max − rest)
-if hrr < HRRFloor: contributes 0 (minute counts in zones_minutes.below)
-else:
-    h = min(hrr, 1.0)
-    trimp += 1 minute × h × TrimpA × e^(TrimpB × h)
+h = min((avg − rest) / (max − rest), 1.0)
+if h ≤ 0: contributes 0 TRIMP
+if 0 < h < HRRFloor: trimp += HRRBelowFactor × h × TrimpA × e^(TrimpB × h)
+if h ≥ HRRFloor: trimp += h × TrimpA × e^(TrimpB × h)
 ```
 
-`TrimpA`/`TrimpB` come from `trimp_profile` (§0.1): Banister's coefficients 0.64/1.92 (derived from male data) and 0.86/1.67 (female data) (Banister 1991; Morton, Fitz-Clarke and Banister 1990). The profile has no sex field, so the owner chooses; the default is `banister_b192`.
+`TrimpA`/`TrimpB` use `banister_b167` (0.86/1.67) for `sex: "female"` and `banister_b192` (0.64/1.92) for `sex: "male"`. These are Banister's coefficients for the female and male study populations (Banister 1991, Morton, Fitz-Clarke and Banister 1990). When `sex` is null or `"not_stated"`, the engine uses the configured `trimp_profile`, which defaults to `banister_b192`.
 
-The 0.30 floor drops ordinary daily movement. Without it, sixteen waking hours at a slightly raised heart rate would add as much TRIMP as a hard hour of boxing. 0.30 of reserve corresponds to about 50 % of maximum heart rate for typical resting and maximum values, the bottom of Edwards' lowest training zone (Edwards 1993).
+Minutes above resting heart rate and below the 0.30 floor earn 15% of their Banister weight. This lets ordinary daily movement count while keeping its load small compared with harder effort. The 0.30 floor is still the lower edge of Zone 1. It corresponds to about 50% of maximum heart rate for typical resting and maximum values, the bottom of Edwards' lowest training zone (Edwards 1993).
 
 Zones by `hrr` (Karvonen 1957), counted on covered minutes:
 
@@ -458,8 +469,8 @@ For each visible detected effort E (after [edit-spec §5.5](../goop/edit-spec.md
 candidates = visible entries of kind "recorded" or "goop", built by edit-spec §5.5 steps 1–5 (effective sport and window,
              no scoring), whose effective exercise_type is in activity-spec §2.1 and is not OTHER,
              and whose cycle_date is in [E.cycle_date − 56, E.cycle_date − 1]
-match(c)   = London weekday of c.start == London weekday of E.start
-             and |tod(c.start) − tod(E.start)| ≤ 90        # tod = London minutes after local midnight, no wrap
+match(c)   = weekday in the reporting zone of c.start == weekday in the reporting zone of E.start
+             and |tod(c.start) − tod(E.start)| ≤ 90        # tod = reporting-zone minutes after local midnight, no wrap
              and 0.5 × E.elapsed_minutes ≤ c.elapsed_minutes ≤ 2.0 × E.elapsed_minutes
 count[s]   = number of matching candidates with exercise_type s
 s*         = the s with the largest count
@@ -562,7 +573,7 @@ With 28 counted loads, chronic and acute TRIMP both 100, and Recovery 50, the lo
 
 ### 4.1 Main sleep and naps
 
-Candidates: `sleep/reconcile` records whose London end date is D.
+Candidates: `sleep/reconcile` records whose reporting end date is D.
 
 1. Records with `metadata.mainSleep: true`. With more than one, take the largest asleep minutes, then the earliest start.
 2. If none is flagged: the longest session whose interval is at least 180 minutes, ties broken by earliest start.
@@ -680,7 +691,7 @@ The weights are applied as whole percents, so with integer parts every product i
 
 Consistency uses the Sleep Regularity Index over four days. A UTC minute is asleep when its start falls inside an effective main sleep with no awake stage at that minute, or inside a nap. Restless and unstaged time within a main sleep count as asleep.
 
-Start with the effective wake time on D. Form four 1,440-minute UTC periods that end at that London wall-clock wake time on D, D−1, D−2 and D−3. Each period is valid when its wake date has a main sleep. For each adjacent valid pair, compare each minute in the later period with the minute at the same London wall-clock time on the previous day. Skip minutes without a partner in the earlier period, including missing times during the spring clock change.
+Start with the effective wake time on D. Form four 1,440-minute UTC periods that end at that reporting-zone wall-clock wake time on D, D−1, D−2 and D−3. Each period is valid when its wake date has a main sleep. For each adjacent valid pair, compare each minute in the later period with the minute at the same reporting-zone wall-clock time on the previous day. Skip minutes without a partner in the earlier period, including missing times during the spring clock change.
 
 `nights_used` counts nights with a main sleep and `pairs_used` counts adjacent valid pairs. Without an effective wake on D or with fewer than two pairs, the score and SRI are null with reason `insufficient_nights`.
 
@@ -706,7 +717,7 @@ Choose the `respiratory-rate-sleep-summary` record whose `sampleTime.physicalTim
 
 ### 4.10 Typical stage ranges (display only)
 
-For D, use main sleeps with `type == "STAGES"` on London dates D−30 through D−1, excluding D. For light, deep, REM and awake, collect each non-null stage duration. Restorative duration requires both deep and REM and is their sum. Each range reports its own count; the overall count includes every eligible night. After 7 values, report the 25th and 75th percentiles using linear interpolation (R type 7), rounded half away from zero once. Otherwise both limits are null. Contract §5.5.1 defines the object.
+For D, use main sleeps with `type == "STAGES"` on reporting dates D−30 through D−1, excluding D. For light, deep, REM and awake, collect each non-null stage duration. Restorative duration requires both deep and REM and is their sum. Each range reports its own count; the overall count includes every eligible night. After 7 values, report the 25th and 75th percentiles using linear interpolation (R type 7), rounded half away from zero once. Otherwise both limits are null. Contract §5.5.1 defines the object.
 
 Display constants: `StageTypicalNights = 30`, `StageTypicalMinNights = 7`, `StageTypicalLowQuantile = 0.25`, `StageTypicalHighQuantile = 0.75`. No score uses them, so `score_version` is unaffected by these display constants.
 
@@ -721,7 +732,7 @@ base         = sleep_base_need_minutes
 cycle_strain = reported day.strain.value of cycle D (0 when null)
 strain_extra = min(45, round(4 × max(0, cycle_strain − 10)))
 debt_extra   = §4.4 balance rule over the main sleeps ending D−2, D−1, D, in that order
-nap_credit   = min(120, Σ asleep minutes of sleep sessions that are not the main sleep of their London end date,
+nap_credit   = min(120, Σ asleep minutes of sleep sessions that are not the main sleep of their reporting end date,
                with end time in [cycle_start(D), now))
 need         = clamp(base + strain_extra + debt_extra − nap_credit, 300, 720)
 ```
@@ -729,7 +740,7 @@ need         = clamp(base + strain_extra + debt_extra − nap_credit, 300, 720)
 This is §4.4 applied to the night ending D+1 with the data seen so far: `S` is the current cycle's strain so far, and naps count up to `now` because the main sleep has not started.
 
 ```
-nights   = main sleeps ending on D−13 … D (14 London dates) whose efficiency_pct is above 0
+nights   = main sleeps ending on D−13 … D (14 reporting dates) whose efficiency_pct is above 0
 N        = len(nights)                               # nights_used
 if N < 3: status "unavailable", reason "insufficient_nights"
           efficiency_pct_used = null, goals = []
@@ -738,7 +749,7 @@ efficiency_pct_used = median of the nights' efficiency_pct            (1 dp; .5 
 latency_minutes_used = null                                           (kept in the body; see below)
 wake_source = "config" when wake_target is set in config, else "typical"
 wake_minutes = config HH:MM, or floor(median of the nights' local wake time-of-day in minutes, seconds as fractions)
-wake_target  = London wall clock on D+1 at wake_minutes (spring-forward gap → 02:00, as §3.1)
+wake_target  = wall(D+1, wake_minutes) (§3.1)
 for pct in (100, 85, 70):
     in_bed_minutes = round(need × pct / efficiency_pct_used)
     bedtime        = wake_target − in_bed_minutes
@@ -799,7 +810,7 @@ Daytime coverage runs from the end of the previous date's effective main sleep t
 
 ## 5. Overnight vitals panel
 
-For date D, five metrics, each against a personal range:
+For date D, six metrics, each against a personal range:
 
 | Key | Value | Range | Adverse direction |
 | --- | --- | --- | --- |
@@ -808,16 +819,21 @@ For date D, five metrics, each against a personal range:
 | `respiratory_rate` | daily respiratory rate (1 dp) | `mean ± VitalRangeSD × sd_eff` | above |
 | `spo2` | daily `averagePercentage` (1 dp) | `mean ± VitalRangeSD × sd_eff` | below |
 | `skin_temp_deviation` | `nightly − baseline` (°C, 1 dp) | `[−VitalRangeSD × max(stddev_30d, 0.10), +VitalRangeSD × max(stddev_30d, 0.10)]` from Google's own fields | above |
+| `resting_hr` | Fitbit daily resting heart rate (bpm, integer) | `mean ± VitalRangeSD × sd_eff` with `sd_eff = max(sd, SDFloorRestingHR)` | above |
 
 Ranges use §1.3 baselines and need `n ≥ 7`. Round the value and both range edges to the precision in the table, half away from zero. Use the rounded numbers for `position`: `below` (value < low), `above` (value > high), `within`, `no_baseline` (value present, fewer than 7 baseline values, or skin temperature without baseline/SD), or null (no value).
 
 `outside_range` lists keys positioned `above` or `below`; `adverse` lists keys outside the range in their adverse direction.
 
+`resting_hr` is Fitbit's all-day value for D. It counts toward `outside_range`, `adverse` and `metrics_with_range`. Both arrays follow the table order.
+
 Below its range, skin temperature is outside but not less favourable.
 
 ### 5.1 Persistent vitals
 
-`persistent` lists, in the order `hrv_rmssd`, `non_rem_hr`, `respiratory_rate`, `spo2`, `skin_temp_deviation`, each key that is in `adverse` on night D and in `adverse` on each of the `VitalAttentionNights − 1` London dates before D, each night judged against its own baseline. A night with no value, no range or a conflict for that key breaks the run. Nothing is carried over a missing night.
+`persistent` lists, in the order `hrv_rmssd`, `non_rem_hr`, `respiratory_rate`, `spo2`, `skin_temp_deviation`, each key that is in `adverse` on night D and in `adverse` on each of the `VitalAttentionNights − 1` reporting dates before D, each night judged against its own baseline. A night with no value, no range or a conflict for that key breaks the run. Nothing is carried over a missing night.
+
+`persistent` covers overnight vitals only.
 
 ### 5.2 Monitor state
 
@@ -827,7 +843,7 @@ Below its range, skin temperature is outside but not less favourable.
 
 `hrv_trend` is a VitalMetric plus `nights`. For date D:
 
-1. `nights` is the number of London dates D−6 … D on which daily HRV is `available` (§1.3, step 2).
+1. `nights` is the number of reporting dates D−6 … D on which daily HRV is `available` (§1.3, step 2).
 2. When `nights ≥ HRVTrendMinNights`, `mean_w` is the mean of `ln(rmssd_ms)` over those nights, `value = exp(mean_w)` rounded to 1 dp, and `status` is `available`. Otherwise `value`, `range_low`, `range_high` and `position` are null and `status` is `missing`.
 3. The baseline is the §1.3 HRV baseline for date D−(`HRVTrendDays` − 1): dates D−7 … D−48, at most 28 values, ln-transformed. `baseline_values` is its `n`. `sd_eff = max(sd, SDFloorLnRMSSD)`.
 4. When `n ≥ HRVTrendMinBaseline`, `range_low = exp(mean_b − HRVTrendBandSD × sd_eff)` and `range_high = exp(mean_b + HRVTrendBandSD × sd_eff)`, each rounded to 1 dp. Otherwise both are null.
@@ -848,9 +864,9 @@ Sources: 7-day rolling ln RMSSD after Plews et al. 2012 and 2013; the 1 × CV ba
 | `spo2_below_usual` | `attention` | SpO2 value < `mean − SpO2FlagSD × sd_eff` (n ≥ 7) | `"Overnight SpO2 is well below your usual range."` |
 | `irn_alert_recorded` | `attention` | any `irregular-rhythm-notification` record with start in D−29 … D | `"Your Fitbit recorded an irregular rhythm notification. Check the Fitbit app and speak to a clinician if you are concerned."` |
 | `device_battery_low` | `info` | tracker `batteryLevel < 20` or `batteryStatus` `Low` or `Empty` | `"Tracker battery is low."` |
-| `collector_stale` | `attention` | `freshness.collector_stale` | `"The Mac has not collected new data recently."` |
+| `collector_stale` | `attention` | `freshness.collector_stale` | `"ghoops has not collected new data recently."` |
 | `device_sync_stale` | `info` | `freshness.device_stale == true` | `"The tracker has not synced to the Fitbit app recently."` |
-| `provider_timezone_mismatch` | `attention` | settings `timeZone` present and not `Europe/London` | `"Your Google Health timezone is not Europe/London, so daily dates may not align."` |
+| `provider_timezone_mismatch` | `attention` | Google reports a zone `P` different from the store's zone `Z` | `"Google Health uses <P>, but ghoops dates your data in <Z>, so a night may be paired with another day's readings. If you've moved, run ghoops timezone set <P> on your Mac."` |
 
 Order: as in this table.
 
@@ -862,7 +878,15 @@ A stress-style score needs either daytime HRV or heart rate with reliable activi
 
 ## 8. VO2 max
 
-The latest `daily-vo2-max` record dated D−30 … D: `value` = `vo2Max` (ml/kg/min, 1 dp), `date`, `cardio_fitness_level` (provider enum as is), `estimated` (bool or null), `status: "available"`. None: all null, `status: "missing"`, `reason: "no_data"`. ghoops never estimates VO2 max itself. The probe shows no VO2 data for this account yet.
+For date D, ghoops takes the median of positive Fitbit `daily-resting-heart-rate` values dated D−13 through D. Each date contributes at most one value under §1.3, and conflicting values leave the date out. With an even count, the median averages the middle two values. `resting_days` counts the values in every case. Below `VO2RestingMinDays`, the reason is `insufficient_resting_hr`.
+
+The maximum and its source come from that date's Strain (§3.3). If the maximum is unknown or at or below the resting median, the reason is `max_hr_unknown`. Otherwise, multiply the maximum by the factor and divide by the median. The factor is 14.5 when `sex` is `female` and 15.3 for `male`, `not_stated` or unset. Report the result to 1 dp and leave it in `estimate` whenever it can be computed.
+
+The latest Fitbit `daily-vo2-max` value dated D−30 through D wins if available. The source is `google_health` and the date, cardio fitness level and estimated flag come from Fitbit. Otherwise, a ghoops estimate has source `ghoops_estimate`, date D, `cardio_fitness_level: null` and `estimated: true`. Without either value, the status is `missing` and the reason comes from the estimate.
+
+The level compares the reported value at 1 dp with the FRIEND treadmill row for `sex` and the engine's age (§3.3). The engine uses `birth_year` first, then Fitbit's profile age. The table covers ages 20 through 89. The 20th, 50th and 80th percentiles are the inclusive lower edges of `below_average`, `above_average` and `high`. Values below the 20th percentile are `low`. `to_next_level` is the next edge minus the value to 1 dp, or null at `high`. When the value is available and there is no matching row, `level_reason` is `sex_unset`, `sex_not_stated`, `age_unknown` or `age_out_of_range`. Both level fields are null when the value is missing.
+
+ghoops applies no bias correction. The estimate suits a slow trend and a rough level. A lab test measures VO2 max directly (Uth 2004, Uth 2005, Haller 2013).
 
 ## 9. Golden vectors
 
@@ -891,7 +915,7 @@ Baseline arrays in `recovery.json` are already selected (most recent first, at m
 
 Replace the second paragraph of `README.md` ("It does not generate readiness or sleep scores…") with:
 
-> Version 2 adds transparent estimates: Recovery (0–100), Strain (0–21) and Sleep performance, computed on this Mac by formulas documented in [docs/v2/scores.md](docs/v2/scores.md). They are ghoops's own estimates, not WHOOP's or Fitbit's algorithms, and not medical measurements. Every score shows its inputs, the personal baseline it used and its coverage or confidence, and is empty with a reason when data is missing. ghoops still never invents measurements: missing data stays missing, time you add to a night counts as sleep without a stage and is shown that way, gaps in heart rate are never filled, and the v1 commands keep their original meaning. It does not diagnose, infer calories, or read lifting volume.
+> Version 2 adds transparent estimates: Recovery (0–100), Strain (0–21) and Sleep performance, computed on this Mac by formulas documented in [docs/v2/scores.md](scores.md). They are ghoops's own estimates, not WHOOP's or Fitbit's algorithms, and not medical measurements. Every score shows its inputs, the personal baseline it used and its coverage or confidence, and is empty with a reason when data is missing. ghoops still never invents measurements: missing data stays missing, time you add to a night counts as sleep without a stage and is shown that way, gaps in heart rate are never filled, and the v1 commands keep their original meaning. It does not diagnose, infer calories, or read lifting volume.
 
 Also replace "No scheduled background process is installed." in "Collect and read" with "`ghoops schedule install` installs two LaunchAgents (collection every 30 minutes and the local API server); v1 `sync` installs nothing." Update `docs/privacy-security.md` "Data semantics and lifecycle" first sentence to: "v1 reports generate no scores. v2 generates the documented estimates in docs/v2/scores.md and never diagnoses."
 
@@ -909,6 +933,10 @@ Also replace "No scheduled background process is installed." in "Collect and rea
 - Plews DJ, Laursen PB, Stanley J, Kilding AE, Buchheit M. Training adaptation and heart rate variability in elite endurance athletes: opening the door to effective monitoring. *Sports Medicine* 2013;43(9):773–781.
 - Reed DL, Sacco WP. Measuring sleep efficiency: what should the denominator be? *Journal of Clinical Sleep Medicine* 2016;12(2):263–266.
 - Tanaka H, Monahan KD, Seals DR. Age-predicted maximal heart rate revisited. *Journal of the American College of Cardiology* 2001;37(1):153–156.
+- Uth N, Sørensen H, Overgaard K, Pedersen PK. Estimation of VO2max from the ratio between HRmax and HRrest. *European Journal of Applied Physiology* 2004;91(1):111–115. [PubMed 14624296](https://pubmed.ncbi.nlm.nih.gov/14624296/)
+- Uth N. Gender difference in the proportionality factor between the mass specific VO2max and the ratio between HRmax and HRrest. *International Journal of Sports Medicine* 2005;26(9):763–767. [PubMed 16237622](https://pubmed.ncbi.nlm.nih.gov/16237622/)
+- Haller JM, Fehling PC, Barr DA, Storer TW, Smith DL. Use of the HR index to predict maximal oxygen uptake during different exercise protocols. *Physiological Reports* 2013;1(5):e00124. [PMC3841054](https://pmc.ncbi.nlm.nih.gov/articles/PMC3841054/)
+- Kaminsky LA, Arena R, Myers J, et al. Updated Reference Standards for Cardiorespiratory Fitness Measured with Cardiopulmonary Exercise Testing. *Mayo Clinic Proceedings* 2022;97(2):285–293. [PubMed 34809986](https://pubmed.ncbi.nlm.nih.gov/34809986/)
 - Van Dongen HPA, Maislin G, Mullington JM, Dinges DF. The cumulative cost of additional wakefulness. *Sleep* 2003;26(2):117–126.
 - Watson NF, et al. Recommended amount of sleep for a healthy adult: a joint consensus statement of the American Academy of Sleep Medicine and Sleep Research Society. *Sleep* 2015;38(6):843–844.
 - Google Health API v4 reference and data-type guides (field meanings, roll-up wear filtering, sleep summary definitions): https://developers.google.com/health.
@@ -933,7 +961,7 @@ Also replace "No scheduled background process is installed." in "Collect and rea
 
 For HRV, transform positive values with the natural log. Exponentiate their mean before rounding. The `days` summary also uses this geometric mean. Use the arithmetic mean for other metrics.
 
-The steady band is `ComparisonSteadySD` (0.5) times the sample SD of the values used for the mean. Apply `SDFloorLnRMSSD` in log units for HRV and the corresponding floors for non-REM heart rate, respiratory rate, SpO2 and skin temperature. Round the band to one more decimal place than the mean. Contract §5.2.1 defines metric order and fields. No score uses these display constants.
+The steady band is `ComparisonSteadySD` (0.5) times the sample SD of the values used for the mean. Apply `SDFloorLnRMSSD` in log units for HRV and the corresponding floors for non-REM heart rate, resting heart rate, respiratory rate, SpO2 and skin temperature. Resting heart rate uses `SDFloorRestingHR`. Round the band to one more decimal place than the mean. Contract §5.2.1 defines metric order and fields. No score uses these display constants.
 
 ## 11b. Brief trends (display only)
 

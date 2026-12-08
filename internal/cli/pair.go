@@ -36,7 +36,7 @@ func (a *app) pair(ctx context.Context, args []string, input io.Reader) error {
 			}
 			return err
 		}
-		return a.emit(v2report.Pair{Envelope: v2report.CommandEnvelope("pair", a.now), Paired: false})
+		return a.emit(v2report.Pair{Envelope: a.commandEnvelope("pair"), Paired: false})
 	}
 	f := flags("pair")
 	f.Bool("rotate", false, "")
@@ -84,7 +84,7 @@ func (a *app) pairedDevices(ctx context.Context, devices pairing.Devices) error 
 		rows = append(rows, v2report.PairedDevice{ID: "legacy", Name: "Pairing link", State: "active", Created: legacy.Created})
 	}
 	if a.json {
-		return a.emit(v2report.PairDevices{Envelope: v2report.CommandEnvelope("pair_devices", a.now), Devices: rows})
+		return a.emit(v2report.PairDevices{Envelope: a.commandEnvelope("pair_devices"), Devices: rows})
 	}
 	for _, device := range rows {
 		approved := "—"

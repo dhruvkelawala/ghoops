@@ -55,9 +55,13 @@ func newPairingTestServer(t *testing.T) *pairingTestServer {
 		t.Fatal(err)
 	}
 	server.legacy = token.Value
+	file := config.File{Path: filepath.Join(dir, "config.json")}
+	if _, err := file.Set(t.Context(), "host_name", "Studio", 2026); err != nil {
+		t.Fatal(err)
+	}
 	server.handler, err = New(Settings{
-		Tokens: tokens, Store: store2.Store{Dir: dir, Vault: vault}, MacName: "Mac A",
-		Config: config.File{Path: filepath.Join(dir, "config.json")}, Now: func() time.Time { return server.now },
+		Tokens: tokens, Store: store2.Store{Dir: dir, Vault: vault}, Config: file,
+		Now: func() time.Time { return server.now }, HostName: func(cfg config.Values) *string { return cfg.HostName },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +106,7 @@ func (s *pairingTestServer) redeem(code string) v2report.PairRedeem {
 	w := s.request(http.MethodPost, "/v2/pair/redeem", "", redeemBody(code), 201)
 	var redeemed v2report.PairRedeem
 	if json.Unmarshal(w.Body.Bytes(), &redeemed) != nil ||
-		redeemed.Kind != "pair_redeem" || redeemed.MacName != "Mac A" ||
+		redeemed.Kind != "pair_redeem" || redeemed.MacName != "Studio" ||
 		!regexp.MustCompile(`^[0-9]{6}$`).MatchString(redeemed.VerificationCode) ||
 		!regexp.MustCompile(`^dev_[a-f0-9]{12}$`).MatchString(redeemed.DeviceID) ||
 		!strings.HasPrefix(redeemed.Credential, "ghv3_") || len(redeemed.Credential) != 48 ||
@@ -110,6 +114,57 @@ func (s *pairingTestServer) redeem(code string) v2report.PairRedeem {
 		s.t.Fatal("invalid enrolment response fields")
 	}
 	return redeemed
+}
+
+func TestHostNameFollowsConfigWithoutRestart(t *testing.T) {
+	s := newPairingTestServer(t)
+	file := s.handler.settings.Config
+	type server struct {
+		HostName json.RawMessage `json:"host_name"`
+	}
+	statusName := func(path, want string) {
+		t.Helper()
+		w := s.request(http.MethodGet, path, s.legacy, nil, 200)
+		var body struct {
+			Server server
+			Status struct{ Server server }
+		}
+		if json.Unmarshal(w.Body.Bytes(), &body) != nil {
+			t.Fatal("could not decode report")
+		}
+		name := body.Server.HostName
+		if path == "/v2/snapshot" {
+			name = body.Status.Server.HostName
+		}
+		if string(name) != want {
+			t.Fatalf("%s did not report the expected display name", path)
+		}
+	}
+	redeemName := func(want string) {
+		t.Helper()
+		w := s.request(http.MethodPost, "/v2/pair/redeem", "", redeemBody(s.create()), 201)
+		var body struct {
+			MacName *string `json:"mac_name"`
+		}
+		if json.Unmarshal(w.Body.Bytes(), &body) != nil || body.MacName == nil || *body.MacName != want {
+			t.Fatal("pairing did not report the expected display name")
+		}
+	}
+
+	statusName("/v2/status", `"Studio"`)
+	statusName("/v2/snapshot", `"Studio"`)
+	const long = "Studio rack servers in the spare bedroom"
+	if _, err := file.Set(t.Context(), "host_name", long, 2026); err != nil {
+		t.Fatal(err)
+	}
+	statusName("/v2/status", `"`+long+`"`)
+	redeemName(long)
+
+	if _, err := file.Unset(t.Context(), "host_name"); err != nil {
+		t.Fatal(err)
+	}
+	statusName("/v2/status", "null")
+	redeemName("")
 }
 
 func (s *pairingTestServer) status(device v2report.PairRedeem, wantState string) {

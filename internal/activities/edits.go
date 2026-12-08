@@ -52,7 +52,7 @@ type EditPrecondition struct {
 	UpdatedAt *time.Time
 }
 
-var ErrEditChanged = errors.New("This activity changed on your Mac.")
+var ErrEditChanged = errors.New("This activity has changed.")
 
 type EditValidationError struct{ Field string }
 

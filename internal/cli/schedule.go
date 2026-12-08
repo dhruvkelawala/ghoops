@@ -39,5 +39,5 @@ func (a *app) schedule(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return a.emit(v2report.Schedule{Envelope: v2report.CommandEnvelope("schedule", a.now), Profile: "default", Agents: manager.Status(ctx)})
+	return a.emit(v2report.Schedule{Envelope: a.commandEnvelope("schedule"), Profile: "default", Agents: manager.Status(ctx)})
 }

@@ -9,9 +9,9 @@ LDFLAGS := -X main.version=$(VERSION) -X main.revision=$(REVISION)$(DIRTY)
 BIN := .build/ghoops
 INSTALLED := $(HOME)/.local/bin/ghealth
 
-.PHONY: check fmt fmt-check vet test race vulncheck signing-contract adapter-check goop-lint build smoke install keychain-check keychain-update-check live clean
+.PHONY: check fmt fmt-check vet test race vulncheck signing-contract adapter-check goop-lint widget-fonts build smoke install keychain-check keychain-update-check live clean
 
-check: fmt-check vet test race signing-contract adapter-check build smoke goop-lint
+check: fmt-check vet test race signing-contract adapter-check build smoke goop-lint widget-fonts
 
 fmt:
 	$(GOFMT) -w cmd internal
@@ -46,9 +46,13 @@ adapter-check:
 	python3 -I scripts/sleep_fixture_store_test.py
 	python3 -I scripts/publish_scan_test.py
 	python3 -I scripts/pre_push_test.py
+	python3 -I scripts/widget_fonts_test.py
 
 goop-lint:
 	python3 -I scripts/goop_lint.py
+
+widget-fonts:
+	python3 -I scripts/widget_fonts.py check
 
 build:
 	@mkdir -p .build

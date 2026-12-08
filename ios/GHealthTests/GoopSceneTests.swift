@@ -399,6 +399,46 @@ final class GoopSceneTests: XCTestCase {
         ridgeWindow.isHidden = true
     }
 
+    /// journal-redesign-spec §5: the echo accent comes from the echo image's linear-light average,
+    /// falls back to `text1` on grey echoes, and measures `sheetFill` on Classic.
+    @MainActor
+    func testEchoAccentComputesFromEchoAndFallsBackForGreyAndClassic() async throws {
+        let fade = Self.fade(top: Goop.RidgePalette.staged.top, base: Goop.RidgePalette.staged.base, ridge: true)
+        let request = GoopArtworkRequest(source: .ridge(Self.night(seed: 5)), date: "2026-03-10", seed: 5,
+                                         size: Self.artSize, scale: Self.artScale, fade: fade, glass: .ridge)
+        let target = GoopEchoTarget.Builder(style: .ridge, date: "2026-03-10", stale: false, artSize: Self.artSize,
+                                            screenSize: Self.screenSize, scale: Self.screenScale)
+            .target(artID: request.backdropID, glass: .ridge)
+        let store = GoopSceneStore()
+        await store.render(.art(request), for: target)
+
+        let ridgeAccent = try XCTUnwrap(store.accent(for: target.key))
+        let ridgeRGB = Self.sRGB(ridgeAccent)
+        XCTAssertGreaterThan(ridgeRGB.2, ridgeRGB.1, "Night ridge echo accent carries its purple-blue hue")
+
+        let greyTarget = GoopEchoTarget.Builder(style: .ridge, date: "2026-03-10", stale: true, artSize: Self.artSize,
+                                                screenSize: Self.screenSize, scale: Self.screenScale)
+            .target(artID: request.backdropID, glass: .ridgeMissing)
+        await store.render(.art(request), for: greyTarget)
+        let greyRGB = Self.sRGB(try XCTUnwrap(store.accent(for: greyTarget.key)))
+        XCTAssertEqual(greyRGB.0, 1, accuracy: 0.01, "Grey echo falls back to white text1")
+        XCTAssertEqual(greyRGB.1, 1, accuracy: 0.01)
+        XCTAssertEqual(greyRGB.2, 1, accuracy: 0.01)
+
+        let expectedClassic = try XCTUnwrap(EchoAccent.color(average: .init(hex: EchoAccent.sheetFillHex)))
+        let classicRGB = Self.sRGB(GoopEcho.classicAccent)
+        XCTAssertEqual(classicRGB.0, expectedClassic.red, accuracy: 0.01)
+        XCTAssertEqual(classicRGB.1, expectedClassic.green, accuracy: 0.01)
+        XCTAssertEqual(classicRGB.2, expectedClassic.blue, accuracy: 0.01)
+
+        let farTarget = GoopEchoTarget.Builder(style: .ridge, date: "2026-03-25", stale: false, artSize: Self.artSize,
+                                               screenSize: Self.screenSize, scale: Self.screenScale)
+            .target(artID: "far", glass: .ridge)
+        await store.publish(blurred: try XCTUnwrap(request.render()?.blurred), for: farTarget)
+        XCTAssertNil(store.accent(for: target.key), "Pruned echoes also drop their cached accents")
+        XCTAssertNotNil(store.accent(for: farTarget.key))
+    }
+
     // MARK: - Helpers
 
     private static func cardGround(over pixel: (Double, Double, Double), glass: Goop.CardGlass) -> Double {

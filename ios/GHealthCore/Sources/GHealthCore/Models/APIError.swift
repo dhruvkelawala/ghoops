@@ -6,7 +6,7 @@ public struct APIError: Codable, Sendable {
     public var source: String
     public var scoreVersion: String?
     public var generatedAt: Date
-    public var timezone: String
+    public var timezone: String?
     public var scoreConfig: ScoreConfig?
     public var syntheticFixture: Bool?
     public var error: ErrorDetail

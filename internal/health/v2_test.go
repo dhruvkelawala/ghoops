@@ -52,7 +52,7 @@ func TestRollUpRejectsInvalidWindowsAndCountsOnlyCoveredMinutes(t *testing.T) {
 			defer server.Close()
 			client := New(func(context.Context, string) (string, error) { return "synthetic", nil })
 			client.BaseURL = server.URL
-			minutes, err := client.RollUp(context.Background(), time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC))
+			minutes, err := client.RollUp(context.Background(), time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC), time.Date(2026, 3, 11, 0, 0, 0, 0, time.UTC))
 			if tc.code != "" {
 				if err == nil || CollectionErrorCode(err) != tc.code {
 					t.Fatal("wrong validation error", err)
@@ -81,7 +81,7 @@ func TestRollUpFollowsPagesAndRejectsRepeatedTokens(t *testing.T) {
 		}))
 		client := New(func(context.Context, string) (string, error) { return "synthetic", nil })
 		client.BaseURL = server.URL
-		minutes, err := client.RollUp(context.Background(), time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC))
+		minutes, err := client.RollUp(context.Background(), time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC), time.Date(2026, 3, 11, 0, 0, 0, 0, time.UTC))
 		server.Close()
 		if repeat {
 			if err == nil || CollectionErrorCode(err) != "repeated_page_token" {

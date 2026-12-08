@@ -55,7 +55,7 @@ struct GoopVitalTile: View {
     private var accessible: String {
         let unit = switch metric {
         case .respiratoryRate: "breaths per minute"
-        case .nonREMHR: "beats per minute"
+        case .nonREMHR, .restingHR: "beats per minute"
         case .spo2: "percent"
         case .hrv: "milliseconds"
         default: metric.unit

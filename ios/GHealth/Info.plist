@@ -36,7 +36,9 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>ghoops reads your live heart rate from your Fitbit Air while you record an activity.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>ghoops scans the pairing code your Mac shows.</string>
+	<string>ghoops scans the pairing code your host shows.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>ghoops reads your date of birth and sex once, to fill in your profile. Only your year of birth and sex are sent to your ghoops host, which keeps them.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>SharedAppGroup</key>

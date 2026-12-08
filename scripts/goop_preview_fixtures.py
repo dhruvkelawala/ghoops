@@ -48,6 +48,19 @@ def add_recovery_weights(value, weights):
             add_recovery_weights(child, weights)
 
 
+def add_host_name(body):
+    """Put the placeholder host name after profile_id in every server object that lacks one (host-name-spec §6.1)."""
+    if isinstance(body, dict):
+        server = body.get('server')
+        if isinstance(server, dict) and 'host_name' not in server:
+            body['server'] = insert_after(server, 'profile_id', {'host_name': 'Studio'})
+        for child in body.values():
+            add_host_name(child)
+    elif isinstance(body, list):
+        for child in body:
+            add_host_name(child)
+
+
 def add_engine_fields(body, full):
     if isinstance(body, dict):
         if 'score_config' in body and 'score_constants' not in body:
@@ -129,6 +142,26 @@ def add_edit_limits(body, status):
     elif isinstance(body, list):
         for child in body:
             add_edit_limits(child, status)
+
+
+def add_profile(body, status):
+    if body.get('kind') == 'snapshot':
+        body['status'].setdefault('profile', copy.deepcopy(status['profile']))
+
+
+def add_resting_hr(body, full):
+    if body.get('kind') != 'snapshot':
+        return
+    day = body['day']
+    vitals = day['vitals']
+    # The preview snapshots share store_full's resting heart-rate history.
+    vitals['metrics']['resting_hr'] = copy.deepcopy(full['vitals']['metrics']['resting_hr'])
+    vitals['metrics_with_range'] = sum(
+        vital['position'] in ('below', 'within', 'above') for vital in vitals['metrics'].values()
+    )
+    metrics = day['comparison']['metrics']
+    resting = full['comparison']['metrics']['resting_hr_bpm']
+    day['comparison']['metrics'] = insert_after(metrics, 'non_rem_hr_bpm', {'resting_hr_bpm': copy.deepcopy(resting)})
 
 
 def add_journal(body, journal):
@@ -330,8 +363,18 @@ def update(directory):
     for path, body in zip(paths, bodies):
         add_engine_fields(body, full)
         add_edit_limits(body, status)
+        add_profile(body, status)
         add_journal(body, journal)
+        add_host_name(body)
+        add_resting_hr(body, full)
         path.write_text(json.dumps(body, indent=2, ensure_ascii=False) + '\n')
+    composite = directory / 'snapshot_composite.json'
+    if composite.exists():
+        body = json.loads(composite.read_text())
+        add_host_name(body)
+        add_profile(body, status)
+        add_resting_hr(body, full)
+        composite.write_text(json.dumps(body, indent=2, ensure_ascii=False) + '\n')
     for name, date in (('week_this.json', fresh['default_date']), ('week_last.json', '2026-03-02')):
         (directory / name).write_text(json.dumps(week_preview(fresh, date), indent=2, ensure_ascii=False) + '\n')
 

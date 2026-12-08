@@ -26,15 +26,52 @@ enum GoopEcho {
          max(1, Int((screen.height * scale / downsampleFactor).rounded())))
     }
 
+    struct Rendered: Sendable {
+        let image: CGImage
+        let accent: EchoAccent.RGB?
+    }
+
+    static let classicAccent: Color = accentColor(EchoAccent.color(average: .init(hex: EchoAccent.sheetFillHex)))
+
+    static func accentColor(_ rgb: EchoAccent.RGB?) -> Color {
+        guard let rgb else { return Goop.Color.text1 }
+        return Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
+    }
+
+    static func averageSRGB(of pixels: [UInt8]) -> EchoAccent.RGB {
+        let count = pixels.count / 4
+        guard count > 0 else { return .init(red: 0, green: 0, blue: 0) }
+        var red = 0.0, green = 0.0, blue = 0.0
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            red += linear[Int(pixels[index])]
+            green += linear[Int(pixels[index + 1])]
+            blue += linear[Int(pixels[index + 2])]
+        }
+        func encode(_ value: Double) -> Double {
+            value <= 0.0031308 ? value * 12.92 : 1.055 * pow(value, 1 / 2.4) - 0.055
+        }
+        let n = Double(count)
+        return EchoAccent.RGB(red: encode(red / n), green: encode(green / n), blue: encode(blue / n))
+    }
+
     static func make(from blurred: CGImage, target: GoopEchoTarget, cap: Double = Goop.Echo.cap) -> CGImage? {
-        make(from: blurred, artSize: target.artSize, screenSize: target.screenSize, scale: target.scale,
-             grey: target.key.grey, cap: cap)
+        makeRendered(from: blurred, target: target, cap: cap)?.image
+    }
+
+    static func makeRendered(from blurred: CGImage, target: GoopEchoTarget, cap: Double = Goop.Echo.cap) -> Rendered? {
+        makeRendered(from: blurred, artSize: target.artSize, screenSize: target.screenSize, scale: target.scale,
+                     grey: target.key.grey, cap: cap)
     }
 
     /// The top screen of `blurred`, at 1/8 of the screen's pixels, blurred σ 40 pt, without colour when `grey`,
     /// and scaled so its brightest pixel's relative luminance is at most `cap`.
     static func make(from blurred: CGImage, artSize: CGSize, screenSize: CGSize, scale: CGFloat,
                      grey: Bool, cap: Double = Goop.Echo.cap) -> CGImage? {
+        makeRendered(from: blurred, artSize: artSize, screenSize: screenSize, scale: scale, grey: grey, cap: cap)?.image
+    }
+
+    static func makeRendered(from blurred: CGImage, artSize: CGSize, screenSize: CGSize, scale: CGFloat,
+                             grey: Bool, cap: Double = Goop.Echo.cap) -> Rendered? {
         guard !Task.isCancelled, artSize.height > 0, screenSize.width > 0, screenSize.height > 0, scale > 0 else { return nil }
         #if DEBUG
         GoopSceneCounter.recordMake()
@@ -61,6 +98,7 @@ enum GoopEcho {
         soften(&pixels, width: width, height: height, sigma: sigma)
         if grey { removeColour(&pixels) }
         let level = self.level(&pixels, cap: cap)
+        let accent = EchoAccent.color(average: averageSRGB(of: pixels))
         guard !Task.isCancelled, let provider = CGDataProvider(data: Data(pixels) as CFData),
               let echo = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
                                  space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
@@ -72,7 +110,7 @@ enum GoopEcho {
         Logger(subsystem: "io.ghealth.app", category: "InnerEcho")
             .info("Inner echo made \(width, privacy: .public)x\(height, privacy: .public) in \(milliseconds, privacy: .public) ms, level \(level, privacy: .public)")
         #endif
-        return echo
+        return Rendered(image: echo, accent: accent)
     }
 
     /// Three box blurs whose combined spread matches a Gaussian of `sigma` pixels.
@@ -233,13 +271,15 @@ enum GoopSceneSource: Sendable {
 @MainActor @Observable
 final class GoopSceneStore {
     private(set) var echoes: [GoopSceneKey: CGImage] = [:]
-    @ObservationIgnored private var pending: [GoopSceneKey: Task<CGImage?, Never>] = [:]
+    private(set) var accents: [GoopSceneKey: Color] = [:]
+    @ObservationIgnored private var pending: [GoopSceneKey: Task<GoopEcho.Rendered?, Never>] = [:]
 
     func echo(for key: GoopSceneKey) -> CGImage? { echoes[key] }
+    func accent(for key: GoopSceneKey) -> Color? { accents[key] }
 
     /// Home's path: the art and its blurred copy already exist, so only the echo step runs.
     func publish(blurred: CGImage, for target: GoopEchoTarget) async {
-        await make(target) { GoopEcho.make(from: blurred, target: target) }
+        await make(target) { GoopEcho.makeRendered(from: blurred, target: target) }
     }
 
     /// The inner screens' path: render the day's art once off the main actor, keep only the echo.
@@ -248,28 +288,29 @@ final class GoopSceneStore {
         if let task = pending[target.key] { _ = await task.value; return }
         switch source {
         case .art(let request):
-            await make(target) { request.render()?.blurred.flatMap { GoopEcho.make(from: $0, target: target) } }
+            await make(target) { request.render()?.blurred.flatMap { GoopEcho.makeRendered(from: $0, target: target) } }
         case .glow(let band, let seed, let dialY, let fade):
             guard let quarter = GoopArtworkBlur.renderGlowQuarter(palette: GoopArtRecipe.glowPalette(band), seed: seed,
                                                                   size: target.artSize, dialY: dialY, scale: target.scale)
             else { return }
             await make(target) {
                 GoopArtworkBlur.blur(image: quarter, size: target.artSize, scale: target.scale, fade: fade)
-                    .flatMap { GoopEcho.make(from: $0, target: target) }
+                    .flatMap { GoopEcho.makeRendered(from: $0, target: target) }
             }
         }
     }
 
-    private func make(_ target: GoopEchoTarget, job: @escaping @Sendable () -> CGImage?) async {
+    private func make(_ target: GoopEchoTarget, job: @escaping @Sendable () -> GoopEcho.Rendered?) async {
         let key = target.key
         guard echoes[key] == nil else { return }
         if let task = pending[key] { _ = await task.value; return }
         let task = Task.detached(priority: .utility) { job() }
         pending[key] = task
-        let echo = await task.value
+        let rendered = await task.value
         pending[key] = nil
-        guard let echo else { return }
-        echoes[key] = echo
+        guard let rendered else { return }
+        echoes[key] = rendered.image
+        accents[key] = GoopEcho.accentColor(rendered.accent)
         prune(around: key)
     }
 
@@ -279,6 +320,7 @@ final class GoopSceneStore {
         echoes = echoes.filter { other, _ in
             other.style == key.style && other.width == key.width && other.height == key.height && dates.contains(other.date)
         }
+        accents = accents.filter { echoes[$0.key] != nil }
     }
 }
 
@@ -304,6 +346,7 @@ struct GoopInnerEcho: Equatable {
 extension EnvironmentValues {
     @Entry var goopInnerCard: GoopInnerCard? = nil
     @Entry var goopInnerEcho: GoopInnerEcho? = nil
+    @Entry var goopAccent: Color = GoopEcho.classicAccent
 }
 
 /// Fills that sit on the page or on a card. Over the echo they become white lifts that take the scene's hue
@@ -442,6 +485,7 @@ struct GoopInnerSceneModifier<Classic: View>: ViewModifier {
                 GoopInnerEcho(key: $0.target.key, echo: store?.echo(for: $0.target.key), base: $0.base,
                               screenSize: $0.target.screenSize)
             })
+            .environment(\.goopAccent, scene.map { store?.accent(for: $0.target.key) ?? Goop.Color.text1 } ?? GoopEcho.classicAccent)
             .task(id: scene?.target.key) {
                 guard let scene, let store else { return }
                 await store.render(scene.source, for: scene.target)

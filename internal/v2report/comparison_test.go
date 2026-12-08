@@ -32,6 +32,7 @@ func TestComparisonSteadyVectors(t *testing.T) {
 	records := map[string]struct{ stream, object, field string }{
 		"respiratory_rate_bpm": {"daily-respiratory-rate", "dailyRespiratoryRate", "breathsPerMinute"},
 		"hrv_rmssd_ms":         {"daily-heart-rate-variability", "dailyHeartRateVariability", "averageHeartRateVariabilityMilliseconds"},
+		"resting_hr_bpm":       {"daily-resting-heart-rate", "dailyRestingHeartRate", "beatsPerMinute"},
 	}
 	for _, tc := range vectors.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
@@ -51,6 +52,7 @@ func TestComparisonSteadyVectors(t *testing.T) {
 			actual := map[string]v2report.ComparisonValue{
 				"respiratory_rate_bpm": metrics.RR,
 				"hrv_rmssd_ms":         metrics.HRV,
+				"resting_hr_bpm":       metrics.RHR,
 			}
 			got, err := json.Marshal(actual[tc.Metric])
 			if err != nil {

@@ -24,7 +24,7 @@ func (h *Handler) journalStore() journal.Store {
 func (h *Handler) journalPut(w http.ResponseWriter, r *http.Request, now time.Time) int {
 	fail := func(e *v2report.Error) int {
 		w.WriteHeader(*e.HTTP)
-		json.NewEncoder(w).Encode(e.Body(now))
+		json.NewEncoder(w).Encode(h.errorBody(e, now))
 		return *e.HTTP
 	}
 	date := strings.TrimPrefix(r.URL.Path, "/v2/journal/")
@@ -72,11 +72,13 @@ func (h *Handler) journalPut(w http.ResponseWriter, r *http.Request, now time.Ti
 	if !journal.DateAllowed(date, builder.DefaultDate(), activities.EditHorizonDays) {
 		return fail(v2report.NewError("not_found"))
 	}
-	entry, err := h.journalStore().Put(r.Context(), date, now, condition, func(map[string]bool) (map[string]bool, error) { return answers, nil })
+	store := h.journalStore()
+	store.Timezone = state.ReportingTimezone()
+	entry, err := store.Put(r.Context(), date, now, condition, func(map[string]bool) (map[string]bool, error) { return answers, nil })
 	if err != nil {
 		return fail(v2report.JournalError(err))
 	}
-	json.NewEncoder(w).Encode(v2report.JournalEntryResponse{Envelope: v2report.CommandEnvelope("journal_entry", now), Date: date, Entry: entry})
+	json.NewEncoder(w).Encode(v2report.JournalEntryResponse{Envelope: v2report.CommandEnvelope("journal_entry", now, store.Timezone), Date: date, Entry: entry})
 	return http.StatusOK
 }
 

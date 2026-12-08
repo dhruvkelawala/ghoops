@@ -148,6 +148,7 @@ public enum MetricStatus: OpenStringEnum {
 
 public enum Reason: OpenStringEnum {
     case noSleep
+    case timezoneMismatch
     case sleepProcessing
     case noHrv
     case hrvConflict
@@ -156,6 +157,7 @@ public enum Reason: OpenStringEnum {
     case insufficientBaseline
     case cycleNotStarted
     case restingHrUnknown
+    case insufficientRestingHr
     case maxHrUnknown
     case noHeartRate
     case lowCoverage
@@ -165,6 +167,7 @@ public enum Reason: OpenStringEnum {
     public init(rawValue: String) {
         switch rawValue {
         case "no_sleep": self = .noSleep
+        case "timezone_mismatch": self = .timezoneMismatch
         case "sleep_processing": self = .sleepProcessing
         case "no_hrv": self = .noHrv
         case "hrv_conflict": self = .hrvConflict
@@ -173,6 +176,7 @@ public enum Reason: OpenStringEnum {
         case "insufficient_baseline": self = .insufficientBaseline
         case "cycle_not_started": self = .cycleNotStarted
         case "resting_hr_unknown": self = .restingHrUnknown
+        case "insufficient_resting_hr": self = .insufficientRestingHr
         case "max_hr_unknown": self = .maxHrUnknown
         case "no_heart_rate": self = .noHeartRate
         case "low_coverage": self = .lowCoverage
@@ -184,6 +188,7 @@ public enum Reason: OpenStringEnum {
     public var rawValue: String {
         switch self {
         case .noSleep: "no_sleep"
+        case .timezoneMismatch: "timezone_mismatch"
         case .sleepProcessing: "sleep_processing"
         case .noHrv: "no_hrv"
         case .hrvConflict: "hrv_conflict"
@@ -192,6 +197,7 @@ public enum Reason: OpenStringEnum {
         case .insufficientBaseline: "insufficient_baseline"
         case .cycleNotStarted: "cycle_not_started"
         case .restingHrUnknown: "resting_hr_unknown"
+        case .insufficientRestingHr: "insufficient_resting_hr"
         case .maxHrUnknown: "max_hr_unknown"
         case .noHeartRate: "no_heart_rate"
         case .lowCoverage: "low_coverage"

@@ -30,8 +30,7 @@ public struct ActivityWindow: Sendable, Equatable, Codable {
 
 public enum ActivityTime {
     public static var calendar: Calendar {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "Europe/London")!
+        var c = ReportingZone.current.calendar
         c.locale = Locale(identifier: "en_GB")
         return c
     }
@@ -44,12 +43,14 @@ public enum ActivityTime {
         GoopFormat.dateLabel(GoopFormat.dateKey(date), format: "EEEE d MMMM")
     }
     public static func picker(_ value: Date, within span: DateInterval) -> Date {
+        let zone = ReportingZone.current
         let c = calendar
         let parts = c.dateComponents([.hour, .minute], from: value)
         let first = c.startOfDay(for: span.start)
         let candidates = (-1...2).compactMap { offset -> Date? in
-            guard let day = c.date(byAdding: .day, value: offset, to: first) else { return nil }
-            return c.date(bySettingHour: parts.hour!, minute: parts.minute!, second: 0, of: day)
+            guard let date = c.date(byAdding: .day, value: offset, to: first),
+                  let day = c.dateInterval(of: .day, for: date) else { return nil }
+            return zone.wall(on: day, hour: parts.hour!, minute: parts.minute!)
         }
         if let match = candidates.first(where: { $0 >= span.start && $0 <= span.end }) { return match }
         let closest = candidates.min { a, b in
@@ -57,7 +58,7 @@ public enum ActivityTime {
         } ?? value
         return abs(closest.timeIntervalSince(span.start)) <= abs(closest.timeIntervalSince(span.end)) ? span.start : span.end
     }
-    public static func day(_ key: String) -> Date { calendar.startOfDay(for: GoopFormat.dateValue(key)!) }
+    public static func day(_ key: String) -> Date { ReportingZone.current.day(key)!.start }
     public static func addingDays(_ count: Int, to key: String) -> String { GoopFormat.dateKey(calendar.date(byAdding: .day, value: count, to: day(key))!) }
     public static func weekday(_ key: String, short: Bool = false) -> String {
         let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_GB"); formatter.timeZone = calendar.timeZone

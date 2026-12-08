@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -154,10 +155,24 @@ func TestArguments(t *testing.T) {
 			t.Fatalf("%v accepted: %v", args, err)
 		}
 	}
+	if len(journal.Catalogue) != 11 || journal.Catalogue[9].Key != "melatonin" || journal.Catalogue[10] != (journal.Behaviour{Key: "cannabis", Name: "Cannabis", Question: "Did you use cannabis?", Default: false}) {
+		t.Fatalf("unexpected catalogue tail: %+v", journal.Catalogue)
+	}
+	if got, err := journal.ParseArguments(map[string]bool{}, []string{"cannabis=yes"}); err != nil || !got["cannabis"] {
+		t.Fatalf("cannabis answer refused: %v, %v", got, err)
+	}
 	if keys, err := journal.ParseBehaviours("stress,alcohol"); err != nil || !reflect.DeepEqual(keys, []string{"alcohol", "stress"}) {
 		t.Fatal(keys, err)
 	}
-	for _, list := range []string{"", "alcohol,alcohol", "coffee", "alcohol,"} {
+	ten := []string{"alcohol", "late_caffeine", "late_meal", "screen_in_bed", "stress", "sick", "travel", "sauna", "cold_exposure", "cannabis"}
+	if keys, err := journal.ParseBehaviours("cannabis," + strings.Join(ten[:9], ",")); err != nil || !reflect.DeepEqual(keys, ten) {
+		t.Fatalf("10-key set with cannabis: got %v, %v", keys, err)
+	}
+	allEleven := make([]string, len(journal.Catalogue))
+	for i, behaviour := range journal.Catalogue {
+		allEleven[i] = behaviour.Key
+	}
+	for _, list := range []string{"", "alcohol,alcohol", "coffee", "alcohol,", strings.Join(allEleven, ",")} {
 		if _, err := journal.ParseBehaviours(list); err == nil || err.Error() != "Invalid journal field: behaviours." {
 			t.Fatalf("%q accepted", list)
 		}

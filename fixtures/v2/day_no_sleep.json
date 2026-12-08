@@ -2,7 +2,7 @@
   "schema_version": 3,
   "kind": "day",
   "source": "google_health_v4",
-  "score_version": "3.1.0",
+  "score_version": "3.4.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "score_config": {
@@ -11,7 +11,9 @@
     "trimp_profile": "banister_b192",
     "sport_aliases": {},
     "strain_intent": "maintain",
-    "wake_target": null
+    "wake_target": null,
+    "sex": null,
+    "birth_year": null
   },
   "score_constants": {
     "recovery": {
@@ -55,7 +57,8 @@
         "medium": 0.5,
         "high": 0.8
       },
-      "peak_minute_rank": 2
+      "peak_minute_rank": 2,
+      "below_floor_factor": 0.15
     },
     "strain_target": {
       "load": {
@@ -128,6 +131,15 @@
     },
     "comparison": {
       "steady_sd": 0.5
+    },
+    "vo2_max": {
+      "factor": 15.3,
+      "resting_days": 14,
+      "resting_min_days": 7,
+      "typical_error": 6.7,
+      "norm": "friend_2022_treadmill",
+      "group": null,
+      "levels": null
     }
   },
   "synthetic_fixture": true,
@@ -203,12 +215,12 @@
     "components": null
   },
   "strain": {
-    "value": 12.8,
+    "value": 12.9,
     "band": "moderate",
     "status": "in_progress",
     "reason": null,
     "confidence": "high",
-    "trimp": 124.1,
+    "trimp": 127.6,
     "hr_coverage": 0.84,
     "covered_minutes": 353,
     "expected_minutes": 421,
@@ -236,8 +248,8 @@
     "status": "pending",
     "reason": "no_sleep",
     "basis": "recovery",
-    "chronic_trimp": 87.6,
-    "acute_trimp": 87.6
+    "chronic_trimp": 95.9,
+    "acute_trimp": 95.9
   },
   "sleep": {
     "stage_typical": {
@@ -289,13 +301,13 @@
     "asleep_minutes": null,
     "time_in_bed_minutes": null,
     "need": {
-      "total_minutes": 471,
+      "total_minutes": 472,
       "baseline_minutes": 450,
-      "strain_extra_minutes": 5,
+      "strain_extra_minutes": 6,
       "debt_minutes": 63,
       "debt_extra_minutes": 16,
       "nap_credit_minutes": 0,
-      "previous_cycle_strain": 11.2,
+      "previous_cycle_strain": 11.6,
       "debt_nights_used": 3
     },
     "efficiency_pct": null,
@@ -338,13 +350,13 @@
   "sleep_plan": {
     "status": "ok",
     "reason": null,
-    "need_minutes": 475,
+    "need_minutes": 476,
     "need_parts": {
       "baseline_minutes": 450,
-      "strain_extra_minutes": 11,
+      "strain_extra_minutes": 12,
       "debt_extra_minutes": 14,
       "nap_credit_minutes": 0,
-      "cycle_strain": 12.8,
+      "cycle_strain": 12.9,
       "debt_nights_used": 2
     },
     "wake_target": "2026-03-11T07:08:00Z",
@@ -357,18 +369,18 @@
     "goals": [
       {
         "pct": 100,
-        "in_bed_minutes": 516,
-        "bedtime": "2026-03-10T22:32:00Z"
+        "in_bed_minutes": 517,
+        "bedtime": "2026-03-10T22:31:00Z"
       },
       {
         "pct": 85,
-        "in_bed_minutes": 439,
-        "bedtime": "2026-03-10T23:49:00Z"
+        "in_bed_minutes": 440,
+        "bedtime": "2026-03-10T23:48:00Z"
       },
       {
         "pct": 70,
-        "in_bed_minutes": 361,
-        "bedtime": "2026-03-11T01:07:00Z"
+        "in_bed_minutes": 362,
+        "bedtime": "2026-03-11T01:06:00Z"
       }
     ]
   },
@@ -401,6 +413,15 @@
         "baseline_values": 28,
         "position": null
       },
+      "resting_hr": {
+        "value": 56,
+        "unit": "bpm",
+        "status": "available",
+        "range_low": 54,
+        "range_high": 59,
+        "baseline_values": 28,
+        "position": "within"
+      },
       "skin_temp_deviation": {
         "value": null,
         "unit": "celsius_deviation",
@@ -425,9 +446,9 @@
     "outside_range": [],
     "adverse": [],
     "persistent": [],
-    "metrics_with_range": 0,
+    "metrics_with_range": 1,
     "values_needed": 7,
-    "monitor_state": "building",
+    "monitor_state": "within",
     "hrv_trend": {
       "value": 52.1,
       "unit": "ms",
@@ -522,13 +543,24 @@
   ],
   "strength_minutes": 0,
   "vo2_max": {
-    "value": null,
+    "value": 51.1,
     "unit": "ml_per_kg_min",
-    "date": null,
+    "date": "2026-03-10",
     "cardio_fitness_level": null,
-    "estimated": null,
-    "status": "missing",
-    "reason": "no_data"
+    "estimated": true,
+    "status": "available",
+    "reason": null,
+    "source": "ghoops_estimate",
+    "level": null,
+    "level_reason": "sex_unset",
+    "to_next_level": null,
+    "resting_days": 14,
+    "estimate": {
+      "value": 51.1,
+      "resting_hr_bpm": 56,
+      "max_hr_bpm": 187,
+      "max_hr_source": "age_predicted_profile"
+    }
   },
   "health_flags": [],
   "comparison": {
@@ -582,6 +614,12 @@
       "non_rem_hr_bpm": {
         "mean": 54.3,
         "available_days": 28,
+        "steady": 1,
+        "scale": "linear"
+      },
+      "resting_hr_bpm": {
+        "mean": 56.2,
+        "available_days": 30,
         "steady": 1,
         "scale": "linear"
       },

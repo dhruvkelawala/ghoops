@@ -35,7 +35,7 @@ targets:
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     info:
       path: GHealth/Info.plist
-      properties: {"BGTaskSchedulerPermittedIdentifiers": ["io.ghealth.app.refresh"], "CFBundleDevelopmentRegion": "en", "CFBundleDisplayName": "ghoops", "CFBundleExecutable": "$(EXECUTABLE_NAME)", "CFBundleIdentifier": "$(PRODUCT_BUNDLE_IDENTIFIER)", "CFBundleName": "$(PRODUCT_NAME)", "CFBundlePackageType": "$(PRODUCT_BUNDLE_PACKAGE_TYPE)", "CFBundleShortVersionString": "$(MARKETING_VERSION)", "CFBundleURLTypes": [{"CFBundleURLSchemes": ["ghealth"]}], "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)", "SharedAppGroup": "$(GHOOPS_APP_GROUP)", "SharedKeychainGroup": "$(AppIdentifierPrefix)io.ghealth.shared", "UIApplicationSceneManifest": {"UIApplicationSupportsMultipleScenes": false}, "UIBackgroundModes": ["fetch", "bluetooth-central"], "UILaunchScreen": {}, "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"], "UIUserInterfaceStyle": "Dark", "UIAppFonts": ["SofiaSansCondensed-Variable.ttf", "NunitoSans-Variable.ttf"], "NSSupportsLiveActivities": true, "NSCameraUsageDescription": "ghoops scans the pairing code your Mac shows.", "NSBluetoothAlwaysUsageDescription": "ghoops reads your live heart rate from your Fitbit Air while you record an activity."}
+      properties: {"BGTaskSchedulerPermittedIdentifiers": ["io.ghealth.app.refresh"], "CFBundleDevelopmentRegion": "en", "CFBundleDisplayName": "ghoops", "CFBundleExecutable": "$(EXECUTABLE_NAME)", "CFBundleIdentifier": "$(PRODUCT_BUNDLE_IDENTIFIER)", "CFBundleName": "$(PRODUCT_NAME)", "CFBundlePackageType": "$(PRODUCT_BUNDLE_PACKAGE_TYPE)", "CFBundleShortVersionString": "$(MARKETING_VERSION)", "CFBundleURLTypes": [{"CFBundleURLSchemes": ["ghealth"]}], "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)", "SharedAppGroup": "$(GHOOPS_APP_GROUP)", "SharedKeychainGroup": "$(AppIdentifierPrefix)io.ghealth.shared", "UIApplicationSceneManifest": {"UIApplicationSupportsMultipleScenes": false}, "UIBackgroundModes": ["fetch", "bluetooth-central"], "UILaunchScreen": {}, "UISupportedInterfaceOrientations": ["UIInterfaceOrientationPortrait"], "UIUserInterfaceStyle": "Dark", "UIAppFonts": ["SofiaSansCondensed-Variable.ttf", "NunitoSans-Variable.ttf"], "NSSupportsLiveActivities": true, "NSCameraUsageDescription": "ghoops scans the pairing code your host shows.", "NSHealthShareUsageDescription": "ghoops reads your date of birth and sex once, to fill in your profile. Only your year of birth and sex are sent to your ghoops host, which keeps them.", "NSBluetoothAlwaysUsageDescription": "ghoops reads your live heart rate from your Fitbit Air while you record an activity."}
     postBuildScripts:
       - name: Copy debug fixtures
         basedOnDependencyAnalysis: false
@@ -56,6 +56,8 @@ targets:
             cp "$SRCROOT"/../fixtures/v2/sleep_edit/sleep_*.json "$SRCROOT"/../fixtures/v2/sleep_edit/heart_rate.json "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Fixtures/sleep_edit/"
             cp "$SRCROOT"/../fixtures/v2/live/*.json "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Fixtures/live/"
             cp "$SRCROOT"/../fixtures/v2/preview/*.json "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Fixtures/"
+            mkdir -p "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Fixtures/profile"
+            cp "$SRCROOT"/../fixtures/v2/profile/response.json "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Fixtures/profile/"
             cp "$SRCROOT"/../fixtures/v2/day_*.json "$SRCROOT"/../fixtures/v2/sleep_*.json "$SRCROOT"/../fixtures/v2/status_new_user.json "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Fixtures/"
           else
             rm -rf "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Fixtures"
@@ -74,6 +76,7 @@ targets:
         INFOPLIST_FILE: GHealthWidgets/Info.plist
         CODE_SIGN_ENTITLEMENTS: GHealthWidgets/GHealthWidgets.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) GHOOPS_WIDGET_EXTENSION"
         SKIP_INSTALL: YES
   GHealthUITests:
     type: bundle.ui-testing

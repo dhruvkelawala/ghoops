@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -10,16 +11,23 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/dhruvkelawala/ghoops/internal/activities"
+	"github.com/dhruvkelawala/ghoops/internal/hostname"
 	"github.com/dhruvkelawala/ghoops/internal/secure"
 )
 
 var ErrInvalid = errors.New("invalid configuration")
+var errUnchanged = errors.New("configuration unchanged")
 
 type Values struct {
 	Score
-	Week WeekTargets `json:"week_targets"`
+	Week               WeekTargets       `json:"week_targets"`
+	HostName           *string           `json:"host_name"`
+	ProfileSources     map[string]string `json:"profile_sources"`
+	ProfileConfirmedAt *time.Time        `json:"profile_confirmed_at"`
 }
 
 // Score holds the settings that change scores; read bodies echo it as score_config.
@@ -30,6 +38,8 @@ type Score struct {
 	SportAliases  map[string]string `json:"sport_aliases"`
 	StrainIntent  string            `json:"strain_intent"`
 	WakeTarget    *string           `json:"wake_target"`
+	Sex           *string           `json:"sex"`
+	BirthYear     *int              `json:"birth_year"`
 }
 
 type WeekTargets struct {
@@ -50,7 +60,10 @@ var weekKeys = map[string]struct {
 }
 
 func Defaults() Values {
-	values := Values{Score: Score{SleepBaseNeed: 450, TrimpProfile: "banister_b192", SportAliases: map[string]string{}, StrainIntent: "maintain"}}
+	values := Values{
+		Score:          Score{SleepBaseNeed: DefaultSleepBaseNeed, TrimpProfile: DefaultTrimpProfile, SportAliases: map[string]string{}, StrainIntent: "maintain"},
+		ProfileSources: map[string]string{},
+	}
 	for _, key := range weekKeys {
 		*key.field(&values.Week) = key.fallback
 	}
@@ -89,7 +102,11 @@ func (f File) Load() (Values, error) {
 	if json.Unmarshal(b, &fields) != nil {
 		return values, ErrInvalid
 	}
-	for _, key := range []string{"sleep_base_need_minutes", "trimp_profile", "sport_aliases", "strain_intent", "week_targets"} {
+	// The decoder replaces invalid UTF-8 before Validate sees the string.
+	if !utf8.Valid(fields["host_name"]) {
+		return values, ErrInvalid
+	}
+	for _, key := range []string{"sleep_base_need_minutes", "trimp_profile", "sport_aliases", "strain_intent", "week_targets", "profile_sources"} {
 		if bytes.Equal(bytes.TrimSpace(fields[key]), []byte("null")) {
 			return values, ErrInvalid
 		}
@@ -107,6 +124,12 @@ func (v Values) Validate() error {
 	if v.WakeTarget != nil && !wakeTime.MatchString(*v.WakeTarget) {
 		return ErrInvalid
 	}
+	if v.HostName != nil {
+		name, ok := hostname.Clean(*v.HostName)
+		if !ok || name != *v.HostName {
+			return ErrInvalid
+		}
+	}
 	if len(v.SportAliases) > 20 {
 		return ErrInvalid
 	}
@@ -115,7 +138,7 @@ func (v Values) Validate() error {
 			return ErrInvalid
 		}
 	}
-	if v.MaxHR != nil && (*v.MaxHR < 120 || *v.MaxHR > 230) || v.SleepBaseNeed < 360 || v.SleepBaseNeed > 600 || v.TrimpProfile != "banister_b192" && v.TrimpProfile != "banister_b167" {
+	if v.MaxHR != nil && (*v.MaxHR < MinMaxHR || *v.MaxHR > MaxMaxHR) || v.SleepBaseNeed < MinSleepBaseNeed || v.SleepBaseNeed > MaxSleepBaseNeed || v.TrimpProfile != TrimpB192 && v.TrimpProfile != TrimpB167 {
 		return ErrInvalid
 	}
 	for _, key := range weekKeys {
@@ -123,29 +146,68 @@ func (v Values) Validate() error {
 			return ErrInvalid
 		}
 	}
-	return nil
+	return v.validateProfile()
 }
 
-func (f File) Set(key, value string) (Values, error) {
+// Update reads and saves the latest config under the same lock used by all writers.
+func (f File) Update(ctx context.Context, change func(*Values) error) (Values, error) {
+	unlock, err := secure.Lock(ctx, filepath.Dir(f.Path), "config.lock")
+	if err != nil {
+		return Defaults(), err
+	}
+	defer unlock()
 	values, err := f.Load()
 	if err != nil {
 		return values, err
 	}
-	switch key {
-	case "max_hr_override_bpm":
-		if value == "null" {
-			values.MaxHR = nil
-		} else {
-			n, err := strconv.Atoi(value)
-			if err != nil {
-				return values, ErrInvalid
-			}
-			values.MaxHR = &n
+	if err := change(&values); err != nil {
+		if errors.Is(err, errUnchanged) {
+			return values, nil
 		}
+		return values, err
+	}
+	if err := values.Validate(); err != nil {
+		return values, err
+	}
+	return values, f.save(values)
+}
+
+func (f File) Set(ctx context.Context, key, value string, year int) (Values, error) {
+	if value == "null" && (key == "sex" || key == "birth_year" || key == "max_hr_override_bpm") {
+		return f.Unset(ctx, key)
+	}
+	return f.Update(ctx, func(values *Values) error {
+		if err := values.set(key, value, year); err != nil {
+			return err
+		}
+		if isProfileKey(key) {
+			values.ProfileSources[key] = SourceConfig
+		}
+		return nil
+	})
+}
+
+func (values *Values) set(key, value string, year int) error {
+	switch key {
+	case "sex":
+		values.Sex = &value
+	case "birth_year":
+		n, err := strconv.Atoi(value)
+		min, max := BirthYearRange(year)
+		if err != nil || n < min || n > max {
+			return ErrInvalid
+		}
+		values.BirthYear = &n
+	case "max_hr_override_bpm":
+		n, err := strconv.Atoi(value)
+		if err != nil {
+			return ErrInvalid
+		}
+		values.MaxHR = &n
 	case "sleep_base_need_minutes":
 		n, err := strconv.Atoi(value)
 		if err != nil {
-			return values, ErrInvalid
+			return ErrInvalid
 		}
 		values.SleepBaseNeed = n
 	case "trimp_profile":
@@ -157,56 +219,77 @@ func (f File) Set(key, value string) (Values, error) {
 		if value != "null" {
 			values.WakeTarget = &value
 		}
+	case "host_name":
+		if value == "null" {
+			values.HostName = nil
+			break
+		}
+		name, ok := hostname.Clean(value)
+		if !ok {
+			return ErrInvalid
+		}
+		values.HostName = &name
 	case "week_sleep_minutes", "week_sleep_nights", "week_activity_minutes", "week_strength_days":
 		n, err := strconv.Atoi(value)
 		if err != nil {
-			return values, ErrInvalid
+			return ErrInvalid
 		}
 		*weekKeys[key].field(&values.Week) = n
 	default:
 		source, ok := strings.CutPrefix(key, "sport_alias.")
 		if !ok {
-			return values, ErrInvalid
+			return ErrInvalid
 		}
 		values.SportAliases[source] = value
 	}
-	if err := values.Validate(); err != nil {
-		return values, err
-	}
-	return values, f.save(values)
+	return nil
 }
 
-func (f File) Unset(key string) (Values, error) {
+func (f File) Unset(ctx context.Context, key string) (Values, error) {
+	return f.Update(ctx, func(values *Values) error { return values.unset(key) })
+}
+
+func (values *Values) unset(key string) error {
 	if source, ok := strings.CutPrefix(key, "sport_alias."); ok {
 		if !aliasSource.MatchString(source) {
-			return Defaults(), ErrInvalid
-		}
-		values, err := f.Load()
-		if err != nil {
-			return values, err
+			return ErrInvalid
 		}
 		if _, exists := values.SportAliases[source]; !exists {
-			return values, nil
+			return errUnchanged
 		}
 		delete(values.SportAliases, source)
-		return values, f.save(values)
+		return nil
 	}
+	defaults := Defaults()
 	switch key {
+	case "profile":
+		clear(values.ProfileSources)
+		values.ProfileConfirmedAt = nil
+	case "sex":
+		values.Sex = nil
+	case "birth_year":
+		values.BirthYear = nil
 	case "max_hr_override_bpm":
-		return f.Set(key, "null")
+		values.MaxHR = nil
 	case "sleep_base_need_minutes":
-		return f.Set(key, "450")
+		values.SleepBaseNeed = defaults.SleepBaseNeed
 	case "trimp_profile":
-		return f.Set(key, "banister_b192")
+		values.TrimpProfile = defaults.TrimpProfile
 	case "strain_intent":
-		return f.Set(key, "maintain")
+		values.StrainIntent = defaults.StrainIntent
 	case "wake_target":
-		return f.Set(key, "null")
+		values.WakeTarget = nil
+	case "host_name":
+		values.HostName = nil
+	default:
+		week, ok := weekKeys[key]
+		if !ok {
+			return ErrInvalid
+		}
+		*week.field(&values.Week) = week.fallback
 	}
-	if week, ok := weekKeys[key]; ok {
-		return f.Set(key, strconv.Itoa(week.fallback))
-	}
-	return Defaults(), ErrInvalid
+	delete(values.ProfileSources, key)
+	return nil
 }
 
 func (f File) save(values Values) error {
@@ -219,7 +302,13 @@ func (f File) save(values Values) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return errors.New("cannot replace configuration")
 	}
-	b, err := json.Marshal(values)
+	b, err := json.Marshal(struct {
+		Values
+		Sex                *string           `json:"sex,omitempty"`
+		BirthYear          *int              `json:"birth_year,omitempty"`
+		ProfileSources     map[string]string `json:"profile_sources,omitempty"`
+		ProfileConfirmedAt *time.Time        `json:"profile_confirmed_at,omitempty"`
+	}{values, values.Sex, values.BirthYear, values.ProfileSources, values.ProfileConfirmedAt})
 	if err != nil {
 		return err
 	}

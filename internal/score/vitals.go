@@ -20,9 +20,9 @@ type VitalInput struct {
 	Baseline []float64
 }
 type NightInput struct {
-	HRV, NonREMHR, RR, SpO2 VitalInput
-	Temp                    *TemperatureInput
-	TempStatus              string
+	HRV, NonREMHR, RR, SpO2, RHR VitalInput
+	Temp                         *TemperatureInput
+	TempStatus                   string
 }
 
 func (e *Engine) Vitals(date string) Vitals {
@@ -104,6 +104,7 @@ func (e *Engine) nightInput(date string) NightInput {
 	return NightInput{
 		HRV: metric("daily-heart-rate-variability"), NonREMHR: metric(nonREMHRMetric),
 		RR: metric("daily-respiratory-rate"), SpO2: metric("daily-oxygen-saturation"),
+		RHR:  metric("daily-resting-heart-rate"),
 		Temp: e.temperature(date), TempStatus: status,
 	}
 }
@@ -121,6 +122,7 @@ func night(in NightInput) Vitals {
 		{"non_rem_hr", "bpm", in.NonREMHR, SDFloorNonREMHR, 0, false},
 		{"respiratory_rate", "breaths_per_minute", in.RR, SDFloorRespRate, 1, false},
 		{"spo2", "percent", in.SpO2, SDFloorSpO2, spo2Places, false},
+		{"resting_hr", "bpm", in.RHR, SDFloorRestingHR, 0, false},
 	} {
 		value, status := m.input.Value, m.input.Status
 		sample := stats(m.input.Baseline, m.floor, m.log)
@@ -152,14 +154,18 @@ func night(in NightInput) Vitals {
 		}
 	}
 	out.Metrics["skin_temp_deviation"] = v
-	for _, key := range []string{"hrv_rmssd", "non_rem_hr", "respiratory_rate", "spo2", "skin_temp_deviation"} {
+	for _, key := range []string{"hrv_rmssd", "non_rem_hr", "respiratory_rate", "spo2", "skin_temp_deviation", "resting_hr"} {
 		v := out.Metrics[key]
 		if v.Position == nil {
 			continue
 		}
 		if *v.Position == "above" || *v.Position == "below" {
 			out.Outside = append(out.Outside, key)
-			if (key == "hrv_rmssd" || key == "spo2") && *v.Position == "below" || (key == "non_rem_hr" || key == "respiratory_rate" || key == "skin_temp_deviation") && *v.Position == "above" {
+			adverse := "above"
+			if key == "hrv_rmssd" || key == "spo2" {
+				adverse = "below"
+			}
+			if *v.Position == adverse {
 				out.Adverse = append(out.Adverse, key)
 			}
 		}
@@ -181,6 +187,9 @@ func withAttention(tonight Vitals, before []Vitals) Vitals {
 	tonight.Persistent = []string{}
 	if len(before) >= VitalAttentionNights-1 {
 		for _, key := range tonight.Adverse {
+			if key == "resting_hr" {
+				continue
+			}
 			persistent := true
 			for _, v := range before[:VitalAttentionNights-1] {
 				persistent = persistent && slices.Contains(v.Adverse, key)
@@ -266,27 +275,11 @@ func (e *Engine) Activity(date string) map[string]Metric {
 	}
 	return out
 }
-func (e *Engine) VO2(date string) VO2Max {
-	out := VO2Max{Unit: "ml_per_kg_min", Status: "missing", Reason: ptr("no_data")}
-	for k := 0; k <= 30; k++ {
-		day := e.add(date, -k)
-		for _, p := range e.points["daily-vo2-max"][day] {
-			v := p.point.VO2
-			if v != nil && v.VO2 != nil {
-				return VO2Max{Value: rounded(number(v.VO2), 1), Unit: out.Unit, Date: &day, Level: text(v.Level), Estimated: v.Estimated, Status: "available"}
-			}
-		}
-	}
-	return out
-}
 func (e *Engine) ProviderTimezone() *string {
-	var settings struct {
-		Zone string `json:"timeZone"`
-	}
-	if e.State.User["settings"].Status != "ok" || json.Unmarshal(e.State.User["settings"].Body, &settings) != nil {
+	if e.provider == nil {
 		return nil
 	}
-	return text(settings.Zone)
+	return ptr(e.provider.Name())
 }
 func (e *Engine) Flags(date string, v Vitals) []Flag {
 	spo2, _ := e.metric(date, "daily-oxygen-saturation")
@@ -306,13 +299,13 @@ func (e *Engine) Flags(date string, v Vitals) []Flag {
 		add("device_battery_low", "info", "Tracker battery is low.")
 	}
 	if e.freshness.CollectorStale {
-		add("collector_stale", "attention", "The Mac has not collected new data recently.")
+		add("collector_stale", "attention", "ghoops has not collected new data recently.")
 	}
 	if e.freshness.DeviceStale != nil && *e.freshness.DeviceStale {
 		add("device_sync_stale", "info", "The tracker has not synced to the Fitbit app recently.")
 	}
-	if zone := e.ProviderTimezone(); zone != nil && *zone != "Europe/London" {
-		add("provider_timezone_mismatch", "attention", "Your Google Health timezone is not Europe/London, so daily dates may not align.")
+	if zone := e.ProviderTimezone(); zone != nil && *zone != e.calendar.Name() {
+		add("provider_timezone_mismatch", "attention", fmt.Sprintf("Google Health uses %s, but ghoops dates your data in %s, so a night may be paired with another day's readings. If you've moved, run ghoops timezone set %s on your Mac.", *zone, e.calendar.Name(), *zone))
 	}
 	return out
 }

@@ -20,6 +20,7 @@ public struct Status: Codable, Sendable {
     public var providerTimezone: String?
     public var server: ServerVersion
     public var editLimits: EditLimits?
+    public var profile: Profile?
 }
 
 public struct AuthStatus: Codable, Sendable {
@@ -101,4 +102,5 @@ public struct ServerVersion: Codable, Sendable {
     public var version: String
     public var revision: String
     public var profileId: String?
+    public var hostName: String?
 }

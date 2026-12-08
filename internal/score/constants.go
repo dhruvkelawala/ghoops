@@ -9,6 +9,11 @@ const (
 	HRVTrendMinNights         = 4
 	HRVTrendBandSD            = 1.0
 	HRVTrendMinBaseline       = 14
+	VO2Factor                 = 15.3
+	VO2FactorFemale           = 14.5
+	VO2RestingDays            = 14
+	VO2RestingMinDays         = 7
+	VO2TypicalError           = 6.7
 	StageTypicalNights        = 30
 	StageTypicalMinNights     = 7
 	StageTypicalLowQuantile   = 0.25
@@ -18,7 +23,7 @@ const (
 	ComparisonSteadySD        = 0.5
 	WorkoutComparisonDays     = 90
 	WorkoutComparisonMin      = 3
-	Version                   = "3.1.0"
+	Version                   = "3.4.0"
 	BaselineWindowDays        = 42
 	BaselineMaxValues         = 28
 	BaselineMinValues         = 7
@@ -62,6 +67,7 @@ const (
 	RecordedHiddenOverlap     = 0.5
 	PeakMinuteRank            = 2
 	HRRFloor                  = 0.30
+	HRRBelowFactor            = 0.15
 	StrainK                   = 10.0
 	StrainTrimpCap            = 700.0
 	CoverageHigh              = 0.80
@@ -89,6 +95,28 @@ const (
 	CollectorStaleMinutes     = 90
 	DeviceStaleMinutes        = 360
 )
+
+// VO2Norms holds the FRIEND 2022 treadmill percentiles by sex and age decade.
+var VO2Norms = map[string]map[int]VO2LevelEdges{
+	"male": {
+		20: {35.2, 46.5, 54.5},
+		30: {29.8, 39.7, 50.0},
+		40: {26.7, 35.3, 45.2},
+		50: {22.2, 29.2, 38.3},
+		60: {18.5, 24.6, 32.0},
+		70: {15.9, 20.6, 25.9},
+		80: {14.8, 17.6, 21.4},
+	},
+	"female": {
+		20: {27.2, 36.6, 44.8},
+		30: {21.9, 28.3, 37.0},
+		40: {19.7, 25.7, 33.0},
+		50: {18.5, 22.9, 28.4},
+		60: {15.4, 19.6, 24.3},
+		70: {14.0, 17.2, 20.8},
+		80: {12.6, 15.4, 18.4},
+	},
+}
 
 const (
 	StrainTargetBase            = 6.0

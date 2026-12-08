@@ -455,6 +455,13 @@ enum Goop {
         case valueLiveStat
         case valueLiveActivityHR
         case valueIsland
+        case scoreWidgetHero
+        case scoreWidgetRow
+        case scoreWidgetList
+        case valueWidgetSide
+        case valueLockHero
+        case valueLockTime
+        case valueIslandHR
 
         var modifier: GoopTextStyle {
             switch self {
@@ -531,6 +538,13 @@ enum Goop {
             case .valueLiveStat: GoopTextStyle(size: 22, weight: 750, sofia: true, tracking: 0, cap: 1, lineHeight: nil)
             case .valueLiveActivityHR: GoopTextStyle(size: 40, weight: 750, sofia: true, tracking: 0, cap: 1, lineHeight: nil)
             case .valueIsland: GoopTextStyle(size: 18, weight: 750, sofia: true, tracking: 0, cap: 1, lineHeight: nil)
+            case .scoreWidgetHero: GoopTextStyle(size: 42, weight: 750, sofia: true, tracking: 0, cap: 1, lineHeight: nil)
+            case .scoreWidgetRow: GoopTextStyle(size: 28, weight: 750, sofia: true, tracking: 0, cap: 1, lineHeight: nil)
+            case .scoreWidgetList: GoopTextStyle(size: 22, weight: 750, sofia: true, tracking: 0, cap: 1, lineHeight: nil)
+            case .valueWidgetSide: GoopTextStyle(size: 20, weight: 750, sofia: true, tracking: 0, cap: 1, lineHeight: nil)
+            case .valueLockHero: GoopTextStyle(size: 22, weight: 750, sofia: true, tracking: 0, cap: 1, lineHeight: nil)
+            case .valueLockTime: GoopTextStyle(size: 12, weight: 750, sofia: true, tracking: 0, cap: 1, lineHeight: nil)
+            case .valueIslandHR: GoopTextStyle(size: 30, weight: 750, sofia: true, tracking: 0, cap: 1, lineHeight: nil)
             }
         }
     }

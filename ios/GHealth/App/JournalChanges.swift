@@ -13,6 +13,17 @@ extension AppModel {
         !stagedJournalChanges.isEmpty || pending.contains { $0.kind == .journal }
     }
 
+    func openJournal(date: String? = nil) {
+        guard let journal else { return }
+        if let date {
+            journalSheetDate = date
+            return
+        }
+        let oldest = JournalSheet.oldestEditableDate(journal: journal, limits: editLimits)
+        let candidate = JournalText.openingDay(at: isFixture ? now : .now, defaultDate: journal.defaultDate)
+        journalSheetDate = max(oldest, min(journal.defaultDate, candidate))
+    }
+
     func tapJournal(_ date: String, key: String) {
         guard let journal, let stored = serverCached?.snapshot.journal else { return }
         let isOn = journal.entry(on: date)?.answers[key] != true

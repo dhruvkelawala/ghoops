@@ -48,15 +48,30 @@ struct GoopHomeHeader: View {
     var batteryGround: Color? = nil
     var select: (String) -> Void
     var more: () -> Void
+    var journal: (() -> Void)? = nil
     var body: some View {
         ZStack {
             GoopDateControl(date: date, defaultDate: defaultDate, oldestDate: oldestDate, select: select)
             HStack {
-                Button(action: more) {
-                    GoopSymbol(name: "person.crop.circle.fill", size: 28, color: Goop.Color.avatar)
-                        .frame(width: 28, height: 44).contentShape(Rectangle().inset(by: -8))
+                if let journal {
+                    Button(action: journal) {
+                        ZStack {
+                            Circle().fill(Goop.Color.dateOuter)
+                            GoopSymbol(name: "book.closed", size: 14, color: Goop.Color.text1, weight: .medium)
+                        }
+                        .frame(width: 32, height: 32)
+                        .frame(width: 32, height: 44)
+                        .contentShape(Rectangle().inset(by: -8))
+                    }
+                    .accessibilityLabel("Journal")
+                    .accessibilityIdentifier("journal-button")
+                } else {
+                    Button(action: more) {
+                        GoopSymbol(name: "person.crop.circle.fill", size: 28, color: Goop.Color.avatar)
+                            .frame(width: 28, height: 44).contentShape(Rectangle().inset(by: -8))
+                    }
+                    .accessibilityLabel("More and settings")
                 }
-                .accessibilityLabel("More and settings")
                 Spacer()
                 if let battery {
                     HStack(spacing: 7) {
@@ -74,7 +89,7 @@ struct GoopHomeHeader: View {
                 } else { Color.clear.frame(width: 28) }
             }
             .background(alignment: .leading) {
-                if let avatarGround { avatarFade(avatarGround).frame(width: 28, height: 44) }
+                if let avatarGround { avatarFade(avatarGround).frame(width: journal == nil ? 28 : 32, height: 44) }
             }
             .allowsHitTesting(true)
         }.frame(height: Self.rowHeight).padding(.horizontal, 20).padding(.top, Self.topPadding).buttonStyle(.plain)
@@ -286,8 +301,9 @@ struct GoopFullState: View {
 }
 
 struct GoopLoading: View {
+    @Environment(AppModel.self) private var model
     var body: some View {
-        VStack(spacing: 12) { ProgressView().tint(Goop.Color.text2); Text("Loading from your Mac").goop(.bodySmall).foregroundStyle(Goop.Color.text2) }.frame(maxWidth: .infinity, minHeight: 120)
+        VStack(spacing: 12) { ProgressView().tint(Goop.Color.text2); Text("Loading from \(model.hostName.phrase)").goop(.bodySmall).foregroundStyle(Goop.Color.text2) }.frame(maxWidth: .infinity, minHeight: 120)
     }
 }
 

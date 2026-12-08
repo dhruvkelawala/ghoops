@@ -4,6 +4,16 @@ This is an early release. So far, only the author runs ghoops.
 
 ghoops collects Fitbit and Pixel Watch data through the Google Health API and stores it encrypted on your Mac. The Mac estimates Recovery, Strain and Sleep performance from that data. An iPhone app and its widgets show your scores over Tailscale. The scores are estimates for personal use. [How scores are calculated](docs/v2/scores.md)
 
+## What it includes
+
+- **Daily scores:** Recovery, all-day Day Strain (counting light movement as well as workouts) and Sleep performance, computed on your Mac from your own baselines.
+- **Health Monitor:** overnight vitals against your typical ranges, Fitbit resting heart rate and VO2 max (Cardio Fitness).
+- **Trends and review:** 7-day, 30-day, 6-month and 1-year Trends, plus Week in Review.
+- **Journal and reminders:** the Journal Moons sheet with an 11-habit catalogue to see what moves your Recovery, and an optional bedtime reminder.
+- **Workouts and editing:** live heart-rate tracking, Live Activities, an idle-workout reminder ("Still working out?") and editing for activities and sleep.
+- **Widgets:** small, medium and large Home Screen widgets and Lock Screen widgets in the Ridge style.
+- **Profile and time zones:** a first-run Profile sheet that can read your year of birth and sex from Apple Health, and reporting time zones kept consistent across your Mac and iPhone.
+
 ## Requirements
 
 - A Mac with an unlocked login Keychain, Xcode 27.2 and Apple's command-line tools.
@@ -56,7 +66,9 @@ ghoops schedule install
 ghoops schedule status
 ```
 
-The first command imports data. The schedule starts the local server and runs collection at login and every 30 minutes while your Mac is awake and you are logged in. After a reboot, log in to resume collection.
+The first collect uses the time zone in your Google Health settings. If Google cannot provide a zone, run `ghoops timezone set <Area/City>` before collecting. Use `ghoops timezone show` to check the store's setting.
+
+The schedule starts the local server and runs collection at login and every 30 minutes while your Mac is awake and you are logged in. After a reboot, log in to resume collection.
 
 ## Tailscale and pairing
 
@@ -83,27 +95,30 @@ make ios-project
 open ios/GHealth.xcodeproj
 ```
 
-In Xcode, use automatic signing with your team for the app and widgets. Connect your iPhone, select it as the destination for the **GHealth** scheme and click **Run**. Enable Developer Mode on the iPhone if prompted.
+In Xcode, use automatic signing with your team for the app and widgets. The app target (`<bundle ID prefix>.app`) uses the **HealthKit**, **App Groups** and **Keychain Sharing** capabilities; HealthKit is read-only for date of birth and sex on the Profile sheet. The widget target (`<bundle ID prefix>.app.widgets`) uses **App Groups** and **Keychain Sharing** only. Automatic signing registers these capabilities on your App ID for both free Apple IDs and paid Apple Developer Program accounts. If you manage App IDs or provisioning profiles manually, enable **HealthKit** and **App Groups** on `<bundle ID prefix>.app` before building. If you built ghoops before HealthKit was added, rebuild from Xcode with automatic signing so Xcode updates your App ID and profile.
 
-Run `ghoops pair` on the Mac. In ghoops on the iPhone, tap **Scan Code** and scan the QR, or paste the line printed below it. Check the Mac's address, then tap **Pair with this Mac**. When the six-digit code matches on both screens, type `y` on the Mac. Today loads your available scores.
+Connect your iPhone, select it as the destination for the **GHealth** scheme and click **Run**. Enable Developer Mode on the iPhone if prompted.
+
+Run `ghoops pair` on the Mac. In ghoops on the iPhone, tap **Scan Code** and scan the QR, or paste the line printed below it. Check the address, then tap **Pair with this address**. When the six-digit code matches on both screens, type `y` on the Mac. Today loads your available scores.
 
 Use **More › Pair Again** to pair an already paired iPhone. On the Mac, `ghoops pair devices` lists pairings and `ghoops pair revoke <device-id>` removes one. You can add ghoops widgets from the iPhone's widget gallery.
 
-**More › Unpair** clears the phone's saved scores and pairing. If workouts are waiting for the Mac, you can keep or delete them. Kept workouts wait until you pair with that Mac again.
+**More › Unpair** clears the phone's saved scores and pairing. If workouts are waiting for the host, you can keep or delete them. Kept workouts wait until you pair with that host again.
 
 ## Set your profile
 
-ghoops reads your age from your Fitbit profile when it is available. If you know your maximum heart rate, you can enter it in beats per minute. Replace `<bpm>` with your value.
+The first time ghoops opens after pairing, it shows a **Profile** sheet over Today. It asks for two things: your sex, which picks the baselines Strain and VO2 max use, and your year of birth, which sets your estimated maximum heart rate. **Fill from Apple Health** can fill both if you allow it. ghoops sends only your sex and the year to your host. Under them, the sheet shows the maximum heart rate and base sleep need your host works out. You can replace either with your own value. Tap **Save profile** to keep it. To change it later, open **More › You › Profile**.
+
+You can also set the same values on the host. Replace each `<…>` with your value.
 
 ```sh
+ghoops config set sex '<female|male|not_stated>'
+ghoops config set birth_year '<year>'
 ghoops config set max_hr_override_bpm '<bpm>'
+ghoops config set sleep_base_need_minutes '<minutes>'
 ```
 
-Strain uses the male-derived TRIMP profile `banister_b192` by default. To use the female-derived profile, run this command.
-
-```sh
-ghoops config set trimp_profile banister_b167
-```
+Until you set your sex, Strain uses the male-derived TRIMP profile `banister_b192`. Run `ghoops config set trimp_profile banister_b167` to change that fallback; a sex you set takes priority over it.
 
 ## If sign-in stops
 
@@ -116,7 +131,7 @@ ghoops collect
 
 ## Known limits
 
-- Scores and history use London dates.
+- The Mac and iPhone show dates and clock times in your store's reporting time zone (set on first collect or with `ghoops timezone set <Area/City>`), so your history stays fixed when you travel. If Google Health reports a different zone, **More** shows a notice.
 - Google OAuth Testing mode may require `ghoops auth login` again as often as once a week. Your collected data stays on disk.
 - With a free Apple ID, rebuild and reinstall the app from Xcode every 7 days. The paid Apple Developer Program removes the weekly rebuild.
 - ghoops supports one Google account per Mac.
@@ -124,7 +139,7 @@ ghoops collect
 
 ## Assistants
 
-Use `ghoops --json brief` for a local summary. It reports statuses and bands by default. Check for schema version 2 and `freshness.collector_stale`. When a score is empty, report its status and reason. Include the response's note that the scores are estimates. [JSON contract](docs/v2/contract.md)
+Use `ghoops --json brief` for a local summary. It reports statuses and bands by default. Check for schema version 3 and `freshness.collector_stale`. When a score is empty, report its status and reason. Include the response's note that the scores are estimates. [JSON contract](docs/v2/contract.md)
 
 ## Privacy
 

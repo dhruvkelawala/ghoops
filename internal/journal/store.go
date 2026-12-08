@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/dhruvkelawala/ghoops/internal/secure"
+	"github.com/dhruvkelawala/ghoops/internal/store2"
+	"github.com/dhruvkelawala/ghoops/internal/zone"
 )
 
 // FileName is the encrypted journal beside activities-v2.enc.
@@ -29,8 +31,9 @@ var ErrCapacity = errors.New("journal file exceeds capacity")
 
 // Store reads and writes journal-v2.enc with the activities envelope and Keychain key.
 type Store struct {
-	Dir   string
-	Vault secure.Vault
+	Dir      string
+	Vault    secure.Vault
+	Timezone string
 }
 
 // Load returns the book; a missing file is the defaults with no entries.
@@ -126,11 +129,11 @@ func (s Store) Put(ctx context.Context, date string, now time.Time, condition Pr
 			return nil, ErrChanged
 		}
 	}
-	london, err := time.LoadLocation("Europe/London")
+	calendar, err := s.calendar()
 	if err != nil {
 		return nil, err
 	}
-	localNow := now.In(london)
+	today := calendar.Today(now)
 	entries := []Entry{}
 	for _, entry := range book.Entries {
 		if entry.Date != date {
@@ -142,12 +145,12 @@ func (s Store) Put(ctx context.Context, date string, now time.Time, condition Pr
 		entry = &Entry{Date: date, Answers: answers, UpdatedAt: now.UTC().Truncate(time.Second)}
 		entries = append(entries, *entry)
 		if book.StartedOn == nil {
-			startedOn := max(date, localNow.AddDate(0, 0, -1).Format(time.DateOnly))
+			startedOn := max(date, calendar.Add(today, -1))
 			book.StartedOn = &startedOn
 		}
 	}
 	book.Entries = entries
-	return entry, s.save(book, localNow)
+	return entry, s.save(book, calendar.Add(today, -RetentionDays))
 }
 
 // SetBehaviours stores the enabled set; nil means the defaults.
@@ -161,11 +164,11 @@ func (s Store) SetBehaviours(ctx context.Context, keys []string, now time.Time) 
 	if err != nil {
 		return Book{}, err
 	}
-	london, err := time.LoadLocation("Europe/London")
+	calendar, err := s.calendar()
 	if err != nil {
 		return Book{}, err
 	}
-	localNow := now.In(london)
+	today := calendar.Today(now)
 	previouslyEnabled := make(map[string]bool)
 	for _, behaviour := range book.Enabled() {
 		previouslyEnabled[behaviour.Key] = true
@@ -176,14 +179,17 @@ func (s Store) SetBehaviours(ctx context.Context, keys []string, now time.Time) 
 			if book.EnabledSince == nil {
 				book.EnabledSince = make(map[string]string)
 			}
-			book.EnabledSince[behaviour.Key] = localNow.AddDate(0, 0, -1).Format(time.DateOnly)
+			book.EnabledSince[behaviour.Key] = calendar.Add(today, -1)
 		}
 	}
-	return book, s.save(book, localNow)
+	return book, s.save(book, calendar.Add(today, -RetentionDays))
 }
 
-func (s Store) save(book Book, localNow time.Time) error {
-	oldest := localNow.AddDate(0, 0, -RetentionDays).Format(time.DateOnly)
+func (s Store) calendar() (zone.Calendar, error) {
+	return zone.New((store2.State2{Timezone: s.Timezone}).ReportingTimezone())
+}
+
+func (s Store) save(book Book, oldest string) error {
 	kept := []Entry{}
 	for _, entry := range book.Entries {
 		if entry.Date >= oldest {

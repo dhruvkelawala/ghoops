@@ -23,7 +23,7 @@ struct RecoveryScreen: View {
                 } else { GoopDayPlaceholder().frame(minHeight: 279) }
             }.padding(.horizontal, 16).padding(.top, 26)
             if let recovery {
-                GoopInsightCard(text: Insights.recovery(recovery, pending: pending.contains("recovery"), constants: bundle?.day.scoreConstants), actionTitle: "BREAK DOWN MY RECOVERY") { info = true }.padding(.horizontal, 16).padding(.top, 12)
+                GoopInsightCard(text: Insights.recovery(recovery, pending: pending.contains("recovery"), constants: bundle?.day.scoreConstants, host: model.hostName), actionTitle: "BREAK DOWN MY RECOVERY") { info = true }.padding(.horizontal, 16).padding(.top, 12)
                 if recovery.calibrating || recovery.reason == .insufficientBaseline {
                     GoopCard {
                         Text("CALIBRATING").goop(.labelCard)
@@ -34,12 +34,22 @@ struct RecoveryScreen: View {
                 GoopCard { GoopDayPlaceholder() }.padding(.horizontal, 16).padding(.top, 12)
             }
             if let journal = model.journal, journal.covers(JournalText.journalDate(forRecovery: model.selectedDate)) {
-                JournalSection(journal: journal, recoveryDate: model.selectedDate).padding(.horizontal, 16).padding(.top, 30)
+                let date = JournalText.journalDate(forRecovery: model.selectedDate)
+                let answers = journal.entry(on: date)?.answers ?? [:]
+                let count = journal.behaviours.count { answers[$0.key] == true }
+                Button { model.openJournal(date: date) } label: {
+                    GoopRow("JOURNAL", note: JournalText.recoveryNote(count), disclosure: .push) { EmptyView() }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Journal")
+                .accessibilityValue(JournalText.recoveryNote(count))
+                .accessibilityIdentifier("recovery-journal")
+                .padding(.horizontal, 16).padding(.top, 12)
             }
             GoopWeeklySection(metric: .recovery)
         }.sheet(isPresented: $info) {
             if case .loaded(let bundle) = model.bundles[model.selectedDate] { RecoveryInfo(day: bundle.day, pending: pending.contains("recovery")) }
-            else { GoopSheet(title: "RECOVERY") { GoopPlaceholder(text: "Needs a connection to your Mac") } }
+            else { GoopSheet(title: "RECOVERY") { GoopPlaceholder(text: "Needs a connection to \(model.hostName.phrase)") } }
         }
     }
     private func contributor(_ metric: TrendMetricKey, value: Double?, day: Day?) -> some View {
@@ -68,6 +78,7 @@ private struct RecoveryCalibration: View {
 }
 
 private struct RecoveryInfo: View {
+    @Environment(AppModel.self) private var model
     let day: Day
     var pending = false
     private var recovery: Recovery { day.recovery }
@@ -77,7 +88,7 @@ private struct RecoveryInfo: View {
                 GoopSheetSection(title: "Breakdown") {
                     VStack(alignment: .leading, spacing: 10) {
                         GoopBreakdown {
-                            ForEach(RecoveryExplain.base(recovery), id: \.id) { line in
+                            ForEach(RecoveryExplain.base(recovery, host: model.hostName), id: \.id) { line in
                                 let waiting = pending && ["recovery-sleep", "recovery-inputs"].contains(line.id)
                                 GoopBreakdownRow(label: line.label, note: waiting ? nil : line.note, value: waiting ? "—" : line.value, identifier: line.id)
                             }

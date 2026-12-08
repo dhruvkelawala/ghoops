@@ -32,7 +32,7 @@ func (a *app) sleepCommand(ctx context.Context, args []string) error {
 	}
 	store := activities.Store{Dir: a.dir, Vault: a.store.Vault}
 	response := func(edit *activities.SleepEdit) error {
-		return a.emit(v2report.SleepEditResponse{Envelope: v2report.CommandEnvelope("sleep_edit", a.now), Date: date, SleepEdit: edit})
+		return a.emit(v2report.SleepEditResponse{Envelope: a.commandEnvelope("sleep_edit"), Date: date, SleepEdit: edit})
 	}
 	if args[0] == "restore" {
 		if err := store.DeleteSleepEdit(ctx, date, a.now); err != nil {
@@ -77,7 +77,7 @@ func (a *app) sleepCommand(ctx context.Context, args []string) error {
 		return a.emit(struct {
 			v2report.Envelope
 			SleepEdits []row `json:"sleep_edits"`
-		}{v2report.CommandEnvelope("sleep_edits", a.now), rows})
+		}{a.commandEnvelope("sleep_edits"), rows})
 	}
 	given := map[string]bool{}
 	f.Visit(func(f *flag.Flag) { given[f.Name] = true })

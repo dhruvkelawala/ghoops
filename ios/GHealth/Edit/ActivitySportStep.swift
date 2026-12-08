@@ -2,6 +2,7 @@ import SwiftUI
 import GHealthCore
 
 struct ActivitySportStep: View {
+    @Environment(AppModel.self) private var model
     @Binding var selection: String?
     var workout: Workout? = nil
     var currentSport: String? = nil
@@ -34,7 +35,7 @@ struct ActivitySportStep: View {
             GoopSectionLabel(title: "ALL ACTIVITIES").padding(.top, recent.isEmpty ? 18 : 16).padding(.bottom, 6)
             ForEach(ActivitySport.all.filter { !recent.contains($0.id) }) { row($0.id, recent: false) }
             if let original = workout?.original, workout?.kind == "recorded", let type = original.exerciseType, type != selection, aliases[type] == nil {
-                (Text("Your band logs this as \(original.displayName ?? name(type)). To show every band \(original.displayName ?? name(type)) as \(name(selection)), set it once on your Mac with ") + Text("ghoops config").foregroundColor(Goop.Color.textSoft) + Text("."))
+                (Text("Your band logs this as \(original.displayName ?? name(type)). To show every band \(original.displayName ?? name(type)) as \(name(selection)), set it once on \(model.hostName.phrase) with ") + Text("ghoops config").foregroundColor(Goop.Color.textSoft) + Text("."))
                     .goop(.bodySmall).foregroundStyle(Goop.Color.iconMuted).padding(.top, 18).frame(maxWidth: .infinity, alignment: .leading)
             }
         }

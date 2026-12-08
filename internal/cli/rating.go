@@ -34,7 +34,7 @@ func (a *app) rateActivity(ctx context.Context, args []string) error {
 		if err := store.DeleteRating(ctx, *id, a.now); err != nil {
 			return v2report.EditError(err)
 		}
-		return a.emit(v2report.RatingResponse{Envelope: v2report.CommandEnvelope("rating", a.now), ID: *id})
+		return a.emit(v2report.RatingResponse{Envelope: a.commandEnvelope("rating"), ID: *id})
 	}
 	n, err := strconv.Atoi(*value)
 	if err != nil {
@@ -69,5 +69,5 @@ func (a *app) rateActivity(ctx context.Context, args []string) error {
 	if err != nil {
 		return v2report.EditError(err)
 	}
-	return a.emit(v2report.RatingResponse{Envelope: v2report.CommandEnvelope("rating", a.now), ID: *id, Rating: stored})
+	return a.emit(v2report.RatingResponse{Envelope: a.commandEnvelope("rating"), ID: *id, Rating: stored})
 }

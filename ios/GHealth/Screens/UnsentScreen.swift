@@ -52,16 +52,21 @@ struct UnsentScreen: View {
     }
 
     private func group(_ rows: [LocalActivity], index: Int) -> some View {
-        let name = rows[0].mac?.name
+        let name = HostName.pairing(rows[0].mac?.name).name
         return VStack(alignment: .leading, spacing: 8) {
-            GoopSectionLabel(title: name.map { "SAVED FOR \($0.uppercased())" } ?? "SAVED BEFORE THIS UPDATE")
+            // A host name is never set in capitals (The Host-Name Rule, host-name-spec §9.2), so it goes in a sentence.
+            if let name {
+                Text("Saved for \(name).").goop(.body).fixedSize(horizontal: false, vertical: true)
+            } else {
+                GoopSectionLabel(title: "SAVED BEFORE THIS UPDATE")
+            }
             ForEach(rows.reversed()) { row in
                 GoopRow(ActivitySport.sport(row.upload.exerciseType).name.uppercased(), value: dateAndTime(row.upload))
             }
-            Text(name.map { "Sent when this iPhone is paired with \($0) again." } ?? "ghoops can't tell which Mac these were saved for.")
+            Text(name.map { "Sent when this iPhone is paired with \($0) again." } ?? "ghoops can't tell where these were meant to go.")
                 .goop(.bodySmall).foregroundStyle(Goop.Color.text2)
-            if let current = model.activity.mac?.name {
-                GoopButton(title: "SEND TO \(current.uppercased())", role: .outline, identifier: "unsent-send-\(index)") {
+            if model.activity.mac?.name != nil {
+                GoopButton(title: "SEND NOW", role: .outline, identifier: "unsent-send-\(index)") {
                     update { await model.activity.adoptHeld(Set(rows.map(\.id))) }
                 }
             }
@@ -75,7 +80,7 @@ struct UnsentScreen: View {
 
     private func discardMessage(_ count: Int) -> String {
         let activities = count == 1 ? "activity is" : "activities are"
-        return "\(count) \(activities) deleted from this iPhone. Nothing changes on any Mac."
+        return "\(count) \(activities) deleted from this iPhone. Nothing else changes."
     }
 
     private func update(_ action: @escaping () async -> Void) {

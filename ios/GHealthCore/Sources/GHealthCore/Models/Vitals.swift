@@ -34,6 +34,7 @@ public struct VitalMetrics: Codable, Sendable {
     public var respiratoryRate: VitalMetric
     public var spo2: VitalMetric
     public var skinTempDeviation: VitalMetric
+    public var restingHr: VitalMetric?
 }
 
 public struct VitalMetric: Codable, Sendable {

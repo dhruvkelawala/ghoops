@@ -27,7 +27,7 @@ struct StrainScreen: View {
                 } else { GoopDayPlaceholder().frame(minHeight: 279) }
             }.padding(.horizontal, 16).padding(.top, 26)
             if let day {
-                GoopInsightCard(text: Insights.strain(day.strain, workouts: day.workouts, isToday: model.selectedDate == model.defaultDate, target: day.strainTarget, recoveryBand: day.recovery.band, constants: day.scoreConstants, pending: model.sleepScores(on: model.selectedDate).contains("strain")), actionTitle: "EXPLORE MY STRAIN") { info = true }.padding(.horizontal, 16).padding(.top, 12)
+                GoopInsightCard(text: Insights.strain(day.strain, workouts: day.workouts, isToday: model.selectedDate == model.defaultDate, target: day.strainTarget, recoveryBand: day.recovery.band, constants: day.scoreConstants, pending: model.sleepScores(on: model.selectedDate).contains("strain"), host: model.hostName), actionTitle: "EXPLORE MY STRAIN") { info = true }.padding(.horizontal, 16).padding(.top, 12)
                 GoopActivitiesCard(rows: model.activityRows(day, workoutsOnly: true), title: model.selectedDate == model.defaultDate ? "TODAY'S ACTIVITIES" : "ACTIVITIES", dimmed: model.valuesOpacity < 1, emptyText: "No workouts yet") { row in
                     if case .workout(let workout) = row.kind { model.push(.workout(id: workout.id, date: model.selectedDate)) }
                 }.padding(.horizontal, 16).padding(.top, 30)
@@ -38,7 +38,7 @@ struct StrainScreen: View {
             GoopWeeklySection(metric: .strain)
         }.sheet(isPresented: $info) {
             if case .loaded(let bundle) = model.bundles[model.selectedDate] { StrainInfo(day: bundle.day, pending: model.sleepScores(on: model.selectedDate).contains("strain")) }
-            else { GoopSheet(title: "DAY STRAIN") { GoopPlaceholder(text: "Needs a connection to your Mac") } }
+            else { GoopSheet(title: "DAY STRAIN") { GoopPlaceholder(text: "Needs a connection to \(model.hostName.phrase)") } }
         }
     }
     private func contributor(_ metric: TrendMetricKey, value: Double?, day: Day, note: String? = nil, hint: String = "", status: String? = nil) -> some View {
@@ -49,6 +49,7 @@ struct StrainScreen: View {
 }
 
 private struct StrainInfo: View {
+    @Environment(AppModel.self) private var model
     let day: Day
     var pending = false
     private var strain: Strain { day.strain }
@@ -79,13 +80,16 @@ private struct StrainInfo: View {
                             GoopStatCells.Cell(label: StrainExplain.restingSource(strain.restingHrSource), spoken: "Resting heart rate", value: strain.restingHrBpm.map(String.init) ?? "—", unit: "bpm")
                         ])
                         if strain.maxHrSource == "age_predicted_profile" {
-                            GoopFootnote(text: "Age-based maximums can be well off for one person. Set yours on the Mac.")
+                            GoopFootnote(text: "Age-based maximums can be well off for one person. Set yours on \(model.hostName.phrase).")
                         }
                     }
                 }
                 GoopSheetSection(title: "How this works") {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Day Strain turns the time and intensity of your heart rate above rest into a log scale.")
+                        Text("Day Strain uses how long and how hard your heart worked.")
+                        if let factor = day.scoreConstants?.strain.belowFloorFactor, factor > 0 {
+                            Text("Light movement counts a little when it raises your heart rate above rest.")
+                        }
                         GoopFootnote(text: "Strain uses Banister's published heart-rate formula, on a scale ghoops set from public examples. It isn't WHOOP's Strain.")
                         GoopLevelHeader(scale: .strain(day.scoreConstants))
                         GoopLevelScale(scale: .strain(day.scoreConstants), current: pending ? nil : LevelScale.index(strain.band), identifier: "scale-strain").padding(.top, -8)

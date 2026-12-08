@@ -1,14 +1,18 @@
 import SwiftUI
+import UserNotifications
 import GHealthCore
 
 @main
 struct GHealthApp: App {
     @State private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
+    private let notifications: NotificationRouter
     init() {
         let model = AppModel()
         _model = State(initialValue: model)
         BackgroundRefresh.register(model: model)
+        notifications = NotificationRouter(model: model)
+        UNUserNotificationCenter.current().delegate = notifications
     }
     var body: some Scene {
         WindowGroup {
@@ -23,10 +27,11 @@ struct GHealthApp: App {
                     }
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    model.activity.appActive = phase == .active
-                    if phase == .active { Task { await model.becameActive() } }
-                    if phase == .background {
-                        model.journalDayChoice = nil
+                    if phase == .active {
+                        model.activity.didBecomeActive()
+                        Task { await model.becameActive() }
+                    } else if phase == .background {
+                        model.activity.didEnterBackground()
                         model.expireActivityUndo()
                         model.rollbacks = []
                         Task { await model.activity.persist() }
@@ -34,6 +39,8 @@ struct GHealthApp: App {
                         #if DEBUG
                         if model.backgroundProbe { model.backgroundState = BackgroundRefresh.scheduling }
                         #endif
+                    } else {
+                        model.activity.appActive = false
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
@@ -91,6 +98,26 @@ struct AppRoot: View {
         Group {
             if !model.paired || model.invalidPairing { PairingScreen() }
             else { GoopTabs() }
+        }
+    }
+}
+
+final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, Sendable {
+    private let model: AppModel
+    init(model: AppModel) { self.model = model }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        let request = notification.request
+        let isReminder = request.identifier == BedtimeReminder.identifier || ActivityReminderNotifications.workoutID(for: request) != nil
+        return isReminder ? [.banner, .sound] : []
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let request = response.notification.request
+        if request.identifier == BedtimeReminder.identifier {
+            await model.openSleepFromReminder()
+        } else if let id = ActivityReminderNotifications.workoutID(for: request) {
+            await model.activity.openFromReminder(workoutID: id)
         }
     }
 }

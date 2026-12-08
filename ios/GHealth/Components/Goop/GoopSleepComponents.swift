@@ -35,12 +35,14 @@ struct GoopHatchedBar: View {
 
 struct GoopTypicalKey: View {
     var trend = false
+    /// What the shading means; a VO2 max chart names the level it shades.
+    var label = "TYPICAL RANGE"
     var body: some View {
         HStack(spacing: 8) {
             if trend { Rectangle().fill(Goop.Color.trendBand).frame(width: 12, height: 12) }
             else { GoopHatchedBar(fraction: 0, color: .clear, height: 13).frame(width: 13).overlay { Rectangle().strokeBorder(Goop.Color.typicalKeyEdge, style: StrokeStyle(lineWidth: 1, dash: [3, 2])) } }
-            Text("TYPICAL RANGE").goop(trend ? .labelDial : .labelSmall).foregroundStyle(Goop.Color.textSoft)
-        }.accessibilityElement(children: .ignore).accessibilityLabel("Typical range")
+            Text(label).goop(trend ? .labelDial : .labelSmall).foregroundStyle(Goop.Color.textSoft)
+        }.accessibilityElement(children: .ignore).accessibilityLabel(label.prefix(1) + label.dropFirst().lowercased())
     }
 }
 

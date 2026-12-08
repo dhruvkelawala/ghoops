@@ -11,18 +11,15 @@ struct GoopHomeDials: View {
     var action: (GoopScore) -> Void
     var body: some View {
         let sleep = day?.sleep.performance
+        let recovery = day?.recovery
+        let strain = day?.strain
         HStack(alignment: .top, spacing: 0) {
-            dial(.sleep, value: sleep?.value.map(Double.init), caption: sleep.flatMap { $0.value == nil ? ReasonText.score($0.reason, status: $0.status) : nil })
+            dial(.sleep, value: sleep?.value.map(Double.init), caption: sleep.flatMap(DialCaption.sleep))
             Spacer(minLength: 0)
-            dial(.recovery, value: day?.recovery.value.map(Double.init), caption: recoveryCaption)
+            dial(.recovery, value: recovery?.value.map(Double.init), caption: recovery.flatMap(DialCaption.recovery))
             Spacer(minLength: 0)
-            dial(.strain, value: day?.strain.value, caption: day.flatMap { $0.strain.value == nil ? ReasonText.score($0.strain.reason, status: $0.strain.status) : $0.strain.confidence == .low ? "Low data" : nil })
+            dial(.strain, value: strain?.value, caption: strain.flatMap(DialCaption.strain))
         }.padding(.horizontal, GoopHomeDialLayout.endInset)
-    }
-    private var recoveryCaption: String? {
-        guard let recovery = day?.recovery else { return nil }
-        if recovery.value == nil { return ReasonText.score(recovery.reason, status: recovery.status, calibration: recovery.calibration) }
-        return recovery.calibrating ? "Calibrating" : recovery.confidence == .low ? "Low data" : nil
     }
     private func dial(_ score: GoopScore, value: Double?, caption: String?) -> some View {
         let pending = pending.contains(score.rawValue.lowercased())

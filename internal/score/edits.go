@@ -184,7 +184,7 @@ func (e *Engine) windowFields(w Workout) Workout {
 }
 
 func (e *Engine) workoutDate(start time.Time) string {
-	date := start.In(e.loc).Format("2006-01-02")
+	date := e.calendar.DateOf(start)
 	cycle, _ := e.cycleStart(date)
 	if start.Before(cycle) {
 		date = e.add(date, -1)

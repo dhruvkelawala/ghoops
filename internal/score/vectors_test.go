@@ -133,6 +133,29 @@ func TestStrainGoldenVectors(t *testing.T) {
 		}
 	}
 }
+func TestStrainAtReserveBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		bpm       float64
+		trimp     float64
+		below, z1 int
+	}{
+		{name: "below resting heart rate", bpm: 49, below: 100},
+		{name: "at resting heart rate", bpm: 50, below: 100},
+		{name: "just below zone one", bpm: 79.99, trimp: 5.1, below: 100},
+		{name: "at zone one", bpm: 80, trimp: 34.2, z1: 100},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := score.MinuteInput{Rest: 50, Max: 150, Averages: steadyMinutes(100, tc.bpm), Expected: 100}
+			got := score.ComputeMinutes(in, "banister_b192")
+			if got.Trimp != tc.trimp || got.Zones.Below != tc.below || got.Zones.Z1 != tc.z1 {
+				t.Fatalf("got TRIMP %g, below-zone minutes %d, Zone 1 minutes %d; want %g, %d, %d",
+					got.Trimp, got.Zones.Below, got.Zones.Z1, tc.trimp, tc.below, tc.z1)
+			}
+		})
+	}
+}
+
 func TestSleepGoldenVectors(t *testing.T) {
 	var file struct {
 		Need []struct {

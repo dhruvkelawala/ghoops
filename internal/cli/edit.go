@@ -45,7 +45,7 @@ func (a *app) editActivity(ctx context.Context, args []string) error {
 		if err := store.DeleteEdit(ctx, id, a.now); err != nil {
 			return v2report.EditError(err)
 		}
-		return a.emit(v2report.EditResponse{Envelope: v2report.CommandEnvelope("edit", a.now), ID: id})
+		return a.emit(v2report.EditResponse{Envelope: a.commandEnvelope("edit"), ID: id})
 	}
 	state, err := (store2.Store{Dir: a.dir, Vault: a.store.Vault}).Load()
 	if err != nil {
@@ -85,7 +85,7 @@ func (a *app) editActivity(ctx context.Context, args []string) error {
 		return a.emit(struct {
 			v2report.Envelope
 			Edits []row `json:"edits"`
-		}{v2report.CommandEnvelope("edits", a.now), rows})
+		}{a.commandEnvelope("edits"), rows})
 	}
 	given := map[string]bool{}
 	f.Visit(func(f *flag.Flag) { given[f.Name] = true })
@@ -168,5 +168,5 @@ func (a *app) editActivity(ctx context.Context, args []string) error {
 	if err != nil {
 		return v2report.EditError(err)
 	}
-	return a.emit(v2report.EditResponse{Envelope: v2report.CommandEnvelope("edit", a.now), ID: id, Edit: stored})
+	return a.emit(v2report.EditResponse{Envelope: a.commandEnvelope("edit"), ID: id, Edit: stored})
 }

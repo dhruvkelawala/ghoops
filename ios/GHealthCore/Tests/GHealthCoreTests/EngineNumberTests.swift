@@ -2,6 +2,39 @@ import Foundation
 import Testing
 @testable import GHealthCore
 
+@Test func vo2RestingProgressUsesTheHostWindowAndMinimum() throws {
+    let day: Day = try fixture("day_new_user.json")
+    var constants = try #require(day.scoreConstants?.vo2Max)
+    constants.restingDays = 18
+    constants.restingMinDays = 9
+    let progress = VO2Text(day.vo2Max, constants: constants)
+    #expect(progress.restingProgress?.needed == 9)
+    #expect(progress.cardNote == "Needs resting heart rate on 9 of 18 days")
+    #expect(progress.missingDetail.contains("9 of the last 18 days"))
+
+    var missingCount = day.vo2Max
+    missingCount.restingDays = nil
+    for text in [VO2Text(day.vo2Max, constants: nil), VO2Text(missingCount, constants: constants)] {
+        #expect(text.restingProgress == nil)
+        #expect(text.cardNote == "Needs more resting heart rate data")
+        #expect(text.missingDetail == "ghoops needs more resting heart rate data. Wear your band overnight and it fills in by itself.")
+    }
+}
+
+@Test func appSourcesDoNotCopyVO2EngineLiterals() throws {
+    let ios = fixtureRoot.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("ios")
+    let literals = ["15.3", "14.5", "29.8", "39.7", "50.0", "21.9", "28.3", "37.0"]
+    let alternatives = literals.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+    let pattern = "\\b(?:\(alternatives))\\b"
+    for directory in ["GHealth", "GHealthWidgets", "Shared", "GHealthCore/Sources"] {
+        let files = try #require(FileManager.default.enumerator(at: ios.appendingPathComponent(directory), includingPropertiesForKeys: nil))
+        for case let url as URL in files where url.pathExtension == "swift" && !url.pathComponents.contains("Fixtures") && !url.pathComponents.contains("Debug") {
+            let source = try String(contentsOf: url, encoding: .utf8)
+            #expect(source.range(of: pattern, options: .regularExpression) == nil, "Copied VO2 factor or FRIEND edge in \(url.lastPathComponent)")
+        }
+    }
+}
+
 @Test func honestRecoveryUsesTheMacsSteadyThreshold() throws {
     let day: Day = try fixture("day_full.json")
     var recovery = day.recovery
@@ -38,6 +71,22 @@ import Testing
     vitals.monitorState = "attention"
     vitals.outsideRange = ["non_rem_hr"]
     #expect(HealthState(vitals).color == .caution)
+}
+
+@Test func restingHeartRateOutsideIsAllDayAndNeverMentionsAmber() throws {
+    let day: Day = try fixture("day_full.json")
+    var vitals = day.vitals
+    vitals.monitorState = "outside"
+    vitals.outsideRange = ["resting_hr"]
+    vitals.metrics.restingHr?.position = "above"
+    let constants = try #require(day.scoreConstants)
+    let state = HealthState(vitals, constants: constants)
+    #expect(state.title == "MOSTLY IN RANGE")
+    #expect(state.sentence == "Resting heart rate was above its typical range.")
+    vitals.metrics.restingHr?.position = "below"
+    #expect(HealthState(vitals, constants: constants).sentence == "Resting heart rate was below its typical range.")
+    vitals.metrics.restingHr = nil
+    #expect(HealthState(vitals, constants: constants).sentence == "\(vitals.metricsWithRange - 1)/\(vitals.metricsWithRange) vitals in your typical range")
 }
 
 @Test func honestSleepingHRTextUsesTheMacsValuesAndOmitsMissingNotes() throws {
@@ -90,7 +139,7 @@ private func engineZones(_ zones: Zones?) -> [Int]? {
     }
     for (odd, zones, trimp, strain, ranges): (Bool, [Int], Double, Double, [String]) in [
         (false, [1, 2, 2, 0, 3, 2], 15.6, 4.6, ["<96", "96–121", "122–134", "135–147", "148–167", "168+"]),
-        (true, [3, 0, 2, 2, 1, 2], 17.2, 4.4, ["<102", "102–128", "129–141", "142–154", "155–173", "174+"])
+        (true, [3, 0, 2, 2, 1, 2], 17.7, 4.5, ["<102", "102–128", "129–141", "142–154", "155–173", "174+"])
     ] {
         let model = try engineConstants(odd: odd).strain
         let estimator = LiveEstimator(restingHR: 56, maximumHR: 187, model: model)
@@ -123,9 +172,13 @@ private func engineZones(_ zones: Zones?) -> [Int]? {
     }
     let snapshot: Snapshot = try fixture("edits/snapshot_unedited.json")
     let workout = try #require(snapshot.workouts.workouts.first { $0.id == "7300000000000000101" })
+    let oddConstants = try engineConstants(odd: true)
+    var legacyConstants = oddConstants
+    legacyConstants.strain.belowFloorFactor = nil
     for (constants, zones, trimp, strain, confidence, peak): (ScoreConstants?, [Int]?, Double?, Double?, Confidence?, Int?) in [
         (try engineConstants(), [0, 1, 1, 0, 2, 1], 9.0, 3.2, .high, 160),
-        (try engineConstants(odd: true), [1, 0, 1, 1, 1, 1], 10.0, 3.0, .medium, 150),
+        (oddConstants, [1, 0, 1, 1, 1, 1], 10.1, 3.1, .medium, 150),
+        (legacyConstants, [1, 0, 1, 1, 1, 1], 10.0, 3.0, .medium, 150),
         (nil, nil, nil, nil, nil, nil)
     ] {
         body.scoreConstants = constants
@@ -185,6 +238,19 @@ private func engineScales(_ constants: ScoreConstants?) -> [LevelScale] {
     [.recovery(constants), .strain(constants), .hours(constants), .consistency(constants), .efficiency(constants)]
 }
 
+@Test func provenanceCaptionsUseReportedValuesWithoutScoreConstants() throws {
+    var day: Day = try fixture("day_full.json")
+    day.scoreConstants = nil
+    day.strain.confidence = .medium
+    day.strain.hrCoverage = 0.43
+    day.strain.coverageUntil = day.freshness.deviceLastSyncAt?.addingTimeInterval(-7 * 60)
+    let target = try #require(SessionTarget.make(day: day, sessionStart: day.generatedAt))
+    #expect(DialCaption.strain(day.strain) == "Based on 43%")
+    let note = ReportingZone(day.timezone).withValue { target.syncNote(sessionStart: day.generatedAt) }
+    #expect(note == "From your band's last sync at 14:01")
+    #expect(EngineText.settledNote(liveStrain: 2.57, hasBandStrain: true) == "Strain from your band's data. Live estimate was 2.6.")
+}
+
 private func engineSentences(_ mode: String) throws -> [String] {
     var snapshot: Snapshot = try fixture("preview/snapshot_fresh.json")
     let newUser: Day = try fixture("day_new_user.json")
@@ -206,7 +272,7 @@ private func engineSentences(_ mode: String) throws -> [String] {
     let plan = try #require(day.sleepPlan)
     return [EngineText.penaltyNote(day.scoreConstants), EngineText.calibrationNote(calibration), EngineText.comparisonNote(day.comparison),
             EngineText.comparisonLegend(day.comparison), EngineText.comparisonSpoken(day.comparison?.windowDays), EngineText.typicalNote(day.sleep.stageTypical),
-            EngineText.uploadedNote(collectorMinutes: mode == "none" ? nil : snapshot.status.collector.intervalMinutes),
+            EngineText.uploadedNote(collectorMinutes: mode == "none" ? nil : snapshot.status.collector.intervalMinutes, host: HostName("Studio")),
             Insights.recovery(day.recovery), ReasonText.score(day.recovery.reason, status: day.recovery.status, calibration: calibration),
             Insights.strain(day.strain, workouts: day.workouts, isToday: true, constants: day.scoreConstants), HealthState(day.vitals).sentence,
             SleepPlanText.unavailable(plan), SleepPlanText.placeholder(plan), HealthText.attentionSpoken(day.scoreConstants)]
@@ -223,7 +289,7 @@ private func engineSentences(_ mode: String) throws -> [String] {
         #expect(text[2] == "Arrows compare today with your average over the \(window) days before it. Green and orange show the usual direction for that measure; they are not medical advice.")
         #expect(text[3] == "vs. prior \(window) days" && text[4] == "versus prior \(window) days average")
         #expect(text[5] == "Typical ranges are the middle \(middle)% of your last \(typicalWindow) nights with sleep stages (shown after \(typicalNeeded) such nights).")
-        #expect(text[6] == "Live estimate. Final Strain arrives when your band syncs with your Mac, usually within \(collector) minutes.")
+        #expect(text[6] == "Live estimate. Strain from your band arrives once Studio collects it, usually within \(collector) minutes.")
         #expect(text[7] == "Recovery is calibrating: 3 of \(needed) nights so far. It starts once ghoops has \(needed) nights of your HRV and non-REM heart rate.")
         #expect(text[8] == "Calibrating: 3 of \(needed) nights")
         #expect(text[9].hasPrefix(band))
@@ -260,7 +326,8 @@ private func engineSentences(_ mode: String) throws -> [String] {
     #expect(missing[3] == "vs. your average" && missing[4] == "versus prior average")
     #expect(missing[5] == "Typical ranges come from your last 30 nights with sleep stages.")
     #expect(EngineText.typicalNote(nil) == "Typical ranges come from your recent nights with sleep stages.")
-    #expect(missing[6] == "Live estimate. Final Strain arrives when your band syncs with your Mac.")
+    #expect(missing[6] == "Live estimate. Strain from your band arrives once Studio collects it.")
+    #expect(EngineText.uploadedNote(collectorMinutes: nil, host: .unknown) == "Live estimate. Strain from your band arrives once your ghoops host collects it.")
     #expect(!missing[9].contains("considered") && !missing[9].contains("hardest"))
     #expect(missing[10] == "ghoops is still learning your ranges.")
     #expect(missing[11] == "Tonight's plan needs more nights of sleep." && missing[12] == "Needs more nights of sleep to plan tonight.")

@@ -5,6 +5,7 @@ enum Route: Hashable {
     case recovery, strain, sleep, unsent
     case workout(id: String, date: String)
     case trend(metric: TrendMetricKey, end: String)
+    case cardioFitness(end: String)
 }
 
 struct DayBundle: Sendable {
@@ -38,6 +39,14 @@ struct GoopTabs: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.currentPath.isEmpty { GoopTabBar(selected: $model.tab) }
         }
+        // Presented here so the sheet sits on the day's echo, as the B panels do.
+        .sheet(isPresented: $model.profilePresented) {
+            if let profile = model.profile { ProfileSheet(profile: profile).environment(model).environment(scene) }
+        }
+        .sheet(isPresented: Binding(get: { model.journalSheetDate != nil }, set: { if !$0 { model.journalSheetDate = nil } })) {
+            if let date = model.journalSheetDate { JournalSheet(initialDate: date).environment(model).environment(scene) }
+        }
+        .onChange(of: model.shouldOfferProfile, initial: true) { _, offer in if offer { model.offerProfile() } }
         .environment(scene)
     }
     private func stack(path: Binding<[Route]>, tab: GoopTab) -> some View {
@@ -57,6 +66,7 @@ struct GoopTabs: View {
                 case .unsent: UnsentScreen()
                 case .workout(let id, let date): WorkoutScreen(id: id, date: date)
                 case .trend(let metric, let end): GoopTrendScreen(metric: metric, end: end)
+                case .cardioFitness(let end): GoopCardioFitnessScreen(end: end)
                 }
             }
             .toolbarVisibility(.hidden, for: .navigationBar, .tabBar)
@@ -71,7 +81,7 @@ struct GoopDayContent<Content: View>: View {
         Group {
             switch model.bundles[model.selectedDate] {
             case .loaded(let bundle): content(bundle)
-            case .failed: GoopFullState(title: "Needs a connection to your Mac", text: "Days other than today load from your Mac.", button: "BACK TO TODAY") { model.selectedDate = model.defaultDate }.frame(minHeight: 500)
+            case .failed: GoopFullState(title: "Needs a connection to \(model.hostName.phrase)", text: "Days other than today load from \(model.hostName.phrase).", button: "BACK TO TODAY") { model.selectedDate = model.defaultDate }.frame(minHeight: 500)
             case .loading, .none: GoopLoading().frame(maxHeight: .infinity)
             }
         }
@@ -83,7 +93,7 @@ struct GoopNoDataState: View {
     @Environment(AppModel.self) private var model
     var classicBackground = true
     var body: some View {
-        GoopFullState(title: "No data yet", text: "Connect to your Mac to fetch your first snapshot." + (model.error.map { "\n" + $0 } ?? ""),
+        GoopFullState(title: "No data yet", text: "Connect to \(model.hostName.phrase) to fetch your first snapshot." + (model.error.map { "\n" + $0 } ?? ""),
                       button: "TRY AGAIN", groundsArtwork: !classicBackground) { Task { await model.refresh() } }
             .frame(maxHeight: .infinity)
             .background {

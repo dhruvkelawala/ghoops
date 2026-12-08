@@ -15,7 +15,6 @@ struct ComponentGallery: View {
     @State private var galleryWindow: ActivityWindow?
     @State private var galleryGoal = "100%"
     @State private var galleryDay = "WED"
-    @State private var journalDay: JournalText.HomeDay = .lastNight
     @State private var galleryLive = ActivityController(directory: FileManager.default.temporaryDirectory.appendingPathComponent("gallery-live-\(UUID())"))
     @State private var galleryTime = Date.distantPast
     var body: some View {
@@ -29,13 +28,15 @@ struct ComponentGallery: View {
     }
     private func gallery(_ snapshot: Snapshot) -> some View {
         LazyVStack(alignment: .leading, spacing: 28) {
+            ridgeParts
             rings(snapshot)
             dials(snapshot)
             controls(snapshot)
             if let journal = model.journal {
                 ForEach([DynamicTypeSize.large, .accessibility5], id: \.self) { size in
                     section(size.isAccessibilitySize ? "Journal accessibility 5" : "Journal") {
-                        JournalCard(journal: journal, day: $journalDay, status: model.journalStatus(on:), tap: model.tapJournal(_:key:))
+                        let date = JournalText.journalDate(forRecovery: journal.defaultDate)
+                        JournalMoonsGrid(journal: journal, date: date, editable: true) { model.tapJournal(date, key: $0) }
                     }.dynamicTypeSize(size)
                 }
             }
@@ -97,12 +98,14 @@ struct ComponentGallery: View {
                     .dynamicTypeSize(large ? .accessibility5 : .large)
             }
             states
+            let target = SessionTarget.make(day: snapshot.day, sessionStart: snapshot.generatedAt)
             section("LiveTargetRow") {
-                LiveTargetRow(projected: 12.0, low: 11.6, high: 14.6)
+                let note = target?.syncNote(sessionStart: snapshot.generatedAt)
+                LiveTargetRow(projected: 12.0, low: 11.6, high: 14.6, note: note)
                 GoopSectionLabel(title: "ACCESSIBILITY 5")
-                LiveTargetRow(projected: 12.0, low: 11.6, high: 14.6).dynamicTypeSize(.accessibility5)
+                LiveTargetRow(projected: 12.0, low: 11.6, high: 14.6, note: note).dynamicTypeSize(.accessibility5)
             }
-            if let target = SessionTarget.make(day: snapshot.day, sessionStart: snapshot.generatedAt) {
+            if let target {
                 section("START target row") {
                     ForEach([false, true], id: \.self) { large in
                         LiveTargetRow(projected: snapshot.day.strain.value, low: target.low, high: target.high, caption: "DAY STRAIN", spokenCaption: "Day Strain", identifier: "start-target")
@@ -186,6 +189,36 @@ struct ComponentGallery: View {
             GoopWeekHeadline(headline: WeekText.headline(last), spoken: WeekText.headlineSpoken(last))
             GoopWeekHeadline(headline: WeekText.headline(empty), spoken: WeekText.headlineSpoken(empty))
         }
+    }
+    /// widgets-redesign-spec §3: the Ridge widgets' type styles and shared parts, drawn from the fixture.
+    private var ridgeParts: some View {
+        let ridge = WidgetData(cached: model.cached, paired: true, date: model.now).ridge
+        let styles: [(Goop.TextStyle, String)] = [(.scoreWidgetHero, "73"), (.scoreWidgetRow, "93"), (.scoreWidgetList, "12.8"),
+                                                  (.valueWidgetSide, "22:19"), (.valueLockHero, "56"), (.valueLockTime, "06:29"), (.valueIslandHR, "158")]
+        let size = CGSize(width: 338, height: 158)
+        let art = RidgeSlice.render(night: ridge.night, date: ridge.artDate, seed: GoopBackgroundSeed.day(ridge.artDate, base: GoopBackgroundSeed.phone),
+                                    slice: .medium, size: size, scale: RidgeSlice.scale).map(RidgeArt.init)
+        return section("Ridge widget parts") {
+            ForEach(styles, id: \.0) { style, sample in
+                RidgeLabelled(label: style.rawValue.uppercased()) { Text(sample).goop(style) }
+            }
+            HStack(spacing: 14) {
+                ForEach(ridge.scores, id: \.score) { line in
+                    VStack(alignment: .leading, spacing: 6) {
+                        RidgeLabelled(label: line.label) { ScoreText(value: line.value, percent: line.score.percent, size: 28) }
+                        RidgeMeter(fraction: line.fraction, color: line.color)
+                    }
+                }
+            }
+            RidgeMeter(fraction: nil, color: Goop.Color.sleep).frame(width: 120)
+            RidgeStaleBadge(text: "7h")
+            RidgeWeekBars(bars: ridge.week)
+            NightProfileView(night: ridge.night).frame(width: 160, height: 30)
+            ZStack {
+                RidgeWidgetBackground(art: art, veil: .medium, glass: true)
+            }.frame(width: size.width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: 22)) // goop-lint: allow radius: simulated system widget corner
+        }.accessibilityIdentifier("gallery-ridge-parts")
     }
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -285,7 +318,7 @@ struct ComponentGallery: View {
             section("Weekly Recovery and Strain") {
                 GoopWeeklyCard(rows: weeklyRows(snapshot), metric: .recovery, end: snapshot.defaultDate, action: {})
                 GoopWeeklyCard(rows: weeklyRows(snapshot), metric: .strain, end: snapshot.defaultDate, action: {})
-                GoopCard { GoopPlaceholder(text: "Needs a connection to your Mac") }
+                GoopCard { GoopPlaceholder(text: "Needs a connection to Studio") }
             }
         }
     }
@@ -364,11 +397,11 @@ struct ComponentGallery: View {
             section("Buttons and banner") {
                 GoopButton(title: "VIEW TRENDS", action: {})
                 GoopButton(title: "PAIR", role: .primary, action: {})
-                GoopBanner(text: "Your Mac last collected data 2 hours ago.", dismiss: {})
+                GoopBanner(text: "Studio last collected data 2 hours ago.", dismiss: {})
             }
             section("Tab bar") { GoopTabBar(selected: $tab) }
             section("Full-screen and loading states") {
-                GoopFullState(title: "Needs a connection to your Mac", text: "This day isn't saved on your iPhone.", button: "BACK TO TODAY")
+                GoopFullState(title: "Needs a connection to Studio", text: "This day isn't saved on your iPhone.", button: "BACK TO TODAY")
                 GoopCard { GoopPlaceholder(text: "No data in this range") }
                 GoopLoading()
             }
@@ -394,6 +427,13 @@ struct ComponentGallery: View {
                     VStack(alignment: .leading, spacing: 16) { rows(snapshot) }.dynamicTypeSize(.accessibility5)
                 }
             }
+            if let profile = model.cached?.snapshot.status.profile {
+                section("ProfileSheet") {
+                    profileSheet(profile)
+                    GoopSectionLabel(title: "ACCESSIBILITY 5")
+                    profileSheet(profile).dynamicTypeSize(.accessibility5)
+                }
+            }
             section("Headers") {
                 headers
                 GoopSectionLabel(title: "ACCESSIBILITY 5")
@@ -415,7 +455,7 @@ struct ComponentGallery: View {
             GoopBanner(text: "Too short to save.", dismiss: {})
             GoopBanner(text: "Boxing deleted.", symbol: "trash", symbolColor: Goop.Color.iconMuted,
                        action: GoopBannerAction(title: "UNDO", identifier: "gallery-banner-undo", perform: {}))
-            GoopBanner(text: "Saved on your phone. It will be sent to your Mac when it can be reached.", symbol: "arrow.triangle.2.circlepath", tone: .strain)
+            GoopBanner(text: "Saved on your phone. It will be sent to Studio when it can be reached.", symbol: "arrow.triangle.2.circlepath", tone: .strain)
             GoopBanner(text: "Live heart rate 72 bpm", title: "FITBIT AIR CONNECTED", symbol: "antenna.radiowaves.left.and.right", tone: .positive)
             GoopBanner(text: "In Google Health, open Connections, choose your Fitbit Air and tap Share heart rate. You can still start; Strain will come from your band later.", title: "NO LIVE HEART RATE", symbol: "antenna.radiowaves.left.and.right", tone: .caution)
             GoopBanner(text: "Select the heart rate monitor you want to use.", title: "CHOOSE YOUR BAND", symbol: "antenna.radiowaves.left.and.right", tone: .muted) {
@@ -442,10 +482,18 @@ struct ComponentGallery: View {
             }
         }.frame(height: 420).background(Goop.Gradient.sheet).clipShape(RoundedRectangle(cornerRadius: Goop.Metric.radiusSheet))
     }
+    private func profileSheet(_ profile: Profile) -> some View {
+        ProfileSheet(profile: profile).frame(height: 760).background(Goop.Gradient.sheet)
+            .clipShape(RoundedRectangle(cornerRadius: Goop.Metric.radiusSheet))
+    }
     private func rows(_ snapshot: Snapshot) -> some View {
         let start = GoopFormat.calendar.startOfDay(for: snapshot.generatedAt)
         return Group {
-            GoopRow("PAIRED MAC", value: "Fixture Mac")
+            GoopRow("NAME", value: "Studio")
+            GoopRow("SEX (FOR BASELINES)", value: "Not set", note: "Until you choose, Strain is scored as for men", disclosure: .push)
+            GoopRow("YEAR OF BIRTH", note: "Studio didn't accept this year. Choose again.", noteTone: .caution, disclosure: .push, alignment: .center) {
+                Text("1991").goop(.valueMid)
+            }
             GoopRow("SPORT", value: "Boxing", disclosure: .push)
             GoopRow("EFFORT", value: "18:04 to 19:04", disclosure: .push)
             GoopRow("DETAILS", value: "First line\nSecond line")

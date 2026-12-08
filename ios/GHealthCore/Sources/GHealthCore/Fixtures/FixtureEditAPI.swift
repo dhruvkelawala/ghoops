@@ -14,7 +14,7 @@ public actor FixtureEditAPI: EditAPI {
     private let parity: Bool
     private let sleepEditing: Bool
     private let journalEditing: Bool
-    private let journalSnapshot: Snapshot?
+    private let seedSnapshot: Snapshot?
     private var journalStartedOn: String?
     private var journalEntries: [String: JournalEntry?] = [:]
     public private(set) var state: String
@@ -24,18 +24,18 @@ public actor FixtureEditAPI: EditAPI {
 
     public init(directory: URL, state: String = "edited", offline: Bool = false, parity: Bool = false, mutationMode: MutationMode = .answer, limits: LimitsFixture = .mac, sleepEditing: Bool = false, journalEditing: Bool = false) {
         self.sleepEditing = sleepEditing; self.journalEditing = journalEditing
-        journalSnapshot = nil
+        seedSnapshot = nil
         self.directory = directory; self.state = state; self.offline = offline; self.parity = parity; self.mutationMode = mutationMode; self.limits = limits
     }
-    public init(bundle: Bundle = .main, state: String = "edited", offline: Bool = false, parity: Bool = false, mutationMode: MutationMode = .answer, limits: LimitsFixture = .mac, sleepEditing: Bool = false, journalEditing: Bool = false, journalSnapshot: Snapshot? = nil) {
+    public init(bundle: Bundle = .main, state: String = "edited", offline: Bool = false, parity: Bool = false, mutationMode: MutationMode = .answer, limits: LimitsFixture = .mac, sleepEditing: Bool = false, journalEditing: Bool = false, seedSnapshot: Snapshot? = nil) {
         self.sleepEditing = sleepEditing; self.journalEditing = journalEditing
-        self.journalSnapshot = journalSnapshot
+        self.seedSnapshot = seedSnapshot
         directory = bundle.resourceURL!.appendingPathComponent(sleepEditing || journalEditing ? "Fixtures" : parity ? "Fixtures/parity" : "Fixtures/edits")
         self.state = state; self.offline = offline; self.parity = parity; self.mutationMode = mutationMode; self.limits = limits
     }
     public func snapshot() throws -> Snapshot {
         if journalEditing {
-            var snapshot: Snapshot = try journalSnapshot ?? read("snapshot_fresh")
+            var snapshot: Snapshot = try seedSnapshot ?? read("snapshot_fresh")
             if let journalStartedOn { snapshot.journal?.startedOn = journalStartedOn }
             for (date, entry) in journalEntries.sorted(by: { $0.key < $1.key }) {
                 snapshot.journal = snapshot.journal.map { JournalPatch(date: date, answers: entry?.answers ?? [:], updatedAt: entry?.updatedAt ?? snapshot.generatedAt).apply(to: $0) }
@@ -55,7 +55,7 @@ public actor FixtureEditAPI: EditAPI {
             snapshot.day.sleep.consistency = sleep.consistency
             return snapshot
         }
-        var snapshot: Snapshot = try read(parity ? "snapshot" : "snapshot_\(state)")
+        var snapshot: Snapshot = try seedSnapshot ?? read(parity ? "snapshot" : "snapshot_\(state)")
         switch limits {
         case .mac: break
         case .odd:

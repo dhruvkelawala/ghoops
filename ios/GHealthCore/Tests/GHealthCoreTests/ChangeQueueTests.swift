@@ -319,7 +319,7 @@ func changeQueueWaitsAfterRateLimit(_ retryAfter: TimeInterval?) async throws {
             } else { Issue.record("Missing Undo after replay") }
         case .error(.conflict):
             #expect(requests.count == 1 && result.changes.isEmpty && result.rollbacks.first?.kind == .undo)
-            #expect(result.rollbacks.first?.text == "Boxing changed on your Mac. It's back as it was.")
+            #expect(result.rollbacks.first?.text(host: HostName("Studio")) == "Boxing changed on Studio. It's back as it was.")
         default:
             #expect(requests.count == 1 && result.changes.first?.state == .waiting)
             #expect(result.changes.first?.replayBeforeUndo != nil)

@@ -26,26 +26,25 @@ import Testing
         #expect(TrendMetricKey.sleepPerformance.display(93) == "93%")
         #expect(TrendMetricKey.hrv.display(nil) == "—")
     }
-    @Test func londonTimesAndDatesRegardlessOfDeviceZone() throws {
-        let previous = NSTimeZone.default
-        NSTimeZone.default = TimeZone(identifier: "America/New_York")!
-        defer { NSTimeZone.default = previous }
+    @Test func londonTimesAndDatesFollowTheReportingZone() throws {
         let winter = try JSONCoding.decoder().decode(Date.self, from: Data("\"2026-03-09T23:12:00Z\"".utf8))
         let summer = try JSONCoding.decoder().decode(Date.self, from: Data("\"2026-07-01T05:30:00Z\"".utf8))
-        #expect(GoopFormat.time(winter) == "23:12")
-        #expect(GoopFormat.time(summer) == "06:30")
-        #expect(Format.time(summer) == "06:30")
-        #expect(GoopFormat.dateControl("2026-03-10", defaultDate: "2026-03-10") == "TODAY")
-        #expect(GoopFormat.dateControl("2026-03-09", defaultDate: "2026-03-10") == "MON 9 MAR")
-        #expect(GoopFormat.range(from: "2026-03-04", to: "2026-03-10") == "MAR 4 - MAR 10, 26")
-        #expect(GoopFormat.dateLabel("2026-09-01", format: "MMM") == "Sep")
-        #expect(GoopFormat.addingDays(1, to: "2026-03-29") == "2026-03-30")
-        #expect(GoopFormat.addingDays(1, to: "2026-10-25") == "2026-10-26")
+        ReportingZone("Europe/London").withValue {
+            #expect(GoopFormat.time(winter) == "23:12")
+            #expect(GoopFormat.time(summer) == "06:30")
+            #expect(Format.time(summer) == "06:30")
+            #expect(GoopFormat.dateControl("2026-03-10", defaultDate: "2026-03-10") == "TODAY")
+            #expect(GoopFormat.dateControl("2026-03-09", defaultDate: "2026-03-10") == "MON 9 MAR")
+            #expect(GoopFormat.range(from: "2026-03-04", to: "2026-03-10") == "MAR 4 - MAR 10, 26")
+            #expect(GoopFormat.dateLabel("2026-09-01", format: "MMM") == "Sep")
+            #expect(GoopFormat.addingDays(1, to: "2026-03-29") == "2026-03-30")
+            #expect(GoopFormat.addingDays(1, to: "2026-10-25") == "2026-10-26")
+        }
     }
     @Test func comparisonsUseTheMetricColor() {
         for metric in TrendMetricKey.allCases {
-            let up: GoopColorRole = metric == .nonREMHR ? .caution : [.respiratoryRate, .skinTemp].contains(metric) ? .neutral : .positive
-            let down: GoopColorRole = metric == .nonREMHR ? .positive : [.respiratoryRate, .skinTemp].contains(metric) ? .neutral : .caution
+            let up: GoopColorRole = [.nonREMHR, .restingHR].contains(metric) ? .caution : [.respiratoryRate, .skinTemp].contains(metric) ? .neutral : .positive
+            let down: GoopColorRole = [.nonREMHR, .restingHR].contains(metric) ? .positive : [.respiratoryRate, .skinTemp].contains(metric) ? .neutral : .caution
             #expect(ComparisonDirection.up.color(for: metric) == up)
             #expect(ComparisonDirection.down.color(for: metric) == down)
             #expect(ComparisonDirection.equal.color(for: metric) == .neutral)
@@ -171,12 +170,12 @@ struct GoopInsightTests {
         var sleep: Sleep = try fixture("sleep_full.json")
         sleep.performance.value = 94; sleep.performance.band = .high; sleep.asleepMinutes = 251
         let text = Insights.sleep(sleep, pending: true)
-        #expect(text == "Your Sleep Performance will update once your Mac has the change to your sleep. You slept 4:11.")
+        #expect(text == "Your Sleep Performance will update once your ghoops host has the change to your sleep. You slept 4:11.")
         sleep.asleepMinutes = nil
-        #expect(Insights.sleep(sleep, pending: true) == "Your Sleep Performance will update once your Mac has the change to your sleep.")
+        #expect(Insights.sleep(sleep, pending: true, host: HostName("Studio")) == "Your Sleep Performance will update once Studio has the change to your sleep.")
         let day: Day = try fixture("day_full.json")
-        #expect(Insights.recovery(day.recovery, pending: true) == "Your Recovery will update once your Mac has the change to your sleep.")
-        #expect(Insights.strain(day.strain, workouts: day.workouts, isToday: true, target: day.strainTarget, recoveryBand: .high, constants: day.scoreConstants, pending: true) == "Your Day Strain will update once your Mac has the change to your sleep.")
+        #expect(Insights.recovery(day.recovery, pending: true, host: HostName("Studio")) == "Your Recovery will update once Studio has the change to your sleep.")
+        #expect(Insights.strain(day.strain, workouts: day.workouts, isToday: true, target: day.strainTarget, recoveryBand: .high, constants: day.scoreConstants, pending: true, host: .unknown) == "Your Day Strain will update once your ghoops host has the change to your sleep.")
     }
     @Test func noMainSleep() throws {
         var sleep: Sleep = try fixture("sleep_no_sleep.json")
@@ -225,7 +224,7 @@ struct GoopInsightTests {
         vitals.metricsWithRange = 5; vitals.outsideRange = ["respiratory_rate"]; vitals.adverse = ["respiratory_rate"]
         #expect(HealthState(vitals).kind == .outside)
         #expect(HealthState(vitals).color == .neutral)
-        #expect(HealthState(vitals).sentence == "4/5 overnight metrics in your typical range")
+        #expect(HealthState(vitals).sentence == "4/5 vitals in your typical range")
         vitals.adverse = []
         #expect(HealthState(vitals).kind == .outside)
         #expect(HealthState(vitals).color == .neutral)

@@ -5,6 +5,8 @@ struct GoopCommit {
     var symbol: String
     var identifier: String
     var enabled = true
+    /// While the commit runs: a spinner replaces the symbol and the button doesn't respond.
+    var busy = false
     var accessibilityLabel: String? = nil
     var action: () -> Void
 }
@@ -40,9 +42,13 @@ struct GoopTaskSheet<Content: View>: View {
         .safeAreaInset(edge: .bottom) {
             if let commit {
                 Button(action: commit.action) {
-                    HStack(spacing: 10) { GoopSymbol(name: commit.symbol, size: 18, color: Goop.Color.text1); Text(commit.title).goop(.labelCommit) }
+                    HStack(spacing: 10) {
+                        if commit.busy { ProgressView().tint(Goop.Color.text1).frame(width: 18, height: 18) }
+                        else { GoopSymbol(name: commit.symbol, size: 18, color: Goop.Color.text1) }
+                        Text(commit.title).goop(.labelCommit)
+                    }
                         .frame(maxWidth: .infinity).frame(height: 54).background(Goop.Color.strain, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusButton))
-                }.accessibilityIdentifier(commit.identifier).accessibilityLabel(commit.accessibilityLabel ?? commit.title).disabled(!commit.enabled).opacity(commit.enabled ? 1 : Goop.Opacity.disabled)
+                }.accessibilityIdentifier(commit.identifier).accessibilityLabel(commit.accessibilityLabel ?? commit.title).disabled(!commit.enabled || commit.busy).opacity(commit.enabled ? 1 : Goop.Opacity.disabled)
                     .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 8).modifier(GoopCommitBarGround())
             }
         }
@@ -123,6 +129,8 @@ struct GoopChoiceRow: View {
                 if let note { Text(note).goop(.rowNote).foregroundStyle(Goop.Color.chevronDial) }
                 if selected { GoopSymbol(name: "checkmark.circle.fill", size: 20, color: Goop.Color.strain) }
             }.padding(.horizontal, 12).frame(height: 52)
+                // An unselected row has a clear fill, so without this only its symbol and words take a tap.
+                .contentShape(RoundedRectangle(cornerRadius: Goop.Metric.radiusChoice))
                 .background(selected ? Goop.Color.strain.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusChoice))
                 .overlay { if selected { RoundedRectangle(cornerRadius: Goop.Metric.radiusChoice).strokeBorder(Goop.Color.strain, lineWidth: 1.5) } }
                 .overlay(alignment: .bottom) { if !selected { Rectangle().fill(Goop.Color.contributorBorder).frame(height: 1) } }

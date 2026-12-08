@@ -1180,8 +1180,6 @@
       "strain_band": "moderate",
       "strain_status": "in_progress",
       "hr_coverage": 1.0,
-      "sleep_performance": 93,
-      "sleep_performance_band": "high",
       "asleep_minutes": 415,
       "sleep_need_minutes": 444,
       "time_in_bed_minutes": 437,
@@ -1199,10 +1197,12 @@
       "strength_minutes": 0,
       "restorative_minutes": 201,
       "sleep_consistency": 87,
+      "sleep_performance": 93,
+      "sleep_performance_band": "high",
+      "sleep_sufficiency": 93,
       "workouts": 1,
       "detected_efforts": 0,
       "vitals_adverse": 1,
-      "sleep_sufficiency": 93,
       "non_rem_hr_bpm": 56
     }
   ],

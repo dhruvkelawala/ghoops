@@ -4,13 +4,15 @@ import Security
 public enum PairingError: Error, LocalizedError {
     case keychain(OSStatus), activityRunning
     case invalidCode, enrolmentExpired, enrolmentDeclined
-    public var errorDescription: String? {
+    public var errorDescription: String? { message(host: .unknown) }
+
+    public func message(host: HostName) -> String {
         switch self {
-        case .keychain: "ghoops couldn't use the pairing saved on this phone. Run ghoops pair on your Mac, then scan its code."
-        case .activityRunning: "Finish your activity before you pair with another Mac."
+        case .keychain: "ghoops couldn't use the pairing saved on this phone. Run ghoops pair on \(host.phrase), then scan its code."
+        case .activityRunning: "Finish your activity before you pair with another ghoops host."
         case .invalidCode: PairingCopy.invalidCode
         case .enrolmentExpired: PairingCopy.expiredCode
-        case .enrolmentDeclined: PairingCopy.declined
+        case .enrolmentDeclined: PairingCopy.declined(host: host)
         }
     }
 }
@@ -81,9 +83,12 @@ public actor PairingRepository {
         revoked.contains(credentials.token)
     }
 
-    public func recordRevocation(of credentials: Credentials, cache: SnapshotStore) async {
+    @discardableResult
+    public func recordRevocation(of credentials: Credentials, cache: SnapshotStore) async -> Bool {
+        let inserted = !revoked.contains(credentials.token)
         revoked.insert(credentials.token)
         await deleteCache(for: credentials, from: cache)
+        return inserted
     }
 
     @discardableResult
@@ -136,7 +141,7 @@ public actor PairingRepository {
 
     private func readLegacy() throws -> PairingRecord? {
         guard let credential = try tokens.load(), let text = defaults.string(forKey: Self.legacyURL), let url = URL(string: text) else { return nil }
-        return PairingRecord(url: url, credential: credential, name: defaults.string(forKey: Self.legacyName) ?? "Mac")
+        return PairingRecord(url: url, credential: credential, name: defaults.string(forKey: Self.legacyName) ?? "")
     }
 
     private func deleteLegacy() throws {

@@ -33,7 +33,7 @@ struct WeekReviewCard: View {
                     GoopStatCells(cells: WeekText.Target.allCases.map { .init($0, week: week) }, leading: true).padding(.top, 8)
                 }.opacity(model.valuesOpacity)
             } else if failed {
-                Text("Needs a connection to your Mac").goop(.bodyMid).foregroundStyle(Goop.Color.caution).frame(maxWidth: .infinity, minHeight: 90)
+                Text("Needs a connection to \(model.hostName.phrase)").goop(.bodyMid).foregroundStyle(Goop.Color.caution).frame(maxWidth: .infinity, minHeight: 90)
             } else {
                 GoopLoading().frame(maxWidth: .infinity).frame(height: 90)
             }
@@ -41,7 +41,7 @@ struct WeekReviewCard: View {
     }
     private var spoken: String {
         if let week { return WeekText.cardSpoken(week) }
-        return failed ? "Week in review. Needs a connection to your Mac" : "Week in review. Loading"
+        return failed ? "Week in review. Needs a connection to \(model.hostName.phrase)" : "Week in review. Loading"
     }
     @MainActor private func load() async {
         failed = false
@@ -81,7 +81,7 @@ struct WeekReviewSheet: View {
                     content(week)
                 } else if failed {
                     VStack(spacing: 18) {
-                        Text("Needs a connection to your Mac").goop(.bodyMid).foregroundStyle(Goop.Color.caution).frame(maxWidth: .infinity, minHeight: 120)
+                        Text("Needs a connection to \(model.hostName.phrase)").goop(.bodyMid).foregroundStyle(Goop.Color.caution).frame(maxWidth: .infinity, minHeight: 120)
                         GoopButton(title: "TRY AGAIN", identifier: "week-retry") { retry += 1 }
                     }.padding(.top, 18)
                 } else {
@@ -104,7 +104,7 @@ struct WeekReviewSheet: View {
         }.padding(.top, 14)
         Text(WeekText.stripTitle(week)).goop(.labelCard).accessibilityAddTraits(.isHeader).padding(.top, 22)
         strip(week).padding(.top, 10)
-        GoopFootnote(text: WeekText.footnote).padding(.top, 18)
+        GoopFootnote(text: WeekText.footnote(host: model.hostName)).padding(.top, 18)
     }
     private func strip(_ week: Week) -> some View {
         let cells = WeekText.strip(week).map {

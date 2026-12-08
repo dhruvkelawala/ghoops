@@ -18,18 +18,20 @@ public enum ClientError: Error, Equatable, LocalizedError, Sendable {
         }
     }
 
-    public var errorDescription: String? {
+    public var errorDescription: String? { message(host: .unknown) }
+
+    public func message(host: HostName) -> String {
         switch self {
-        case .unauthorized, .profileMismatch: "This phone is no longer paired with your Mac. Run ghoops pair on your Mac, then scan its code."
-        case .rateLimited: "Your Mac is getting too many requests. Try again in a minute."
-        case .storeUnavailable: "Your Mac can't open its saved health data. Log in on your Mac, then try again."
-        case .offline: "Can't reach your Mac over Tailscale. Is Tailscale on?"
-        case .timedOut: "Your Mac is taking too long to answer. ghoops will try again."
-        case .incompatibleVersion: "Your Mac and this phone run different versions of ghoops. Update both to the same version."
-        case .rejected: "Your Mac could not save this. Check the times and try again."
-        case .notFound: "This activity changed on your Mac. Close and open it again."
+        case .unauthorized, .profileMismatch: "This phone is no longer paired with \(host.phrase). Run ghoops pair on it, then scan its code."
+        case .rateLimited: "\(host.subject) is getting too many requests. Try again in a minute."
+        case .storeUnavailable: "\(host.subject) can't open its saved health data. Log in on it, then try again."
+        case .offline: "Can't reach \(host.phrase) over Tailscale. Is Tailscale on?"
+        case .timedOut: "\(host.subject) is taking too long to answer. ghoops will try again."
+        case .incompatibleVersion: "\(host.subject) and this phone run different versions of ghoops. Update both to the same version."
+        case .rejected: "\(host.subject) could not save this. Check the times and try again."
+        case .notFound: "This activity changed on \(host.phrase). Close and open it again."
         case .conflict: "This activity is now part of another one. Close and open it again."
-        case .http: "Your Mac ran into a problem. Try again in a moment."
+        case .http: "\(host.subject) ran into a problem. Try again in a moment."
         }
     }
 
@@ -60,7 +62,7 @@ public protocol ActivityAPI: Sendable {
 
 public enum MutationError: Error, Sendable { case unreadableResponse }
 
-public struct APIClient: DaysFetching, WeekFetching, ActivityAPI, EditAPI {
+public struct APIClient: DaysFetching, WeekFetching, ActivityAPI, EditAPI, ProfileAPI {
     let session: URLSession
     private static let appSession = URLSession(configuration: configuration(timeout: 15))
     private static let widgetSession = URLSession(configuration: configuration(timeout: 10))
@@ -165,6 +167,14 @@ public struct APIClient: DaysFetching, WeekFetching, ActivityAPI, EditAPI {
         do { _ = try decode(SleepEditResponse.self, data: data) }
         catch { throw MutationError.unreadableResponse }
     }
+    /// `PUT /v2/profile`. A 400 reads the error body's message so the sheet can mark the refused row (onboarding-spec P20).
+    public func put(profile: ProfileRequest) async throws -> Profile {
+        let data = try await send(path: "profile", method: "PUT", body: JSONCoding.encoder().encode(profile)) { body in
+            ProfileRejection(message: (try? JSONCoding.decoder().decode(APIError.self, from: body))?.error.message)
+        }
+        do { return try decode(ProfileResponse.self, data: data).profile }
+        catch { throw MutationError.unreadableResponse }
+    }
     public func heartRate(date: String) async throws -> HeartRateBody {
         try await read(HeartRateBody.self, path: "heart-rate", query: [URLQueryItem(name: "date", value: date)])
     }
@@ -198,7 +208,8 @@ public struct APIClient: DaysFetching, WeekFetching, ActivityAPI, EditAPI {
     private func get(path: String, query: [URLQueryItem] = []) async throws -> Data {
         try await send(path: path, query: query)
     }
-    private func send(path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil) async throws -> Data {
+    private func send(path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil,
+                      rejection: ((Data) -> any Error)? = nil) async throws -> Data {
         if method != "GET", mac.profile != nil {
             _ = try await status()
             try Task.checkCancellation()
@@ -214,7 +225,7 @@ public struct APIClient: DaysFetching, WeekFetching, ActivityAPI, EditAPI {
         let (data, http) = try await MacTransport.response(for: request, in: session)
         switch http.statusCode {
         case 200..<300: return data
-        case 400: throw ClientError.rejected
+        case 400: throw rejection?(data) ?? ClientError.rejected
         case 404: throw ClientError.notFound
         case 409: throw ClientError.conflict
         case 401:

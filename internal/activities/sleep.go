@@ -23,7 +23,7 @@ type SleepEditRequest struct {
 	Precondition EditPrecondition
 }
 
-var ErrSleepChanged = errors.New("This night changed on your Mac.")
+var ErrSleepChanged = errors.New("This night has changed.")
 
 func DecodeSleepEdit(date string, raw []byte) (SleepEditRequest, error) {
 	var fields map[string]json.RawMessage

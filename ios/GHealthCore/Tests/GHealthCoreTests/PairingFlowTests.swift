@@ -47,9 +47,9 @@ func pairingCodeRejectsInvalidFields(_ text: String) {
 }
 
 @MainActor @Test(arguments: [
-    (EnrolmentStub.Outcome.expire, "This code has expired or was already used. Run ghoops pair on your Mac again."),
-    (.decline, "Your Mac didn't pair this iPhone. Run ghoops pair on your Mac to try again."),
-    (.offline, "Can't reach your Mac over Tailscale. Is Tailscale on?"),
+    (EnrolmentStub.Outcome.expire, "This code has expired or was already used. Run ghoops pair on your host again."),
+    (.decline, "Your ghoops host didn't pair this iPhone. Run ghoops pair on it to try again."),
+    (.offline, "Can't reach your ghoops host over Tailscale. Is Tailscale on?"),
 ])
 private func pairingFailureDoesNotSaveThePendingCredential(_ outcome: EnrolmentStub.Outcome, _ message: String) async throws {
     let flow = PairingFlow(transport: EnrolmentStub(outcome), waitForPoll: {})

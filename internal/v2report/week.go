@@ -98,7 +98,7 @@ func (b *Builder) Week(date string) Week {
 	sunday := monday.AddDate(0, 0, 6)
 	to := min(sunday.Format(dateLayout), e.DefaultDate())
 	out := Week{
-		Envelope: b.envelope("week"), Freshness: e.Freshness(), Date: date,
+		Envelope: b.envelope("week", date), Freshness: e.Freshness(), Date: date,
 		From: monday.Format(dateLayout), To: to, WeekEnd: sunday.Format(dateLayout),
 		Complete: sunday.Format(dateLayout) < e.DefaultDate(),
 		Usual:    WeekUsual{From: monday.AddDate(0, 0, -28).Format(dateLayout), To: monday.AddDate(0, 0, -1).Format(dateLayout), Min: score.ComparisonMinDays},

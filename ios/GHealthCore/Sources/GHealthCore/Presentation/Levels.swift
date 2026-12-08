@@ -16,7 +16,7 @@ public enum SleepLevel: String, Sendable, CaseIterable {
 
 /// The names, ranges and colours drawn on a score's explanation scale.
 public struct LevelScale: Sendable {
-    public enum Tone: Sendable { case caution, neutral, positive, recoveryLow, recoveryMedium, recoveryHigh, strain }
+    public enum Tone: Sendable { case caution, neutral, positive, recoveryLow, recoveryMedium, recoveryHigh, strain, trend }
     public struct Band: Sendable, Equatable {
         public var name: String
         public var range: String
@@ -100,7 +100,7 @@ public struct HealthState: Sendable {
         if kind == .building {
             return valuesNeeded.map { "ghoops needs \($0) nights to learn your ranges." } ?? "ghoops is still learning your ranges."
         }
-        return outsideSentence ?? "\(within)/\(total) overnight metrics in your typical range"
+        return outsideSentence ?? "\(within)/\(total) vitals in your typical range"
     }
 
     private static func outsideSentence(_ key: String, in vitals: Vitals, constants: VitalConstants?) -> String? {
@@ -112,6 +112,10 @@ public struct HealthState: Sendable {
         case "respiratory_rate": (metric, name) = (.respiratoryRate, "Respiratory rate")
         case "spo2": (metric, name) = (.spo2, "Blood oxygen")
         case "skin_temp_deviation": (metric, name) = (.skinTemp, "Skin temperature")
+        case "resting_hr":
+            // All-day, and never persistent (resting-hr-row-spec R4), so no "last night" and no amber clause.
+            guard let position = TrendMetricKey.restingHR.vital(in: vitals)?.position, position == "above" || position == "below" else { return nil }
+            return "Resting heart rate was \(position) its typical range."
         default: return nil
         }
         guard let position = metric.vital(in: vitals)?.position, position == "above" || position == "below" else { return nil }

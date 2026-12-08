@@ -242,7 +242,8 @@ final class GoopCardGroundTests: XCTestCase {
         let state = ScrollHostState()
 
         GoopCardGroundCounter.reset()
-        let host = UIHostingController(rootView: ScrollHost(state: state, backdrop: backdrop))
+        // Activity rows and the loading view name the host (HN3), so they read AppModel as the app's root provides it.
+        let host = UIHostingController(rootView: ScrollHost(state: state, backdrop: backdrop).environment(AppModel()))
         let window = UIWindow(frame: CGRect(origin: .zero, size: Self.screenSize))
         window.rootViewController = host
         window.makeKeyAndVisible()
@@ -295,7 +296,7 @@ final class GoopCardGroundTests: XCTestCase {
             ], start: {}, add: {}) { _ in }
             GoopMetricRow(metric: .hrv, value: 64, windowDays: 30, tile: true) {}
             GoopBanner(text: "Updated 2 hours ago")
-        }.padding(16)
+        }.padding(16).environment(AppModel())
         let host = UIHostingController(rootView: view)
         let window = UIWindow(frame: CGRect(origin: .zero, size: Self.screenSize))
         window.rootViewController = host
@@ -371,6 +372,33 @@ final class GoopCardGroundTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         XCTAssertEqual(GoopCardGroundCounter.draws, 0, "Reduce Transparency must draw opaque Option 2 fills with no Canvas")
         window.isHidden = true
+    }
+
+    /// Home bakes each style's veil into the slice so Breathe can fade them together. At rest the card must be the
+    /// same veil-over-slice that the 0.036 cap test composites.
+    @MainActor
+    func testBakedVeilIsTheVeilOverTheSlice() throws {
+        let fade = Self.fade(top: Goop.RidgePalette.staged.top, base: Goop.RidgePalette.staged.base, ridge: true)
+        let req = GoopArtworkRequest(source: .ridge(Self.deepSleepNight(seed: 7)), date: "2026-03-10", seed: 7,
+                                     size: Self.artSize, scale: 2, fade: fade, glass: .ridge)
+        let blurred = try XCTUnwrap(req.render()?.blurred)
+        let slice = try rgbaBytes(of: blurred)
+        for glass in [Goop.CardGlass.ridge, .contour, .aurora, .currents, .glow(.high), .glow(.low), .ridgeMissing] {
+            let baked = try XCTUnwrap(GoopVeiledSlice.render(blurred, veil: glass.veil, opacity: glass.veilOpacity))
+            XCTAssertEqual(baked.width, blurred.width)
+            XCTAssertEqual(baked.height, blurred.height)
+            let pixels = try rgbaBytes(of: baked)
+            let veil = sRGBComponents(glass.veil)
+            var worst = 0.0
+            for index in stride(from: 0, to: pixels.count, by: 4 * 37) {
+                for channel in 0..<3 {
+                    let veilChannel = [veil.0, veil.1, veil.2][channel]
+                    let expected = glass.veilOpacity * veilChannel + (1 - glass.veilOpacity) * Double(slice[index + channel]) / 255
+                    worst = max(worst, abs(Double(pixels[index + channel]) / 255 - expected))
+                }
+            }
+            XCTAssertLessThanOrEqual(worst, 1.5 / 255, "\(glass): the baked veil must match the veil drawn over the slice")
+        }
     }
 
     // MARK: - Helpers

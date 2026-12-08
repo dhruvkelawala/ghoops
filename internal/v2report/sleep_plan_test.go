@@ -27,7 +27,7 @@ func TestSleepPlanDayAndSnapshotCycleContract(t *testing.T) {
 		t.Fatal("closed day has a sleep plan")
 	}
 	plan := b.Snapshot().Day.SleepPlan
-	if plan == nil || plan.Need != 483 || plan.Nights != 12 || plan.Efficiency == nil || *plan.Efficiency != 92.5 || plan.Latency != nil || len(plan.Goals) != 3 || plan.Goals[0].InBed != 522 {
+	if plan == nil || plan.Need != 484 || plan.Nights != 12 || plan.Efficiency == nil || *plan.Efficiency != 92.5 || plan.Latency != nil || len(plan.Goals) != 3 || plan.Goals[0].InBed != 523 {
 		t.Fatal("snapshot's open cycle plan differs", plan)
 	}
 }

@@ -100,7 +100,7 @@ private actor RatingAPI: EditAPI {
 
 @Test func rateRollback() async throws {
     let workout = try ratingWorkout()
-    for (reply, text) in [(ClientError.notFound, "Boxing changed on your Mac. It's back as it was."), (.rejected, "Your Mac couldn't save your rating for Boxing. It's back as it was."), (.http(400), "Your Mac couldn't save your rating for Boxing. It's back as it was.")] {
+    for (reply, text) in [(ClientError.notFound, "Boxing changed on Studio. It's back as it was."), (.rejected, "Studio couldn't save your rating for Boxing. It's back as it was."), (.http(400), "Studio couldn't save your rating for Boxing. It's back as it was.")] {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("rating-\(UUID())")
         defer { try? FileManager.default.removeItem(at: directory) }
         let queue = ChangeQueue(directory: directory, serverURL: ratingServer, clock: { ratingTime })
@@ -108,7 +108,7 @@ private actor RatingAPI: EditAPI {
         try await queue.submit(ChangeBuilder.rate(workout, rpe: 7, serverURL: ratingServer, now: ratingTime))
         let result = try await queue.drain(api: RatingAPI(reply: reply), uploads: {})
         #expect(result.changes.isEmpty)
-        #expect(result.rollbacks.map(\.text) == [text])
+        #expect(result.rollbacks.map { $0.text(host: HostName("Studio")) } == [text])
         #expect(result.refused.first?.kind == .rate)
     }
 }

@@ -291,7 +291,7 @@ The `sleep_full.json` golden must not change apart from the version string and t
 | Stage rows | A fifth `GoopStageRow`, `UNSTAGED`, after REM, only when `stages.unstaged.minutes > 0`. Percentage `pct_of_asleep` in `textSoft` (as Awake), duration as the others, bar `stageUnstaged` on the hatched track, no typical box. Id `stage-unstaged`. The bar scale includes its minutes. |
 | `GoopStage` | Gains `.unstaged` (lane none, colour `stageUnstaged`, title `UNSTAGED`). |
 | Sleep info sheet, Night section | `Hours of sleep` gains the note `Includes <h:mm> without stages` when unstaged minutes are above 0. |
-| Sleep info sheet, How this works | A footnote from `unstaged_counts_as`: `"asleep"` gives `Time in a night with no sleep stages counts as sleep. It shows as unstaged.` `"awake"` gives `Time in a night with no sleep stages counts as awake.` Missing: no sentence. |
+| Sleep info sheet, How this works | A footnote from `unstaged_counts_as`: `"asleep"` gives `Time with no sleep stages at the start or end of a night counts as sleep. It shows as unstaged.` `"awake"` gives `Time in a night with no sleep stages counts as awake.` Missing: no sentence. |
 | Accessibility | The chart descriptor lists each unstaged span as "Unstaged 05:40 to 06:52", value in minutes. The row reads "Unstaged, 16 percent, 1 hour 12 minutes". |
 | Tokens | `Goop.Color.stageUnstaged` = `#4A6072` (§5). |
 

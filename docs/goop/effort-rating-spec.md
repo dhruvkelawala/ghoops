@@ -324,7 +324,7 @@ The Night ridge ground is the app's own echo. `NightRidgeArt`, `GoopArtworkBlur`
 - **Four directions.** Each saves in one tap or one slide and fits in under half the screen: 1, tap a number; 2, slide a meter; 3, five words; 4, rate on the page with no sheet.
 - **Recommendation: 1, tap a number.** A short sheet with the eleven numbers in two rows. Touch one and its word shows; lift and it saves.
 - **What stays.** Foster's 0 to 10 and its words. The ask comes once, after END and after ADD. × skips, and nothing reminds. No score uses the rating. HOW HARD IT FELT on the workout page changes it later.
-- **Readability.** Every text, number and selection mark passes the §2 rule of [background-spec.md](background-spec.md) in all 32 frames, on the echo and on Classic.
+- **Readability.** Every text, number and selection mark passes the 4.5:1 text and 3:1 mark contrast rules in all 32 frames, on the echo and on Classic.
 
 ### 14.1 What others do
 
@@ -395,7 +395,7 @@ Runner-up: 2, if the owner wants the most tactile version and accepts the bigger
 
 ### 14.5 Contrast
 
-Measured as in [background-spec.md](background-spec.md) §15.4, on the drawn pixels of every frame: each item's colour against the brightest 1% of the ground under it, with a 2 pt margin. Text needs 4.5:1; numbers, icons and the selection marks 3:1. Worst item per direction:
+Measured on the drawn pixels of every frame: each item's colour against the brightest 1% of the ground under it, with a 2 pt margin. Text needs 4.5:1; numbers, icons and the selection marks 3:1. Worst item per direction:
 
 | Direction · ground | Text (4.5) | Numbers, icons (3) | Selection mark (3) |
 | --- | --- | --- | --- |

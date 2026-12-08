@@ -29,7 +29,7 @@ struct GoopDayPlaceholder: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if case .failed = model.bundles[model.selectedDate] {
-            GoopPlaceholder(text: "Needs a connection to your Mac")
+            GoopPlaceholder(text: "Needs a connection to \(model.hostName.phrase)")
         } else { GoopLoading() }
     }
 }
@@ -45,7 +45,7 @@ struct GoopWeeklySection: View {
             Group {
                 if let rows {
                     GoopWeeklyCard(rows: rows, metric: metric, end: model.selectedDate, dimmed: model.valuesOpacity < 1, comparison: model.cached?.snapshot.day.scoreConstants?.comparison) { model.push(.trend(metric: metric, end: model.selectedDate)) }
-                } else if failed { GoopCard { GoopPlaceholder(text: "Needs a connection to your Mac") } }
+                } else if failed { GoopCard { GoopPlaceholder(text: "Needs a connection to \(model.hostName.phrase)") } }
                 else { GoopCard { GoopLoading() } }
             }
         }.padding(.horizontal, 16).padding(.top, 30)

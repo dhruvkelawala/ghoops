@@ -35,8 +35,12 @@ public enum EngineText {
         }
         return "Typical ranges are the middle \(high - low)% of your last \(typical.windowNights) nights with sleep stages (shown after \(needed) such nights)."
     }
-    public static func uploadedNote(collectorMinutes: Int?) -> String {
+    public static func uploadedNote(collectorMinutes: Int?, host: HostName) -> String {
         let timing = collectorMinutes.map { ", usually within \($0) minutes" } ?? ""
-        return "Live estimate. Final Strain arrives when your band syncs with your Mac\(timing)."
+        return "Live estimate. Strain from your band arrives once \(host.phrase) collects it\(timing)."
+    }
+    public static func settledNote(liveStrain: Double, hasBandStrain: Bool) -> String {
+        let source = hasBandStrain ? "Strain from your band's data." : "No band heart rate for this workout."
+        return "\(source) Live estimate was \(GoopFormat.number(liveStrain, decimals: 1))."
     }
 }

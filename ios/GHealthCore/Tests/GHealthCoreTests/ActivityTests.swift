@@ -2,6 +2,35 @@ import Foundation
 import Testing
 @testable import GHealthCore
 
+@Test func settledWorkoutNoteShowsTheSavedEstimateUntilTheWindowEnds() {
+    let end = Date(timeIntervalSince1970: 1_772_806_800)
+    let upload = ActivityUpload(id: "fixture", exerciseType: "RUNNING", displayName: "Running",
+                                start: end.addingTimeInterval(-1800), end: end,
+                                live: ActivityLiveValues(strainEstimate: 8.44, avgHrBpm: nil, maxHrBpm: nil, samples: 30))
+    var local = LocalActivity(upload: upload, uploadState: .uploaded)
+    var server = local.workout()
+    server.confidence = .high
+    server.strain = 7.9
+    let bandNote = "Strain from your band's data. Live estimate was 8.4."
+    #expect(local.settledNote(for: server, now: end) == bandNote)
+    #expect(local.settledNote(for: server, now: end.addingTimeInterval(24 * 3600)) == bandNote)
+    #expect(local.settledNote(for: server, now: end.addingTimeInterval(24 * 3600 + 1)) == nil)
+    #expect(local.settledNote(for: server, now: end.addingTimeInterval(-1)) == nil)
+    server.edited = true
+    #expect(local.settledNote(for: server, now: end) == nil)
+    server.edited = false
+    local.uploadState = .pending
+    #expect(local.settledNote(for: server, now: end) == nil)
+    local.uploadState = .uploaded
+    local.upload.live?.strainEstimate = nil
+    #expect(local.settledNote(for: server, now: end) == nil)
+    local.upload = upload
+    server.confidence = .low
+    server.strain = nil
+    #expect(local.settledNote(for: server, now: end.addingTimeInterval(3600)) == nil)
+    #expect(local.settledNote(for: server, now: end.addingTimeInterval(7 * 3600)) == "No band heart rate for this workout. Live estimate was 8.4.")
+}
+
 @Test func localActivityMergeUsesMacOnlyWhenFinal() throws {
     let upload = try JSONCoding.decoder().decode(ActivityUpload.self, from: Data(contentsOf: fixtureRoot.appendingPathComponent("activities/valid.json")))
     let local = LocalActivity(upload: upload)

@@ -10,9 +10,11 @@ public enum StrainMath {
         return zones.all.filter { h >= $0 }.count
     }
     public static func trimp(bpm: Double, rest: Double, maximum: Double, model: StrainModel) -> Double {
-        let h = min(1, (bpm - rest) / (maximum - rest))
-        guard h >= model.zonesHrr.z1 else { return 0 }
-        return h * model.trimp.a * exp(model.trimp.b * h)
+        let reserve = (bpm - rest) / (maximum - rest)
+        guard reserve > 0 else { return 0 }
+        let h = min(1, reserve)
+        let weight = reserve < model.zonesHrr.z1 ? (model.belowFloorFactor ?? 0) : 1
+        return h * model.trimp.a * exp(model.trimp.b * h) * weight
     }
     public static func confidence(covered: Int, expected: Int, cuts: CoverageCuts) -> Confidence? {
         guard expected > 0 else { return nil }

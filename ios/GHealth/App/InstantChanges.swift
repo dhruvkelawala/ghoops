@@ -90,7 +90,7 @@ extension AppModel {
         }
         for notice in result.rollbacks where seenRollbacks.insert(notice.id).inserted {
             rollbacks.insert(notice, at: 0)
-            UIAccessibility.post(notification: .announcement, argument: notice.text)
+            UIAccessibility.post(notification: .announcement, argument: notice.text(host: hostName))
         }
         rollbacks = Array(rollbacks.prefix(ChangeTiming.rollbackLimit))
     }

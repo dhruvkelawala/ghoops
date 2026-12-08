@@ -1,7 +1,6 @@
 package score
 
 import (
-	"encoding/json"
 	"math"
 	"sort"
 	"time"
@@ -45,9 +44,13 @@ func ComputeMinutes(in MinuteInput, profile string) MinuteScore {
 		default:
 			out.Zones.Z5++
 		}
-		if hrr >= HRRFloor {
+		if hrr > 0 {
 			h := math.Min(hrr, 1)
-			out.Trimp += h * a * math.Exp(b*h)
+			weight := 1.0
+			if hrr < HRRFloor {
+				weight = HRRBelowFactor
+			}
+			out.Trimp += h * a * math.Exp(b*h) * weight
 		}
 	}
 	if len(in.Averages) > 0 {
@@ -76,11 +79,11 @@ func (e *Engine) rates(date string) (*float64, *string, *float64, *string) {
 	}
 	var maximum *float64
 	var maxSource *string
-	var profile struct {
-		Age *int `json:"age"`
-	}
-	if e.State.User["profile"].Status == "ok" && json.Unmarshal(e.State.User["profile"].Body, &profile) == nil && profile.Age != nil {
-		maximum, maxSource = ptr(math.Round(208-.7*float64(*profile.Age))), ptr("age_predicted_profile")
+	if age, ageSource := e.age(date); age != nil {
+		maximum, maxSource = ptr(math.Round(208-.7*float64(*age))), ptr("age_predicted_profile")
+		if ageSource == "birth_year" {
+			maxSource = ptr("age_predicted_birth_year")
+		}
 	}
 	if maximum == nil {
 		for k := 0; k <= 30 && maximum == nil; k++ {
@@ -112,7 +115,7 @@ func (e *Engine) rates(date string) (*float64, *string, *float64, *string) {
 func (e *Engine) workoutPeaks(from, to string) []float64 {
 	var peaks []float64
 	for _, workout := range e.effectiveWorkouts() {
-		date := workout.Start.In(e.loc).Format(time.DateOnly)
+		date := e.calendar.DateOf(workout.Start)
 		if workout.hidden || date < from || date > to {
 			continue
 		}
@@ -199,7 +202,8 @@ func (e *Engine) scoreWindow(minutes []store2.Minute, expected int, rest, maximu
 	for _, m := range minutes {
 		in.Averages = append(in.Averages, m.Avg)
 	}
-	score := ComputeMinutes(in, e.Config.TrimpProfile)
+	profile, _ := e.TrimpProfile()
+	score := ComputeMinutes(in, profile)
 	avg, peak := minuteStats(minutes)
 	return score, avg, peak
 }

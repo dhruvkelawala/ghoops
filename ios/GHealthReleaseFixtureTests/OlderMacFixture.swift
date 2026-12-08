@@ -18,6 +18,8 @@ final class OlderMacFixture: XCTestCase {
         snapshot.sleep.syntheticFixture = nil
         snapshot.days.syntheticFixture = nil
         snapshot.workouts.syntheticFixture = nil
+        // An older host sends no profile, so the PROFILE sheet never covers Home in this Release run (onboarding-spec §3.3).
+        snapshot.status.profile = nil
 
         let offline = try XCTUnwrap(URL(string: "https://127.0.0.1:1"))
         let pairing = PairingRepository(suiteName: suite, accessGroup: group)

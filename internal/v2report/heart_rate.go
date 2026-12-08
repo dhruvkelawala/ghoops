@@ -45,5 +45,5 @@ func (b *Builder) heartRate(params url.Values) (HeartRate, error) {
 		}
 		data = b.engine.HeartRate(start, end)
 	}
-	return HeartRate{Envelope: b.envelope("heart_rate"), Freshness: b.engine.Freshness(), HeartRate: data}, nil
+	return HeartRate{Envelope: b.envelope("heart_rate", data.CycleDate), Freshness: b.engine.Freshness(), HeartRate: data}, nil
 }

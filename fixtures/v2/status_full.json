@@ -2,7 +2,7 @@
   "schema_version": 3,
   "kind": "status",
   "source": "google_health_v4",
-  "score_version": "3.1.0",
+  "score_version": "3.4.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "score_config": {
@@ -11,7 +11,9 @@
     "trimp_profile": "banister_b192",
     "sport_aliases": {},
     "strain_intent": "maintain",
-    "wake_target": null
+    "wake_target": null,
+    "sex": null,
+    "birth_year": null
   },
   "score_constants": {
     "recovery": {
@@ -55,7 +57,8 @@
         "medium": 0.5,
         "high": 0.8
       },
-      "peak_minute_rank": 2
+      "peak_minute_rank": 2,
+      "below_floor_factor": 0.15
     },
     "strain_target": {
       "load": {
@@ -128,6 +131,15 @@
     },
     "comparison": {
       "steady_sd": 0.5
+    },
+    "vo2_max": {
+      "factor": 15.3,
+      "resting_days": 14,
+      "resting_min_days": 7,
+      "typical_error": 6.7,
+      "norm": "friend_2022_treadmill",
+      "group": null,
+      "levels": null
     }
   },
   "synthetic_fixture": true,
@@ -327,7 +339,8 @@
   "server": {
     "version": "0.2.0",
     "revision": "synthetic",
-    "profile_id": "ghoops-fixture-profile"
+    "profile_id": "ghoops-fixture-profile",
+    "host_name": "Studio"
   },
   "edit_limits": {
     "sleep_min_minutes": 60,
@@ -340,5 +353,65 @@
     "active_max_minutes": 720,
     "heart_rate_span_max_minutes": 1080,
     "rpe_scale": "cr10"
+  },
+  "profile": {
+    "confirmed_at": null,
+    "sex": {
+      "value": null,
+      "source": "default",
+      "options": [
+        "female",
+        "male",
+        "not_stated"
+      ]
+    },
+    "trimp_profile": {
+      "value": "banister_b192",
+      "from": "default",
+      "fallback": "banister_b192",
+      "default": "banister_b192",
+      "options": [
+        {
+          "id": "banister_b192",
+          "population": "male"
+        },
+        {
+          "id": "banister_b167",
+          "population": "female"
+        }
+      ]
+    },
+    "birth_year": {
+      "value": null,
+      "source": "default",
+      "min": 1926,
+      "max": 2013
+    },
+    "fitbit_age": 30,
+    "age": {
+      "value": 30,
+      "source": "fitbit_profile"
+    },
+    "max_hr_override_bpm": {
+      "value": null,
+      "source": "default",
+      "min": 120,
+      "max": 230
+    },
+    "max_hr": {
+      "value": 187,
+      "source": "age_predicted_profile"
+    },
+    "max_hr_estimate": {
+      "value": 187,
+      "source": "age_predicted_profile"
+    },
+    "sleep_base_need_minutes": {
+      "value": 450,
+      "source": "default",
+      "min": 360,
+      "max": 600,
+      "default": 450
+    }
   }
 }

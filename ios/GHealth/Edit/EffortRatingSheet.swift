@@ -26,7 +26,7 @@ struct EffortRatingSheet: View {
                     }
                 }.frame(maxWidth: .infinity, minHeight: 20).accessibilityHidden(true)
                 GoopEffortMeter(value: $value, stored: workout.rpe) { save($0) }.allowsHitTesting(!saving)
-                Text("Your rating stays on your Mac. It doesn't change Strain.").goop(.bodySmall).foregroundStyle(Goop.Color.text2)
+                Text("Your rating stays on \(model.hostName.phrase). It doesn't change Strain.").goop(.bodySmall).foregroundStyle(Goop.Color.text2)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
             }
         }
@@ -55,7 +55,7 @@ struct EffortRatingSheet: View {
                 try? await Task.sleep(for: .milliseconds(250))
                 dismiss()
             } catch {
-                saveError = ErrorCopy.message(error, context: .saveRating, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable)
+                saveError = ErrorCopy.message(error, context: .saveRating, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable, host: model.hostName)
                 saving = false
             }
         }

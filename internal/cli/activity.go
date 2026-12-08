@@ -53,7 +53,7 @@ func (a *app) activity(ctx context.Context, args []string) error {
 		result = struct {
 			v2report.Envelope
 			Activities []activities.Record `json:"activities"`
-		}{v2report.CommandEnvelope("activity", a.now), kept}
+		}{a.commandEnvelope("activity"), kept}
 	case "add":
 		if *origin == "" {
 			return &v2report.Error{Code: "invalid_request", Message: "Invalid activity field: origin.", HTTP: intPointer(400)}
@@ -84,7 +84,7 @@ func (a *app) activity(ctx context.Context, args []string) error {
 		result = struct {
 			v2report.Envelope
 			Activity activities.Record `json:"activity"`
-		}{v2report.CommandEnvelope("activity", a.now), row}
+		}{a.commandEnvelope("activity"), row}
 	case "delete":
 		if *id == "" {
 			return v2report.NewError("invalid_request")
@@ -93,7 +93,7 @@ func (a *app) activity(ctx context.Context, args []string) error {
 		result = struct {
 			v2report.Envelope
 			ID string `json:"id"`
-		}{v2report.CommandEnvelope("activity_deleted", a.now), *id}
+		}{a.commandEnvelope("activity_deleted"), *id}
 	default:
 		return v2report.NewError("not_found")
 	}
@@ -115,7 +115,7 @@ func (a *app) compactActivities(ctx context.Context, args []string) error {
 	return a.emit(struct {
 		v2report.Envelope
 		activities.Compaction
-	}{v2report.CommandEnvelope("activities_compact", a.now), result})
+	}{a.commandEnvelope("activities_compact"), result})
 }
 
 func intPointer(n int) *int { return &n }

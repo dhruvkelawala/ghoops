@@ -39,6 +39,8 @@ public struct DayRow: Codable, Sendable {
     public var hrvRmssdMs: Double?
     public var restingHrBpm: Int?
     public var nonRemHrBpm: Int?
+    public var vo2Max: Double?
+    public var vo2MaxSource: String?
     public var respiratoryRateBpm: Double?
     public var spo2Pct: Double?
     public var skinTempDeviationC: Double?

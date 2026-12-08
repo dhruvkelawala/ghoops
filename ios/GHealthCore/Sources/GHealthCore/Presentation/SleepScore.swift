@@ -1,10 +1,10 @@
 import Foundation
 
 public enum SleepScore {
-    static func insight(_ sleep: Sleep, pending: Bool) -> String {
+    static func insight(_ sleep: Sleep, pending: Bool, host: HostName) -> String {
         if pending {
             let hours = sleep.asleepMinutes.map { " You slept \(GoopFormat.duration($0))." } ?? ""
-            return Insights.updating("Your Sleep Performance") + hours
+            return Insights.updating("Your Sleep Performance", host: host) + hours
         }
         let performance = sleep.performance
         let need = GoopFormat.duration(sleep.need.totalMinutes)

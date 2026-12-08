@@ -58,5 +58,5 @@ func (a *app) workout(ctx context.Context, args []string) error {
 		return err
 	}
 	saved = true
-	return a.emit(v2report.Export{Envelope: v2report.CommandEnvelope("export", a.now), Exported: "tcx", ID: *id, Path: *path, Bytes: len(data), Plaintext: true})
+	return a.emit(v2report.Export{Envelope: a.commandEnvelope("export"), Exported: "tcx", ID: *id, Path: *path, Bytes: len(data), Plaintext: true})
 }

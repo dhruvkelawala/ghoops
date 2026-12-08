@@ -2,7 +2,7 @@
   "schema_version": 3,
   "kind": "heart_rate",
   "source": "google_health_v4",
-  "score_version": "3.1.0",
+  "score_version": "3.3.0",
   "generated_at": "2026-03-12T20:30:00Z",
   "timezone": "Europe/London",
   "score_config": {
@@ -108,6 +108,15 @@
       "range_sd": 1.25,
       "attention_nights": 2,
       "attention_min_vitals": 2
+    },
+    "vo2_max": {
+      "factor": 15.3,
+      "resting_days": 14,
+      "resting_min_days": 7,
+      "typical_error": 6.7,
+      "norm": "friend_2022_treadmill",
+      "group": null,
+      "levels": null
     }
   },
   "synthetic_fixture": true,

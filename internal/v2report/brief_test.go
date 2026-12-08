@@ -66,7 +66,7 @@ func TestBriefDisclosurePartAndReview(t *testing.T) {
 			if values {
 				target := got["strain_target"].(map[string]any)
 				plan := got["sleep_plan"].(map[string]any)
-				if target["low"] != 13.7 || target["high"] != 16.7 || plan["need_minutes"] != float64(483) || plan["bedtime"] != "2026-03-10T22:25:00Z" {
+				if target["low"] != 13.7 || target["high"] != 16.7 || plan["need_minutes"] != float64(484) || plan["bedtime"] != "2026-03-10T22:24:00Z" {
 					t.Fatal("brief values", string(raw))
 				}
 			} else {

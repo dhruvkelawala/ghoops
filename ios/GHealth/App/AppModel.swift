@@ -10,7 +10,7 @@ final class AppModel {
     var serverBundles: [String: DayBundleState] = [:]
     var pending: [PendingChange] = []
     var stagedJournalChanges: [PendingChange] = []
-    var journalDayChoice: JournalText.HomeDay?
+    var journalSheetDate: String?
     var changeMarkers: [UUID: ChangeMarker] = [:]
     var markerTask: Task<Void, Never>?
     var rollbacks: [RollbackNotice] = []
@@ -53,8 +53,11 @@ final class AppModel {
     var loading = false
     var activityUndo: ActivityUndo?
     var activityUndoTimer: Task<Void, Never>?
+    /// The PROFILE sheet is open (onboarding-spec §4.1).
+    var profilePresented = false
     let store: SnapshotStore
     private let pairing: PairingRepository
+    let bedtime: BedtimeReminderController
     #if DEBUG
     var fixtureEditAPI: FixtureEditAPI?
     var editFixture: String?
@@ -66,7 +69,14 @@ final class AppModel {
     private var enrolledFixtureMac: PairedMac?
     var livePreview: LivePreview?
     var widgetPreview = false
+    /// `-GHealthHostName none|long`: the fixture host has no name, or the 40-character placeholder (host-name-spec §6.1).
+    var hostNameFixture: String?
     var componentGallery = false
+    /// `-GHealthAppleHealth female|male|other|empty|unavailable`: the fixture Apple Health read (onboarding-spec §4.9).
+    var healthFixture: FixtureHealthProfileReader.Kind?
+    /// `-GHealthProfileSave offline|timeout|reject-<field>`: how the fixture host answers SAVE PROFILE.
+    var profileSaveFixture: FixtureProfileAPI.Mode = .answer
+    var fixtureProfileAPI: FixtureProfileAPI?
     var largestType = false
     var backgroundProbe = false
     var backgroundRequests = 0
@@ -85,8 +95,13 @@ final class AppModel {
         #else
         let activityDirectory = group
         #endif
+        let scheduler = activityDirectory == group ? LiveNotificationScheduling() : nil
+        bedtime = BedtimeReminderController(scheduler: scheduler)
         self.activityDirectory = activityDirectory
-        activity = ActivityController(directory: activityDirectory, defaultsSuiteName: activityDirectory == group ? SharedAppGroup.id : nil)
+        activity = ActivityController(
+            directory: activityDirectory, defaultsSuiteName: activityDirectory == group ? SharedAppGroup.id : nil,
+            reminders: scheduler.map { ActivityReminderNotifications(scheduler: $0) }
+        )
         let accessGroup = Bundle.main.object(forInfoDictionaryKey: "SharedKeychainGroup") as! String
         store = SnapshotStore(directory: group, pairedMac: {
             PairingRepository.current(accessGroup: accessGroup, suiteName: SharedAppGroup.id)?.mac
@@ -105,6 +120,10 @@ final class AppModel {
         if args.contains("-GHealthLiveFixture") { fixtureSet = .fresh }
         backgroundProbe = args.contains("-GHealthBackgroundProbe")
         largestType = args.contains("-GHealthAccessibility5")
+        if let i = args.firstIndex(of: "-GHealthHostName"), args.indices.contains(i + 1) { hostNameFixture = args[i + 1] }
+        if let i = args.firstIndex(of: "-GHealthAppleHealth"), args.indices.contains(i + 1) { healthFixture = FixtureHealthProfileReader.Kind(rawValue: args[i + 1]) }
+        if args.contains("-GHealthProfileReset") { UserDefaults.standard.removeObject(forKey: Self.fixtureProfileOfferKey) }
+        if let i = args.firstIndex(of: "-GHealthProfileSave"), args.indices.contains(i + 1), let mode = FixtureProfileAPI.Mode(argument: args[i + 1]) { profileSaveFixture = mode }
         for flag in ["-GHealthFixture", "-GHealthWidgetPreview", "-GHealthGallery"] {
             if let index = args.firstIndex(of: flag), args.indices.contains(index + 1), let set = FixtureSet(rawValue: args[index + 1]) {
                 fixtureSet = set
@@ -113,6 +132,7 @@ final class AppModel {
             }
         }
         #endif
+        activity.hostName = { [weak self] in self?.hostName ?? .unknown }
     }
 
     func start() async {
@@ -121,9 +141,16 @@ final class AppModel {
             useFixture(fixtureSet)
             await configureActivity()
             let args = ProcessInfo.processInfo.arguments
-            if let i = args.firstIndex(of: "-GHealthLiveFixture"), args.indices.contains(i + 1) { await activity.seedFixture(args[i + 1]) }
+            if let i = args.firstIndex(of: "-GHealthLiveFixture"), args.indices.contains(i + 1),
+               let workout = await activity.seedFixture(args[i + 1]), let cached = serverCached {
+                var snapshot = cached.snapshot
+                snapshot.day.workouts.append(workout)
+                snapshot.workouts.workouts.append(workout)
+                applyServerSnapshot(CachedSnapshot(snapshot: snapshot, meta: cached.meta))
+            }
             if fixtureSet == .edit { await configureEditFixture() }
             if fixtureSet == .parity { await configureParityFixture() }
+            if fixtureSet == .farEast { fixtureEditAPI = FixtureEditAPI(seedSnapshot: cached?.snapshot) }
             await configureSleepEditAPI()
             configureJournalAPI()
             await configureChanges()
@@ -185,7 +212,7 @@ final class AppModel {
             base: base,
             activities: activity.local.count(where: { $0.uploadState == .pending }),
             changes: pending.count(where: { $0.state != .accepted }),
-            mac: mac.name,
+            mac: hostName.phrase,
             ifDifferentMac: newURL != nil
         )
     }
@@ -194,6 +221,9 @@ final class AppModel {
         guard paired else { return nil }
         return isFixture ? activity.mac : savedMac
     }
+
+    /// The host's display name: the cached snapshot's, else the pairing record's (host-name-spec D9, §5.2).
+    var hostName: HostName { HostName.current(status: cached?.snapshot.status, pairingName: pairedMac?.name) }
 
     var pairedAddress: String? {
         #if DEBUG
@@ -215,11 +245,17 @@ final class AppModel {
         }
         var mac = savedMac
         #if DEBUG
-        if isFixture { mac = enrolledFixtureMac ?? (enrolmentFixture == nil ? Self.fixtureMac : EnrolmentFixture.originalMac) }
+        if isFixture { mac = enrolledFixtureMac ?? (enrolmentFixture == nil ? fixturePairedMac : EnrolmentFixture.originalMac) }
         #endif
         await activity.configure(day: cached?.snapshot.day, collectorMinutes: cached?.snapshot.status.collector.intervalMinutes, limits: cached?.snapshot.status.editLimits, mac: mac, api: nil, fixture: isFixture, now: now)
     }
-    static let fixtureMac = PairedMac(url: "https://fixture.invalid", name: "Fixture Mac")
+    static let fixtureMac = PairedMac(url: "https://fixture.invalid", name: "Studio")
+    #if DEBUG
+    /// With `-GHealthHostName none` the fixture pairing also carries no name, so nothing names the host.
+    private var fixturePairedMac: PairedMac {
+        hostNameFixture == "none" ? PairedMac(url: Self.fixtureMac.url, name: "") : Self.fixtureMac
+    }
+    #endif
     private func bindActivity() async {
         let current = credentials
         activity.onProfileMismatch = { [weak self] in
@@ -344,6 +380,7 @@ final class AppModel {
         await protectedDataBecameAvailable()
         if !canSendToMac || RefreshPolicy().needsRefresh(fetchedAt: cached?.meta.fetchedAt, trigger: .active) { await refresh() }
         else { await activity.retryUploads() }
+        await bedtime.refreshPermission(plan: sleepPlan, now: .now)
     }
 
     func tick() {
@@ -363,7 +400,7 @@ final class AppModel {
                 backgroundRequests = try await FixtureTransport.refresh(cached)
                 backgroundState = "completed"
                 return true
-            } catch { backgroundState = ErrorCopy.message(error, context: .refresh) ?? "cancelled"; return false }
+            } catch { backgroundState = ErrorCopy.message(error, context: .refresh, host: hostName) ?? "cancelled"; return false }
         }
         #endif
         guard credentials != nil else { return false }
@@ -399,9 +436,9 @@ final class AppModel {
     func testConnection() async -> String {
         guard !enrolmentRequestsPaused else { return "" }
         #if DEBUG
-        if let fixtureSet { return fixtureSet == .offline ? ErrorCopy.message(ClientError.offline, context: .testConnection) ?? "" : "200 · 0 ms" } // goop-lint: allow enginenumber: HTTP status and round-trip time
+        if let fixtureSet { return fixtureSet == .offline ? ErrorCopy.message(ClientError.offline, context: .testConnection, host: hostName) ?? "" : "200 · 0 ms" } // goop-lint: allow enginenumber: HTTP status and round-trip time
         #endif
-        guard let credentials else { return ErrorCopy.message(ClientError.unauthorized, context: .testConnection) ?? "" }
+        guard let credentials else { return ErrorCopy.message(ClientError.unauthorized, context: .testConnection, host: hostName) ?? "" }
         let start = Date.now
         do {
             let status = try await client(for: credentials).status()
@@ -411,7 +448,7 @@ final class AppModel {
         } catch {
             if !enrolmentRequestsPaused, (error as? ClientError)?.invalidatesPairing == true,
                credentials.samePairing(as: self.credentials) { invalidatePairing() }
-            return ErrorCopy.message(error, context: .testConnection) ?? ""
+            return ErrorCopy.message(error, context: .testConnection, host: hostName) ?? ""
         }
     }
 
@@ -419,7 +456,7 @@ final class AppModel {
         PairingCopy.unpairMessage(
             workouts: activity.waitingForCurrentMac,
             changes: pending.count(where: { $0.state != .accepted }),
-            mac: pairedMac?.name ?? "your Mac"
+            host: hostName
         )
     }
 
@@ -552,10 +589,11 @@ final class AppModel {
     }
     func applyServerSnapshot(_ value: CachedSnapshot?, keepBundles: Bool = false) {
         let previousDate = serverCached?.snapshot.defaultDate
+        ReportingZone.setSnapshotZone(value?.snapshot.timezone)
         serverCached = value
         if !keepBundles { bundleRevision = UUID(); serverBundles = [:] }
         trendStore = nil
-        guard let snapshot = value?.snapshot else { selectedDate = ""; applyOverlay(); return }
+        guard let snapshot = value?.snapshot else { selectedDate = ""; applyOverlay(); rescheduleBedtime(); return }
         activity.updateRates(snapshot.day, collectorMinutes: snapshot.status.collector.intervalMinutes, limits: snapshot.status.editLimits)
         if previousDate != snapshot.defaultDate { selectedDate = snapshot.defaultDate }
         serverBundles[snapshot.defaultDate] = .loaded(DayBundle(day: snapshot.day, sleep: snapshot.sleep, workouts: snapshot.workouts.workouts.filter { $0.cycleDate == snapshot.defaultDate }))
@@ -564,6 +602,28 @@ final class AppModel {
         else { client = OfflineDaysClient() }
         trendStore = TrendStore(defaultDate: snapshot.defaultDate, seed: snapshot.days.days, client: client)
         applyOverlay()
+        rescheduleBedtime()
+    }
+
+    /// Tonight's sleep plan from the latest snapshot the phone holds (bedtime-reminder-spec.md §2).
+    var sleepPlan: SleepPlan? { cached?.snapshot.day.sleepPlan }
+
+    /// The bedtime reminder decides again from the latest plan. Fixture mode never touches real notifications.
+    func rescheduleBedtime() {
+        guard !isFixture else { return }
+        let plan = sleepPlan
+        Task { await bedtime.reschedule(plan: plan, now: .now) }
+    }
+
+    func setBedtimeReminder(_ on: Bool) async {
+        await bedtime.setEnabled(on, plan: sleepPlan, now: isFixture ? now : .now)
+    }
+
+    /// A tap on the bedtime notification opens Sleep for the default date (§6).
+    func openSleepFromReminder() {
+        tab = .home
+        selectedDate = defaultDate
+        homePath = [.sleep]
     }
 
     #if DEBUG
@@ -571,7 +631,7 @@ final class AppModel {
         fixtureSet = set
         do {
             let fixture = try FixtureLoader.load(set)
-            applyServerSnapshot(fixture.cached)
+            applyServerSnapshot(fixtureHostName(fixture.cached))
             paired = set != .unpaired
             now = fixture.now
             let args = ProcessInfo.processInfo.arguments
@@ -581,10 +641,21 @@ final class AppModel {
             errorContext = nil
         } catch { reportError(error, context: .refresh) }
     }
+
+    private func fixtureHostName(_ value: CachedSnapshot?) -> CachedSnapshot? {
+        guard let value, let hostNameFixture else { return value }
+        var snapshot = value.snapshot
+        switch hostNameFixture {
+        case "none": snapshot.status.server.hostName = nil
+        case "long": snapshot.status.server.hostName = "Studio rack servers in the spare bedroom"
+        default: return value
+        }
+        return CachedSnapshot(snapshot: snapshot, meta: value.meta)
+    }
     #endif
 
-    func reportError(_ failure: Error, context: ErrorCopy.Context) {
-        guard let message = ErrorCopy.message(failure, context: context, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable) else {
+    func reportError(_ failure: Error, context: ErrorCopy.Context, host: HostName? = nil) {
+        guard let message = ErrorCopy.message(failure, context: context, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable, host: host ?? hostName) else {
             clearError(context)
             return
         }
@@ -682,7 +753,7 @@ extension AppModel {
             guard enrolment === flow else { return }
             if (error as? PairingError)?.endsEnrolment == true {
                 enrolment = nil
-                reportError(error, context: .pair)
+                reportError(error, context: .pair, host: HostName.pairing(flow.pendingName))
             }
         }
     }

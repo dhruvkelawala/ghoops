@@ -70,40 +70,71 @@ private let journalNow = Date(timeIntervalSince1970: 1_773_153_000)
     #expect(added.entries.map(\.date) == added.entries.map(\.date).sorted())
 }
 
-@Test func journalHomeChangesDayAtLondonNoon() throws {
+@Test func journalOpeningDayChangesAtLondonNoon() throws {
     let formatter = ISO8601DateFormatter()
     let beforeNoon = try #require(formatter.date(from: "2026-07-03T10:59:00Z"))
     let noon = try #require(formatter.date(from: "2026-07-03T11:00:00Z"))
-    #expect(JournalText.homeDay(at: beforeNoon) == .lastNight)
-    #expect(JournalText.homeDay(at: noon) == .tonight)
-    #expect(JournalText.HomeDay.lastNight.date(defaultDate: "2026-03-01") == "2026-02-28")
-    #expect(JournalText.HomeDay.tonight.date(defaultDate: "2026-03-01") == "2026-03-01")
+    ReportingZone("America/Los_Angeles").withValue {
+        #expect(JournalText.openingDay(at: beforeNoon, defaultDate: "2026-07-03") == "2026-07-02")
+        #expect(JournalText.openingDay(at: noon, defaultDate: "2026-07-03") == "2026-07-03")
+    }
 }
 
-@Test func journalFootnotesExplainWhichDaysCount() {
-    #expect(JournalText.homeFootnote(date: "2026-03-09") ==
-            "Mon 9 Mar. Tap only what happened. Anything you don't tap counts as no.")
-    let silent = "The day before this Recovery. Anything you don't tap counts as no. Your taps stay on your Mac."
-    let preStart = "The day before this Recovery. This day counts only if you tap something. Your taps stay on your Mac."
-    #expect(JournalText.recoveryFootnote(date: "2026-03-09", startedOn: "2026-03-09") == silent)
-    #expect(JournalText.recoveryFootnote(date: "2026-03-08", startedOn: "2026-03-09") == preStart)
-    #expect(JournalText.recoveryFootnote(date: "2026-03-09", startedOn: nil) == preStart)
-}
-
-@Test func journalImpactTextUsesOnlyTheMacsNumbers() throws {
-    let journal: Journal = try fixture("journal/journal_basic.json")
-    let rows = try #require(journal.impact?.behaviours)
-    let clear = try #require(rows.first { $0.key == "alcohol" })
-    let unclear = try #require(rows.first { $0.key == "late_caffeine" })
-    let insufficient = try #require(rows.first { $0.key == "late_meal" })
-    #expect(JournalText.impactNote(clear, minAnswers: 12) == "10 yes · 18 no")
-    #expect(JournalText.impactNote(unclear, minAnswers: 12) == "No clear difference yet: 13 mornings after yes, 15 after no.")
-    #expect(JournalText.impactNote(insufficient, minAnswers: 12) == "4 yes · 24 no · needs 12 of each")
-    #expect(JournalText.impactNote(insufficient, minAnswers: nil) == "4 yes · 24 no")
+@Test func journalImpactFootnoteUsesOnlyTheMacsWindow() {
     let disclosure = "Days you didn't tap count as no. Associated with, not caused by. Fewer mornings make it less certain."
     #expect(JournalText.impactFootnote(windowDays: 81) ==
             "Average Recovery after yes minus after no, over the last 81 days. " + disclosure)
     #expect(JournalText.impactFootnote(windowDays: nil) == disclosure)
+}
+
+@Test func journalSheetCopyUsesReportedCountsAndOptionalMinimum() {
+    #expect(JournalText.tapStatus(0) == "Nothing tapped. A normal night.")
+    #expect(JournalText.tapStatus(2) == "2 tapped")
+    #expect(JournalText.recoveryNote(0) == "Nothing tapped the night before")
+    #expect(JournalText.recoveryNote(2) == "2 tapped the night before")
+
+    let on = JournalImpactBehaviour(key: "alcohol", status: "ok", yesMornings: 14, noMornings: 38,
+                                    difference: -8.53, direction: "lower")
+    #expect(JournalText.resultNote(on) == "14 yes · 38 no")
+    #expect(JournalText.impactValue(on, decimals: 0).text == "−9")
+
+    let members = [
+        (name: "Screen in bed", impact: JournalImpactBehaviour(key: "screen_in_bed", status: "unclear", yesMornings: 22, noMornings: 30)),
+        (name: "Late caffeine", impact: JournalImpactBehaviour(key: "late_caffeine", status: "unclear", yesMornings: 13, noMornings: 39))
+    ]
+    let unclear = JournalText.ImpactGroup.unclear.text(members: members, minAnswers: 14)
+    #expect(unclear.title == "No clear difference yet")
+    #expect(unclear.note == "Screen in bed, Late caffeine")
+    #expect(unclear.accessibilityLabel == "No clear difference yet. Screen in bed, 22 yes, 30 no. Late caffeine, 13 yes, 39 no.")
+    #expect(JournalText.ImpactGroup.unclear.text(members: members, minAnswers: nil).note == unclear.note)
+
+    let short = [(name: "Late meal", impact: JournalImpactBehaviour(key: "late_meal", status: "insufficient", yesMornings: 2, noMornings: 4))]
+    let insufficient = JournalText.ImpactGroup.insufficient.text(members: short, minAnswers: 14)
+    #expect(insufficient.title == "Needs more nights")
+    #expect(insufficient.note == "Late meal. Needs 14 of each.")
+    #expect(insufficient.accessibilityLabel == "Needs more nights. Late meal, 2 yes, 4 no. Needs 14 of each.")
+    #expect(JournalText.ImpactGroup.insufficient.text(members: short, minAnswers: nil).note == "Late meal")
+    #expect(JournalText.firstDay(minAnswers: 14) ==
+            "Results appear once a habit has 14 mornings after a tapped night and 14 after an untapped one.")
+    #expect(JournalText.firstDay(minAnswers: nil) == "Results appear once a habit has enough mornings after tapped and untapped nights.")
+    #expect(JournalText.firstDayFootnote(host: HostName("Studio")) ==
+            "Days you didn't tap count as no, from the first day you tap something. Your taps stay on Studio.")
+}
+
+@Test func journalAllFixtureEnablesTheCatalogue() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("journal-all-\(UUID())")
+    let resources = directory.appendingPathComponent("Fixtures")
+    try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try FileManager.default.copyItem(at: fixtureRoot.appendingPathComponent("preview/snapshot_fresh.json"),
+                                     to: resources.appendingPathComponent("snapshot_fresh.json"))
+    let bundle = try #require(Bundle(url: directory))
+    let journal = try #require(FixtureLoader.load(.journalAll, bundle: bundle).cached?.snapshot.journal)
+    #expect(journal.behaviours.map(\.key) == ["alcohol", "late_caffeine", "late_meal", "screen_in_bed", "stress", "sick", "travel", "sauna", "cold_exposure", "melatonin"])
+    #expect(journal.entry(on: "2026-03-09")?.answers == ["alcohol": true, "screen_in_bed": true])
+    let rows = try #require(journal.impact?.behaviours)
+    #expect(rows.map(\.key) == journal.behaviours.map(\.key))
+    #expect(rows.dropFirst(3).allSatisfy { $0.status == "insufficient" && $0.yesMornings > 0 && $0.noMornings > 0 })
 }
 
 @Test func sharedJournalVectorsDecodeTheReportedFields() throws {
@@ -128,8 +159,8 @@ private let journalNow = Date(timeIntervalSince1970: 1_773_153_000)
 }
 
 @Test func journalRollbackNamesTheDate() {
-    #expect(RollbackNotice(changeID: UUID(), kind: .journal, name: "Mon 9 Mar", error: .conflict).text == "Your journal for Mon 9 Mar changed on your Mac. Your answers are back as they were.")
-    #expect(RollbackNotice(changeID: UUID(), kind: .journal, name: "Mon 9 Mar", error: .rejected).text == "Your Mac couldn't save your journal for Mon 9 Mar. Your answers are back as they were.")
+    #expect(RollbackNotice(changeID: UUID(), kind: .journal, name: "Mon 9 Mar", error: .conflict).text(host: HostName("Studio")) == "Your journal for Mon 9 Mar changed on Studio. Your answers are back as they were.")
+    #expect(RollbackNotice(changeID: UUID(), kind: .journal, name: "Mon 9 Mar", error: .rejected).text(host: .unknown) == "Your ghoops host couldn't save your journal for Mon 9 Mar. Your answers are back as they were.")
 }
 
 @Test func fixtureAPIReplacesJournalAnswersWithoutAPrecondition() async throws {

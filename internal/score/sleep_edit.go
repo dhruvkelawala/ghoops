@@ -88,7 +88,7 @@ func (e *Engine) SleepEditRange(date string) *SleepEditRange {
 	}
 	r := SleepEditRange{
 		EarliestStart: s.Interval.Start.Add(-activities.EditMaxShiftMinutes * time.Minute),
-		LatestEnd:     earlier(s.Interval.End.Add(activities.EditMaxShiftMinutes*time.Minute), earlier(e.Date(date).AddDate(0, 0, 1), e.Now)),
+		LatestEnd:     earlier(s.Interval.End.Add(activities.EditMaxShiftMinutes*time.Minute), earlier(e.calendar.End(date), e.Now)),
 	}
 	for _, w := range e.sleepNeighbours(date) {
 		if !w.End.After(s.Interval.Start) {
@@ -120,7 +120,7 @@ func (e *Engine) ValidateSleepEdit(edit activities.SleepEdit) (*activities.Sleep
 	if edit.End.IsZero() || !edit.End.Equal(edit.End.Truncate(time.Minute)) || !edit.End.After(edit.Start) {
 		return bad("end")
 	}
-	if edit.End.After(e.Now.Add(5*time.Minute)) || edit.End.In(e.loc).Format("2006-01-02") != edit.Date {
+	if edit.End.After(e.Now.Add(5*time.Minute)) || e.calendar.DateOf(edit.End) != edit.Date {
 		return bad("end")
 	}
 	first, last := s.Interval.Start.Add(-activities.EditMaxShiftMinutes*time.Minute), s.Interval.End.Add(activities.EditMaxShiftMinutes*time.Minute)

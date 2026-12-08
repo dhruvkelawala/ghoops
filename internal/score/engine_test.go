@@ -68,7 +68,8 @@ func TestEngineScoreObjectsMatchDayGoldens(t *testing.T) {
 			}
 			var golden map[string]json.RawMessage
 			_ = json.Unmarshal(b, &golden)
-			for key, value := range map[string]any{"cycle": e.Cycle("2026-03-10"), "recovery": e.Recovery("2026-03-10"), "strain": e.Strain("2026-03-10"), "sleep": e.Sleep("2026-03-10"), "vitals": e.Vitals("2026-03-10"), "activity": e.Activity("2026-03-10"), "workouts": e.Workouts("2026-03-10", false), "vo2_max": e.VO2("2026-03-10"), "health_flags": e.Flags("2026-03-10", e.Vitals("2026-03-10")), "freshness": e.Freshness()} {
+			strain := e.Strain("2026-03-10")
+			for key, value := range map[string]any{"cycle": e.Cycle("2026-03-10"), "recovery": e.Recovery("2026-03-10"), "strain": strain, "sleep": e.Sleep("2026-03-10"), "vitals": e.Vitals("2026-03-10"), "activity": e.Activity("2026-03-10"), "workouts": e.Workouts("2026-03-10", false), "vo2_max": e.VO2("2026-03-10", strain), "health_flags": e.Flags("2026-03-10", e.Vitals("2026-03-10")), "freshness": e.Freshness()} {
 				t.Run(key, func(t *testing.T) { testutil.CompareJSON(t, value, golden[key], false) })
 			}
 		})
@@ -449,6 +450,32 @@ func TestObservedMaximumRequiresTwoVisibleSessions(t *testing.T) {
 		Start: first, End: first.Add(35 * time.Minute),
 	}})
 	checkMax(t, e, today, "observed", 192)
+}
+
+func TestMaximumHeartRateUsesBirthYearOnTheCycleDate(t *testing.T) {
+	state := fixtureState(t, "full")
+	const now = "2026-03-10T14:30:00Z"
+	for _, tc := range []struct {
+		date           string
+		year, override int
+		maximum        float64
+		source         string
+	}{
+		{"2024-03-10", 1991, 0, 185, "age_predicted_birth_year"},
+		{"2026-03-10", 1991, 0, 184, "age_predicted_birth_year"},
+		{"2026-03-10", 1991, 200, 200, "override"},
+		{"2026-03-10", 2026, 0, 187, "age_predicted_profile"},
+	} {
+		cfg := config.Defaults()
+		cfg.BirthYear = &tc.year
+		if tc.override != 0 {
+			cfg.MaxHR = &tc.override
+		}
+		strain := engine(t, state, now, cfg).Strain(tc.date)
+		if strain.Max == nil || *strain.Max != tc.maximum || strain.MaxSource == nil || *strain.MaxSource != tc.source {
+			t.Errorf("%s with year %d and override %d: want %v from %s", tc.date, tc.year, tc.override, tc.maximum, tc.source)
+		}
+	}
 }
 
 func TestDisplayedPeakIgnoresOneSpikyMinute(t *testing.T) {

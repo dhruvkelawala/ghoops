@@ -56,6 +56,8 @@ struct GoopBreakdownRow: View {
     var label: String
     var note: String? = nil
     var value: String
+    /// After the value in `unitSmall` `text2`, as on `GoopSheetRow`.
+    var unit: String? = nil
     var swatch: GoopSwatch? = nil
     var dimmed = false
     var identifier = ""
@@ -67,9 +69,12 @@ struct GoopBreakdownRow: View {
                 if let note { Text(note).goop(.rowNote).foregroundStyle(Goop.Color.text2) }
             }
             Spacer(minLength: 12)
-            Text(value).goop(.valueSmall).foregroundStyle(value == "—" ? Goop.Color.text2 : Goop.Color.text1).opacity(dimmed ? Goop.Opacity.stale : 1)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value).goop(.valueSmall).foregroundStyle(value == "—" ? Goop.Color.text2 : Goop.Color.text1)
+                if let unit, value != "—" { Text(unit).goop(.unitSmall).foregroundStyle(Goop.Color.text2) }
+            }.opacity(dimmed ? Goop.Opacity.stale : 1)
         }.padding(.vertical, 5)
-            .accessibilityElement(children: .ignore).accessibilityLabel(label + (note.map { ", " + $0 } ?? "")).accessibilityValue(value).accessibilityIdentifier(identifier)
+            .accessibilityElement(children: .ignore).accessibilityLabel(label + (note.map { ", " + $0 } ?? "")).accessibilityValue(value + (unit.map { " " + $0 } ?? "")).accessibilityIdentifier(identifier)
     }
 }
 
@@ -288,7 +293,7 @@ struct GoopCountBar: View {
 /// The rule or source behind a sheet's numbers, in one or two short sentences.
 struct GoopFootnote: View {
     var text: String
-    static var recalculation: Self { Self(text: "Past days are recalculated when Google updates your data or a Mac setting changes.") }
+    static var recalculation: Self { Self(text: "Past days are recalculated when Google updates your data or a ghoops setting changes.") }
     static var wristHeartRate: Self { Self(text: "Wrist heart rate can read low in boxing and weightlifting, so Strain and zones may be low.") }
     var body: some View {
         Text(text).goop(.bodySmall).foregroundStyle(Goop.Color.iconMuted).fixedSize(horizontal: false, vertical: true)
@@ -312,6 +317,7 @@ extension Goop {
         case .recoveryMedium: Color.recoveryMedium
         case .recoveryHigh: Color.recoveryHigh
         case .strain: Color.strain
+        case .trend: Color.trendLine
         }
     }
 }

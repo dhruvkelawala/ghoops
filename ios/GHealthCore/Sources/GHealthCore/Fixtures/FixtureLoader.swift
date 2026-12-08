@@ -13,12 +13,26 @@ public enum FixtureSet: String, CaseIterable, Sendable {
     case sleepClassic = "sleep_classic", sleepUnknownStage = "sleep_unknown_stage"
     case strainSparse = "strain_sparse", strainLoad = "strain_load"
     case afterMidnight = "after_midnight"
-    case honest, honestMissing = "honest_missing"
+    case farEast = "far_east"
+    case honest, honestMissing = "honest_missing", honestDials = "honest_dials"
     case healthOneNight = "health_one_night", healthAttention = "health_attention"
+    /// `fresh` with only the all-day resting heart rate outside its range (resting-hr-row-spec §5.3).
+    case vitalsRestingUp = "vitals_resting_up"
     case hrvTrendBelow = "hrv_trend_below", hrvTrendBuilding = "hrv_trend_building", hrvTrendFewNights = "hrv_trend_few_nights"
-    case journalFirst = "journal_first", journalNone = "journal_none"
+    case journalFirst = "journal_first", journalNone = "journal_none", journalAll = "journal_all"
     case missingValues = "missing_values"
     case composite
+    /// `fresh` whose store starts on its first bundled day, so a year of Trends needs no fetch (trends-year-spec, lead answers 2026-12-03).
+    case trendsShort = "trends_short"
+    /// The profile sheet (onboarding-spec §7 UI): `fresh`'s unconfirmed profile with Fitbit age 30; no Fitbit age and no PEAK zone;
+    /// and a confirmed profile (female, 1991, sleep need chosen).
+    case profileNew = "profile_new", profileNoMax = "profile_no_max", profileSet = "profile_set"
+    /// `fresh` from a host built before the profile: no `status.profile`.
+    case profileOlderHost = "profile_older_host"
+    case vo2Estimate = "default", vo2Building = "vo2_building", vo2Google = "vo2_google", vo2NoSex = "vo2_nosex"
+
+    /// The sets whose unconfirmed profile opens the PROFILE sheet by itself. Every other set leaves Home uncovered.
+    public var opensProfile: Bool { self == .profileNew || self == .profileNoMax }
 }
 
 public struct FixtureState: Sendable {
@@ -39,25 +53,34 @@ public enum FixtureLoader {
         case .edit: "edits/snapshot_edited"
         case .stale, .backgroundStaleLow: "snapshot_stale"
         case .composite: "snapshot_composite"
+        case .vo2Estimate: "snapshot_vo2_estimate"
+        case .vo2Building, .vo2Google, .vo2NoSex: "snapshot_\(set.rawValue)"
         default: "snapshot_fresh"
         }
         var snapshot = try body(name, Snapshot.self)
         switch set {
+        case .trendsShort, .vo2Estimate, .vo2Building, .vo2Google, .vo2NoSex:
+            // The store-backed snapshots seed 30 rows; 6M and Y start at the oldest seeded row rather than fetching offline.
+            snapshot.status.store.oldestDate = snapshot.days.days.map(\.date).min()
         case .backgroundLow, .backgroundStaleLow:
             snapshot.day.recovery.value = 21
             snapshot.day.recovery.band = .low
         case .backgroundMedium:
             snapshot.day.recovery.value = 52
             snapshot.day.recovery.band = .medium
+        case .profileNew: break
+        case .profileNoMax:
+            snapshot.status.profile?.fitbitAge = nil
+            snapshot.status.profile?.age = .init(value: nil, source: nil)
+            snapshot.status.profile?.maxHr = .init(value: nil, source: nil)
+            snapshot.status.profile?.maxHrEstimate = .init(value: nil, source: nil)
+            noStrain(&snapshot)
+        case .profileSet:
+            snapshot.status.profile = try body("profile/response", ProfileResponse.self).profile
+        case .profileOlderHost:
+            snapshot.status.profile = nil
         case .backgroundNoStrain:
-            snapshot.day.strain.value = nil
-            snapshot.day.strain.band = nil
-            snapshot.day.strain.status = .unavailable
-            for index in snapshot.days.days.indices {
-                snapshot.days.days[index].strain = nil
-                snapshot.days.days[index].strainBand = nil
-                snapshot.days.days[index].strainStatus = .unavailable
-            }
+            noStrain(&snapshot)
         case .healthOneNight, .healthAttention:
             let attention = set == .healthAttention
             let keys = ["non_rem_hr", "respiratory_rate"]
@@ -84,6 +107,17 @@ public enum FixtureLoader {
             snapshot.day.vitals.metrics.skinTempDeviation.rangeLow = -0.3
             snapshot.day.vitals.metrics.skinTempDeviation.rangeHigh = 0.3
             snapshot.day.healthFlags = attention ? [HealthFlag(code: "vitals_outside_range", severity: "attention", message: "2 overnight vitals have been outside your usual range for 2 nights in a row, in the less favourable direction.")] : []
+        case .vitalsRestingUp:
+            snapshot.day.vitals.metrics.respiratoryRate.value = 14.8
+            snapshot.day.vitals.metrics.respiratoryRate.position = "within"
+            snapshot.day.vitals.metrics.restingHr?.value = 62
+            snapshot.day.vitals.metrics.restingHr?.position = "above"
+            snapshot.day.vitals.outsideRange = ["resting_hr"]
+            snapshot.day.vitals.adverse = ["resting_hr"]
+            snapshot.day.vitals.persistent = []
+            snapshot.day.vitals.monitorState = "outside"
+            // A 3.2.0 host sends the comparison constants, so one vital out reads MOSTLY IN RANGE and names it.
+            snapshot.day.scoreConstants?.comparison = ComparisonConstants(steadySd: 0.5)
         case .hrvTrendBelow:
             snapshot.day.vitals.hrvTrend = HRVTrend(value: 46.1, unit: "ms", status: .available, rangeLow: 48.5,
                                                    rangeHigh: 62.7, baselineValues: 28, position: "below", nights: 6)
@@ -107,9 +141,33 @@ public enum FixtureLoader {
             }
         case .journalNone:
             snapshot.journal = nil
+        case .journalAll:
+            if let journal = snapshot.journal { snapshot.journal = allJournalHabits(journal) }
         case .afterMidnight:
-            snapshot.generatedAt = ActivityTime.day(GoopFormat.addingDays(1, to: snapshot.defaultDate)).addingTimeInterval(10 * 60)
+            let date = snapshot.defaultDate
+            snapshot.generatedAt = ReportingZone(snapshot.timezone).withValue {
+                ActivityTime.day(GoopFormat.addingDays(1, to: date)).addingTimeInterval(10 * 60)
+            }
             snapshot.day.generatedAt = snapshot.generatedAt
+        case .farEast:
+            let zone = "Asia/Singapore"
+            snapshot.day = try body("day_unstaged", Day.self)
+            snapshot.sleep = try body("sleep_unstaged", Sleep.self)
+            snapshot.timezone = zone
+            snapshot.day.timezone = zone
+            snapshot.days.timezone = zone
+            snapshot.sleep.timezone = zone
+            snapshot.status.timezone = zone
+            snapshot.workouts.timezone = zone
+            snapshot.status.providerTimezone = "Etc/UTC"
+            snapshot.status.server.hostName = "Studio"
+            snapshot.generatedAt = ISO8601DateFormatter().date(from: "2026-03-10T16:40:00Z")!
+            snapshot.day.generatedAt = snapshot.generatedAt
+        case .honestDials:
+            snapshot.day.recovery.components?.optionalMissing = ["skin_temperature"]
+            snapshot.day.recovery.confidence = .medium
+            snapshot.day.strain.confidence = .medium
+            snapshot.day.strain.hrCoverage = 0.72
         case .honest:
             applyHonestDisplay(to: &snapshot)
             applyHonestTrends(to: &snapshot)
@@ -155,6 +213,9 @@ public enum FixtureLoader {
             snapshot.day.scoreConstants = nil; snapshot.sleep.scoreConstants = nil
             snapshot.day.sleep.efficiencyBand = nil; snapshot.sleep.efficiencyBand = nil
             snapshot.day.vitals.valuesNeeded = nil
+            // A host before 3.2.0 sends no resting heart rate and counts five vitals.
+            if snapshot.day.vitals.metrics.restingHr?.rangeLow != nil { snapshot.day.vitals.metricsWithRange -= 1 }
+            snapshot.day.vitals.metrics.restingHr = nil
             snapshot.day.sleepPlan?.nightsNeeded = nil; snapshot.day.sleepPlan?.windowNights = nil
             snapshot.day.sleep.stageTypical?.nightsNeeded = nil
             snapshot.day.sleep.stageTypical?.lowPercentile = nil; snapshot.day.sleep.stageTypical?.highPercentile = nil
@@ -215,6 +276,36 @@ public enum FixtureLoader {
         let age: TimeInterval = stale ? 6 * 3600 : set == .offline ? 2 * 86400 : 0
         let meta = SnapshotMeta(fetchedAt: snapshot.generatedAt.addingTimeInterval(-age), serverURL: "https://fixture.invalid:8787")
         return FixtureState(cached: CachedSnapshot(snapshot: snapshot, meta: meta), now: snapshot.generatedAt, offline: set == .offline)
+    }
+
+    private static func allJournalHabits(_ original: Journal) -> Journal {
+        let extra: [JournalBehaviour] = [
+            .init(key: "screen_in_bed", name: "Screen in bed", question: "Used a phone or screen in bed?"),
+            .init(key: "stress", name: "Stress", question: "Did you feel stressed?"),
+            .init(key: "sick", name: "Feeling ill", question: "Did you feel ill or run down?"),
+            .init(key: "travel", name: "Travel", question: "Did you travel?"),
+            .init(key: "sauna", name: "Sauna", question: "Did you use a sauna?"),
+            .init(key: "cold_exposure", name: "Cold exposure", question: "An ice bath or a cold shower?"),
+            .init(key: "melatonin", name: "Melatonin", question: "Did you take melatonin?")
+        ]
+        var journal = original
+        journal.behaviours += extra
+        journal.impact?.behaviours += extra.map {
+            JournalImpactBehaviour(key: $0.key, status: "insufficient", yesMornings: 1, noMornings: 3)
+        }
+        let date = GoopFormat.addingDays(-1, to: original.defaultDate)
+        return JournalPatch(date: date, answers: ["alcohol": true, "screen_in_bed": true], updatedAt: original.generatedAt).apply(to: journal)
+    }
+
+    private static func noStrain(_ snapshot: inout Snapshot) {
+        snapshot.day.strain.value = nil
+        snapshot.day.strain.band = nil
+        snapshot.day.strain.status = .unavailable
+        for index in snapshot.days.days.indices {
+            snapshot.days.days[index].strain = nil
+            snapshot.days.days[index].strainBand = nil
+            snapshot.days.days[index].strainStatus = .unavailable
+        }
     }
 
     private static func applyHRVWeek(_ values: [Double?], to snapshot: inout Snapshot) {

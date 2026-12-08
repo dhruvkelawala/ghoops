@@ -16,7 +16,7 @@ import (
 func (h *Handler) sleepEdit(w http.ResponseWriter, r *http.Request, now time.Time) int {
 	fail := func(e *v2report.Error) int {
 		w.WriteHeader(*e.HTTP)
-		json.NewEncoder(w).Encode(e.Body(now))
+		json.NewEncoder(w).Encode(h.errorBody(e, now))
 		return *e.HTTP
 	}
 	date := strings.TrimPrefix(r.URL.Path, "/v2/sleep-edits/")
@@ -77,6 +77,6 @@ func (h *Handler) sleepEdit(w http.ResponseWriter, r *http.Request, now time.Tim
 	if err != nil {
 		return fail(v2report.EditError(err))
 	}
-	json.NewEncoder(w).Encode(v2report.SleepEditResponse{Envelope: v2report.CommandEnvelope("sleep_edit", now), Date: date, SleepEdit: stored})
+	json.NewEncoder(w).Encode(v2report.SleepEditResponse{Envelope: h.commandEnvelope("sleep_edit", now), Date: date, SleepEdit: stored})
 	return http.StatusOK
 }

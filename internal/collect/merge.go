@@ -7,9 +7,10 @@ import (
 	"github.com/dhruvkelawala/ghoops/internal/cache"
 	"github.com/dhruvkelawala/ghoops/internal/health"
 	"github.com/dhruvkelawala/ghoops/internal/store2"
+	"github.com/dhruvkelawala/ghoops/internal/zone"
 )
 
-func merge(state *store2.State2, o output, status, code string, now time.Time) {
+func merge(state *store2.State2, calendar zone.Calendar, o output, status, code string, now time.Time) {
 	j := o.job
 	if j.resource != "" {
 		if state.User == nil {
@@ -66,8 +67,8 @@ func merge(state *store2.State2, o output, status, code string, now time.Time) {
 			}
 		}
 	}
-	for date := j.from; date.Before(j.until); date = date.AddDate(0, 0, 1) {
-		row := cache.Coverage{Type: j.kind.ID, Stream: j.route, Date: date.Format("2006-01-02"), Status: status, AttemptAt: now, Error: code}
+	for date := calendar.DateOf(j.from); date < calendar.DateOf(j.until); date = calendar.Add(date, 1) {
+		row := cache.Coverage{Type: j.kind.ID, Stream: j.route, Date: date, Status: status, AttemptAt: now, Error: code}
 		kept := []cache.Coverage{}
 		for _, old := range state.Coverage {
 			if old.Type == row.Type && old.Stream == row.Stream && old.Date == row.Date {

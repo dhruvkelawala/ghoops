@@ -208,16 +208,19 @@ private func workoutFields(_ workout: Workout) throws -> NSDictionary {
     for kind in [PendingChange.Kind.edit, .merge, .delete, .restore, .undo, .name, .add] {
         for error in [ClientError.rejected, .http(413), .notFound, .conflict] {
             let changed = error == .notFound || error == .conflict
-            let text = RollbackNotice(changeID: UUID(), kind: kind, name: "Kickboxing", error: error).text
             let expected: String
             switch kind {
-            case .name: expected = (changed ? "The detected effort changed on your Mac." : "Your Mac couldn't save the detected effort as Kickboxing.") + " It's back as it was."
-            case .add: expected = "Your Mac couldn't add Kickboxing. Nothing was added."
-            default: expected = (changed ? "Kickboxing changed on your Mac." : "Your Mac couldn't save the change to Kickboxing.") + " It's back as it was."
+            case .name: expected = (changed ? "The detected effort changed on {host}." : "{Host} couldn't save the detected effort as Kickboxing.") + " It's back as it was."
+            case .add: expected = "{Host} couldn't add Kickboxing. Nothing was added."
+            default: expected = (changed ? "Kickboxing changed on {host}." : "{Host} couldn't save the change to Kickboxing.") + " It's back as it was."
             }
-            #expect(text == expected)
+            for host in copyHosts {
+                #expect(RollbackNotice(changeID: UUID(), kind: kind, name: "Kickboxing", error: error).text(host: host) == hostCopy(expected, host))
+            }
         }
     }
-    #expect(ChangeTiming.waitingText(count: 1) == "1 change is waiting for your Mac. It will be saved when your Mac can be reached.")
-    #expect(ChangeTiming.waitingText(count: 3) == "3 changes are waiting for your Mac. They will be saved when your Mac can be reached.")
+    for host in copyHosts {
+        #expect(ChangeTiming.waitingText(count: 1, host: host) == hostCopy("1 change is waiting for {host}. It will be saved when it can be reached.", host))
+        #expect(ChangeTiming.waitingText(count: 3, host: host) == hostCopy("3 changes are waiting for {host}. They will be saved when it can be reached.", host))
+    }
 }

@@ -81,7 +81,7 @@ func TestJournalHTTPRoundTripReplayConflictAndSnapshot(t *testing.T) {
 	if after, _ := os.ReadFile(encrypted); !bytes.Equal(before, after) {
 		t.Fatal("a replay rewrote the file")
 	}
-	if !strings.Contains(put(`{"answers":{"alcohol":false},"if_updated_at":null}`, 409), "This day's journal changed on your Mac.") {
+	if !strings.Contains(put(`{"answers":{"alcohol":false},"if_updated_at":null}`, 409), "This day's journal has changed.") {
 		t.Fatal("stale precondition message")
 	}
 	stamp := first.Entry.UpdatedAt.Format(time.RFC3339)

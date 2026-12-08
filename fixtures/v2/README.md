@@ -6,7 +6,10 @@ Synthetic data only. No value here comes from a real account. Stores, responses 
 - `edits/book_*.json`, `edits/requests/*.json`: edit books and request bodies.
 - `sleep_edit/book_*.json`, `sleep_edit/requests/*.json`: sleep-edit books and request cases.
 - `live/*.json`: live heart-rate sessions for the Debug app.
+- `profile/put_*.json`: valid and invalid profile PUT bodies.
 - `scores/trend.json`: pure trend cases.
+
+The calendar cases in `timezone/cases.json` cover reporting date bounds and clock changes. The command response in `commands/timezone_show.json` shows a store and Google Health using the same zone.
 
 The synthetic person: London, 30 years old (profile `age`), one fitness band, sleeps about 23:15 to 07:10, boxes. The reference day is **2026-03-10** (GMT, no DST), and "now" is **2026-03-10T14:30:00Z** unless a row says otherwise. The band last synced at 14:08Z and the last collect run finished at 14:16:02Z.
 
@@ -24,6 +27,7 @@ Plaintext versions of the decrypted v2 store (data.md §3), plus a top-level `"s
 | `store_calibrating.json` | Only 2026-03-01 to 2026-03-10 (night ending 2026-03-05 missing), so recovery has 8 HRV and 9 resting-HR baseline values. |
 | `store_new_user.json` | Only 2026-03-07 to 2026-03-10 (3 baseline values). Profile, settings, paired devices and IRN are `permission_missing` (scopes not yet granted), so maximum HR comes from the Fitbit zone peak and device freshness is unknown. |
 | `store_one_name.json` | 13 recorded workouts on 2026-03-10: all 12 ghoops sports with differing watch names, including `WALKING` named `Walk`, plus unlisted `SKIING` named `Downhill Ski`. One resting heart-rate minute; all four user resources `never`. |
+| `store_vo2_google.json` | `store_full` with a Fitbit VO2 max record dated 2026-03-08. |
 
 ## Golden responses
 
@@ -32,6 +36,8 @@ The Go builder must reproduce these from the input store with the stated command
 | Fixture | Input | Command | Notes |
 | --- | --- | --- | --- |
 | `day_full.json` | `store_full` | `day --date 2026-03-10` | recovery 73 (high), strain 12.8 in progress, sleep performance 94 |
+| `day_sex_female.json` | `store_full` | `day --date 2026-03-10` with `sex` `female` | Uses `banister_b167` coefficients. |
+| `day_birth_year.json` | `store_full` | `day --date 2026-03-10` with `birth_year` 1991 | `max_hr_source` is `age_predicted_birth_year`. |
 | `snapshot.json` | Full snapshot at the reference time with schema 3 envelopes and the Sleep Performance breakdown. |
 | `day_strain_sparse.json` | `store_full` with only the March 10 noon heart-rate minute | `day --date 2026-03-10`, now `2026-03-11T14:30:00Z` | Closed cycle, 1 of 1,478 minutes covered, Strain 0.2, no target position (`low_coverage`). Used by the `strain_sparse` Simulator fixture. |
 | `day_strain_load.json` | `store_full` with 28 prior cycles of covered resting heart rate | `day --date 2026-03-10` | Load basis, chronic and acute TRIMP of 0, range 0.0 to 1.5. |
@@ -58,9 +64,21 @@ The Go builder must reproduce these from the input store with the stated command
 | `week_config.json` | `store_full` | `week --date 2026-03-08` with `week_sleep_nights` 4 | Sleep flips from `no_data` to `met`. With 6 it is `not_met` (4 + 1 missing < 6), which the HTTP test checks. |
 | `scores/recovery.json`, `scores/strain.json`, `scores/sleep.json` | none | pure functions | scores.md §9 |
 
+### VO2 max
+
+- `day_full.json` and the corresponding snapshot and days rows show the ghoops estimate. With no sex set, the estimate has no level.
+- `day_vo2_male.json` uses the FRIEND men's 30–39 row. `day_sex_female.json` uses the female factor and the FRIEND women's 30–39 row.
+- `day_vo2_google.json` uses `store_vo2_google` with `sex: male`. Fitbit's 44.5 is above average, 5.5 below High, and the 51.1 ghoops estimate is still present.
+- `day_new_user.json` has four resting heart-rate values and reports `insufficient_resting_hr`.
+- `scores/vo2_max.json` supplies the vectors for daily windows, the median, the missing inputs and the FRIEND levels.
+- `preview/snapshot_vo2_estimate.json` (`-GHealthFixture default`) uses `store_full` with `sex: male` for the estimate, trend and levels.
+- `preview/snapshot_vo2_building.json` (`vo2_building`) uses `store_new_user` for the resting heart rate count without an estimate.
+- `preview/snapshot_vo2_google.json` (`vo2_google`) uses `store_vo2_google` with `sex: male`. Rows switch to Fitbit's value from the date of its record.
+- `preview/snapshot_vo2_nosex.json` (`vo2_nosex`) uses `store_full` with sex unset for the estimate and trend without levels.
+
 ## Preview fixtures (`preview/`)
 
-Made from a richer 31-day synthetic store that is not committed. Use them for SwiftUI previews, simulator screenshots and decode tests. The Go builder only checks that its own types decode them.
+The original previews use a richer 31-day synthetic store. The VO2 max previews use the committed stores listed above. Use them for SwiftUI previews, simulator screenshots and decode tests. The Go builder checks that its own types decode them.
 
 | Fixture | Notes |
 | --- | --- |
@@ -78,6 +96,8 @@ Preview workout names use the ghoops sport list too. The fresh and stale snapsho
 ## Command outputs and errors
 
 `commands/` (`collect_ok`, `collect_partial`, `pair`, `pair_redeem`, `pair_status`, `pair_devices`, `schedule_status`, `config_show`, `export_tcx`) and `errors/` (one file per HTTP error code in contract §6). These fixtures document the response shapes. The `pair` fixture shows the response to `pair revoke --json`. The redeem fixture uses placeholders for the credential and verification code.
+
+`profile/response.json` is the `PUT /v2/profile` response for `profile/put_valid.json` on `store_full` at the reference time. The test starts with `trimp_profile` configured as `banister_b167`. Each `put_invalid_<field>.json` is rejected with the named field.
 
 ## ghoops activities
 
@@ -187,6 +207,8 @@ The Debug fixture set `missing_values` starts from the fresh snapshot and emptie
 
 `scores/vitals.json` holds the health monitor cases in health-monitor-flag-spec.md §10 and four cases for position at the rounded edge. It covers wider ranges, log-space HRV, range edges, direction, gaps, short baselines, matching persistent keys, monitor states and ordered flag messages.
 
+Eight resting heart-rate cases cover the range and SD floor, missing and conflicting readings, and the rule that resting heart rate never counts toward attention. `scores/steady.json` also covers the resting heart-rate comparison floor. The three preview snapshots use the resting heart-rate history from `store_full`.
+
 `scores/sleeping_hr.json` covers a full night with an awake stage, low coverage, no previous night, no Fitbit resting heart rate, a tie for the lowest bucket, and a negative overnight drop. The full store already includes the preceding March 9 main sleep, daytime rollups before the March 10 night, deep-sleep RMSSD, entropy and both SpO2 bounds.
 
 ## Sleep window rule
@@ -208,3 +230,7 @@ The Debug fixture set `missing_values` starts from the fresh snapshot and emptie
 `journal/book_basic.json` starts on 2026-02-08 and holds sparse synthetic taps for the three default behaviours. It also keeps a stored tap for the disabled `sauna`. Over `store_full`, alcohol has 10 yes and 18 no mornings with a lower association. Late caffeine has 13 yes and 15 no with an unclear association. Late meal has 4 yes and 24 no and needs more samples. `journal/book_enabled_since.json` enables sauna on 2026-03-04 and keeps explicit answers from before then.
 
 `journal/journal_basic.json` and `journal/journal_empty.json` are `journal show` over `store_full` with the basic book and with no journal file. `scores/journal.json` covers the minimum, clear and unclear effects, the exact standard-error edge, rounding and silent days. `journal/requests/cases.json` covers PUT lookup, validation, horizon edges, `{}` and the first write that sets `started_on`.
+
+## Profile
+
+`profile/put_valid.json` and the invalid `PUT /v2/profile` request bodies (`profile/put_invalid_birth_year.json`, `profile/put_invalid_body.json`, `profile/put_invalid_max_hr_override_bpm.json`, `profile/put_invalid_sex.json`, `profile/put_invalid_sleep_base_need_minutes.json`, `profile/put_invalid_sources.json`) are synthetic HTTP request fixtures (omitting `synthetic_fixture` because the handler rejects unknown fields). `profile/response.json` is the corresponding synthetic response copied to `Fixtures/profile/` in Debug builds; `day_birth_year.json` and `day_sex_female.json` cover birth-year and female-baseline day goldens.

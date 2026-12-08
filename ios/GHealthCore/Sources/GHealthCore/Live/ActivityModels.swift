@@ -85,6 +85,9 @@ public struct ActivityDeleted: Codable, Sendable {
 
 public enum ActivityUploadState: String, Codable, Sendable { case pending, uploaded, rejected }
 public struct LocalActivity: Codable, Sendable, Identifiable {
+    /// How long after a workout ends the phone shows its live estimate in the settled note.
+    public static let settledNoteWindow: TimeInterval = 24 * 3600
+
     public var upload: ActivityUpload
     public let cycleDate: String
     public var zonesMinutes: Zones?
@@ -104,6 +107,13 @@ public struct LocalActivity: Codable, Sendable, Identifiable {
     }
     public func isFinal(_ workout: Workout, now: Date) -> Bool {
         workout.confidence == .high || now.timeIntervalSince(upload.end) > 6 * 3600
+    }
+    public func settledNote(for server: Workout, now: Date) -> String? {
+        let age = now.timeIntervalSince(upload.end)
+        guard uploadState == .uploaded, isFinal(server, now: now),
+              let liveStrain = upload.live?.strainEstimate, server.edited != true,
+              (0...Self.settledNoteWindow).contains(age) else { return nil }
+        return EngineText.settledNote(liveStrain: liveStrain, hasBandStrain: server.strain != nil)
     }
     public func workout() -> Workout {
         let category = ActivitySport.category(for: upload.exerciseType)

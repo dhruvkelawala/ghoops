@@ -8,6 +8,14 @@ public struct LiveEstimate: Sendable {
     public var maximum: Int?
     public var zone: Int?
     public var zones: [Double]
+    /// The resting HR, maximum HR and zone floors behind `zone`, so the trail's bins use the same zones; nil without them.
+    public var zoneInputs: ZoneInputs? = nil
+    public struct ZoneInputs: Sendable, Equatable {
+        public let rest: Double
+        public let maximum: Double
+        public let floors: ZoneFloors
+        public init(rest: Double, maximum: Double, floors: ZoneFloors) { self.rest = rest; self.maximum = maximum; self.floors = floors }
+    }
     public var zones45Seconds: TimeInterval { (zones[4] + zones[5]) * 60 }
     public var zones45Minutes: Int? { strain == nil ? nil : Int(zones45Seconds / 60) }
     public var wholeZones: Zones { Zones(below: Int(zones[0]), z1: Int(zones[1]), z2: Int(zones[2]), z3: Int(zones[3]), z4: Int(zones[4]), z5: Int(zones[5])) }
@@ -42,6 +50,7 @@ public struct LiveEstimator: Sendable {
                                maximum: Self.smoothedMaximum(active), zone: session.samples.last.flatMap { zone(bpm: $0.bpm) },
                                zones: Array(repeating: 0, count: 6))
         guard let rest = restingHR, let max = maximumHR, max > rest, let model else { return out }
+        out.zoneInputs = LiveEstimate.ZoneInputs(rest: rest, maximum: max, floors: model.zonesHrr)
         out.scale = model.scale
         var trimp = 0.0
         let clock = session.state == .paused ? (session.pauses.last?.start ?? until) : until

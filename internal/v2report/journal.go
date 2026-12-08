@@ -83,8 +83,7 @@ func (b *Builder) journal(params url.Values) (Journal, error) {
 func (b *Builder) Journal(days int) Journal {
 	to := b.engine.DefaultDate()
 	from := b.engine.Date(to).AddDate(0, 0, 1-days).Format("2006-01-02")
-	envelope := b.envelope("journal")
-	envelope.Config, envelope.Constants = nil, nil
+	envelope := b.envelope("journal", to)
 	book := b.options.Journal
 	body := Journal{Envelope: envelope, DefaultDate: to, From: from, To: to, StartedOn: book.StartedOn, Behaviours: []JournalBehaviour{}, Entries: []journal.Entry{}}
 	for _, behaviour := range book.Enabled() {

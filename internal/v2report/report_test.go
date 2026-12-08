@@ -29,6 +29,10 @@ var goldenResponses = []struct{ file, input, kind, query string }{
 	{"day_unstaged", "sleep_unstaged", "day", "date=2026-03-10"},
 	{"days_unstaged", "sleep_unstaged", "days", "from=2026-03-04&to=2026-03-10"},
 	{"day_full", "full", "day", "date=2026-03-10"},
+	{"day_vo2_male", "full", "day", "date=2026-03-10"},
+	{"day_vo2_google", "vo2_google", "day", "date=2026-03-10"},
+	{"day_sex_female", "full", "day", "date=2026-03-10"},
+	{"day_birth_year", "full", "day", "date=2026-03-10"},
 	{"day_strain_sparse", "full", "day", "date=2026-03-10"},
 	{"day_strain_load", "full", "day", "date=2026-03-10"},
 	{"day_full_config", "full", "day", "date=2026-03-10"},
@@ -87,6 +91,15 @@ func TestGoldenResponses(t *testing.T) {
 				state = withRestedStrainHistory(state, now.Truncate(24*time.Hour))
 			}
 			cfg := config.Defaults()
+			if tc.file == "day_vo2_male" || tc.file == "day_vo2_google" {
+				cfg.Sex = fixturePointer("male")
+			}
+			if tc.file == "day_sex_female" {
+				cfg.Sex = fixturePointer("female")
+			}
+			if tc.file == "day_birth_year" {
+				cfg.BirthYear = fixturePointer(1991)
+			}
 			if tc.file == "day_full_config" {
 				cfg.StrainIntent = "restore"
 				wake := "06:45"
@@ -95,7 +108,7 @@ func TestGoldenResponses(t *testing.T) {
 			if tc.file == "week_config" {
 				cfg.Week.SleepNights = 4
 			}
-			options := v2report.Options{Auth: auth, ScheduleInstalled: true, Server: v2report.Server{Version: "0.2.0", Revision: "synthetic", ProfileID: fixturePointer(fixtureProfileID)}}
+			options := v2report.Options{Auth: auth, ScheduleInstalled: true, Server: v2report.Server{Version: "0.2.0", Revision: "synthetic", ProfileID: fixturePointer(fixtureProfileID), HostName: fixturePointer("Studio")}}
 			if tc.file == "names/workouts_edited" {
 				e, err := score.New(state, now, cfg)
 				if err != nil {
@@ -147,6 +160,9 @@ func TestGoldenResponses(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			if tc.kind == "brief" && (strings.Contains(string(want), `"host_name"`) || strings.Contains(string(want), "Studio")) {
+				t.Fatal("brief includes the host display name")
+			}
 			testutil.CompareJSON(t, got, want, false)
 		})
 	}
@@ -190,6 +206,8 @@ func TestFixtureBodiesPreserveEveryKey(t *testing.T) {
 					body = &v2report.Collect{}
 				case "config":
 					body = &v2report.Config{}
+				case "timezone":
+					body = &v2report.Timezone{}
 				case "pair":
 					body = &v2report.Pair{}
 				case "pair_redeem":
@@ -274,7 +292,12 @@ func TestRequestValidation(t *testing.T) {
 
 func TestScoreConstantsTravelWithScoreConfig(t *testing.T) {
 	for _, profile := range []string{"banister_b192", "banister_b167"} {
+		seen := make(map[string]bool)
 		for _, tc := range goldenResponses {
+			if seen[tc.kind] {
+				continue
+			}
+			seen[tc.kind] = true
 			t.Run(profile+"/"+tc.file, func(t *testing.T) {
 				raw, err := os.ReadFile("../../fixtures/v2/inputs/store_" + tc.input + ".json")
 				if err != nil {
@@ -304,7 +327,8 @@ func TestScoreConstantsTravelWithScoreConfig(t *testing.T) {
 				if err = json.Unmarshal(raw, &value); err != nil {
 					t.Fatal(err)
 				}
-				expected, _ := json.Marshal(score.ConstantsFor(profile))
+				e := score.Engine{Config: cfg}
+				expected, _ := json.Marshal(e.Constants("2026-03-10"))
 				var want any
 				_ = json.Unmarshal(expected, &want)
 				var walk func(any)
@@ -319,6 +343,9 @@ func TestScoreConstantsTravelWithScoreConfig(t *testing.T) {
 						if hasConstants && !reflect.DeepEqual(constants, want) {
 							t.Fatalf("constants differ: %v", constants)
 						}
+						if hasConstants {
+							testutil.CompareJSON(t, constants.(map[string]any)["vo2_max"], []byte(`{"factor":15.3,"resting_days":14,"resting_min_days":7,"typical_error":6.7,"norm":"friend_2022_treadmill","group":null,"levels":null}`), false)
+						}
 						for _, child := range v {
 							walk(child)
 						}
@@ -332,4 +359,25 @@ func TestScoreConstantsTravelWithScoreConfig(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestVO2MaxUsesBirthYearForTheLevelEvenWhenFitbitSuppliesTheValue(t *testing.T) {
+	raw, err := os.ReadFile("../../fixtures/v2/inputs/store_vo2_google.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state store2.State2
+	if err = json.Unmarshal(raw, &state); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Defaults()
+	cfg.Sex, cfg.BirthYear = fixturePointer("male"), fixturePointer(1997)
+	now := time.Date(2026, 3, 10, 14, 30, 0, 0, time.UTC)
+	b, err := v2report.New(state, now, cfg, v2report.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := b.Day("2026-03-10")
+	testutil.CompareJSON(t, day.VO2, []byte(`{"value":44.5,"source":"google_health","level":"below_average","to_next_level":2,"estimate":{"value":51.4,"max_hr_bpm":188,"max_hr_source":"age_predicted_birth_year"}}`), true)
+	testutil.CompareJSON(t, day.Constants.VO2Max, []byte(`{"factor":15.3,"group":{"sex":"male","age_from":20,"age_to":29},"levels":{"below_average":35.2,"above_average":46.5,"high":54.5}}`), true)
 }

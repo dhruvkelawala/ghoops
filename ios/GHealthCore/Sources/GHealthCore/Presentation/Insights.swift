@@ -1,8 +1,8 @@
 import Foundation
 
 public enum Insights {
-    public static func recovery(_ recovery: Recovery, pending: Bool = false, constants: ScoreConstants? = nil) -> String {
-        if pending { return updating("Your Recovery") }
+    public static func recovery(_ recovery: Recovery, pending: Bool = false, constants: ScoreConstants? = nil, host: HostName = .unknown) -> String {
+        if pending { return updating("Your Recovery", host: host) }
         guard recovery.value != nil else {
             if recovery.reason == .insufficientBaseline {
                 return "Recovery is calibrating: \(recovery.calibration.nightsUsed) of \(recovery.calibration.valuesNeeded) nights so far. It starts once ghoops has \(recovery.calibration.valuesNeeded) nights of your HRV and non-REM heart rate."
@@ -40,8 +40,8 @@ public enum Insights {
         }
     }
 
-    public static func strain(_ strain: Strain, workouts: [Workout], isToday: Bool, target: StrainTarget? = nil, recoveryBand: Band3? = nil, constants: ScoreConstants?, pending: Bool = false) -> String {
-        if pending { return updating("Your Day Strain") }
+    public static func strain(_ strain: Strain, workouts: [Workout], isToday: Bool, target: StrainTarget? = nil, recoveryBand: Band3? = nil, constants: ScoreConstants?, pending: Bool = false, host: HostName = .unknown) -> String {
+        if pending { return updating("Your Day Strain", host: host) }
         var parts: [String] = []
         if let target {
             let showPosition = strain.confidence != .low && target.reason != .lowCoverage
@@ -75,13 +75,13 @@ public enum Insights {
     }
 
     /// The sentence for a score the Mac is recalculating after a sleep edit.
-    public static func updating(_ subject: String) -> String {
-        "\(subject) will update once your Mac has the change to your sleep."
+    public static func updating(_ subject: String, host: HostName) -> String {
+        "\(subject) will update once \(host.phrase) has the change to your sleep."
     }
 
     /// While a sleep edit waits for the Mac, only the phone's projected hours are shown.
-    public static func sleep(_ sleep: Sleep, pending: Bool = false) -> String {
-        SleepScore.insight(sleep, pending: pending)
+    public static func sleep(_ sleep: Sleep, pending: Bool = false, host: HostName = .unknown) -> String {
+        SleepScore.insight(sleep, pending: pending, host: host)
     }
 
     /// The Trends week view's sentence from the Mac's weekly HRV position (scores.md §5.3), or nil for any other position.
@@ -112,7 +112,8 @@ public enum Insights {
                 }
             }
         }
-        if available < length && (week != nil || (comparison == nil && priorDirection == nil)) {
+        // A year always says how many days it holds (trends-year-spec.md §3.3): most of it may predate the store.
+        if available < length && (week != nil || (comparison == nil && priorDirection == nil) || length == TrendWindow.Range.year.length) {
             text += " \(available) of \(length) days have data."
         }
         return text + openNote

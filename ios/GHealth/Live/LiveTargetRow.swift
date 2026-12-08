@@ -8,11 +8,26 @@ struct LiveTargetRow: View {
     var caption = "EST. DAY STRAIN"
     var spokenCaption = "Estimated Day Strain"
     var identifier = "activity-target"
+    var note: String? = nil
     private var within: Bool { projected.map { low <= $0 && $0 <= high } ?? false }
+    private var visibleNote: String? { projected == nil ? nil : note }
     private var accessibility: String {
         "\(spokenCaption), \(projected.map { GoopFormat.number($0, decimals: 1) } ?? "not available"). Target \(GoopFormat.number(low, decimals: 1)) to \(GoopFormat.number(high, decimals: 1))" + (within ? ", reached" : "")
+            + (visibleNote.map { ". \($0)." } ?? "")
     }
     var body: some View {
+        VStack(spacing: 6) {
+            stats
+            if let visibleNote {
+                Text(visibleNote).goop(.captionDial).foregroundStyle(Goop.Color.text2)
+                    .multilineTextAlignment(.center).accessibilityIdentifier("\(identifier)-note")
+            }
+        }.foregroundStyle(Goop.Color.text1)
+            .accessibilityElement(children: .combine).accessibilityLabel(accessibility)
+            .accessibilityIdentifier(identifier)
+    }
+
+    private var stats: some View {
         HStack(spacing: 0) {
             VStack(spacing: 2) {
                 Text(GoopFormat.number(projected, decimals: 1)).goop(.valueLiveStat)
@@ -33,8 +48,6 @@ struct LiveTargetRow: View {
                     Text("TARGET").goop(.labelStat).foregroundStyle(Goop.Color.iconMuted)
                 }
             }.frame(maxWidth: .infinity)
-        }.foregroundStyle(Goop.Color.text1)
-            .accessibilityElement(children: .combine).accessibilityLabel(accessibility)
-            .accessibilityIdentifier(identifier)
+        }
     }
 }

@@ -5,6 +5,7 @@ public enum ReasonText {
         let pending = status == .pending
         switch reason {
         case .noSleep: return pending ? "Waiting for last night's sleep" : "No sleep recorded"
+        case .timezoneMismatch: return "Google dated this night's readings in another time zone."
         case .sleepProcessing: return "Fitbit is still processing your sleep"
         case .noHrv: return pending ? "Waiting for overnight HRV" : "No overnight HRV"
         case .hrvConflict: return "Conflicting HRV values"

@@ -6,7 +6,10 @@ struct SleepEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State var draft: SleepEditDraft
     @State private var heartRate: [HeartRatePoint] = []
-    @State private var heartRateMessage: String? = "Heart rate needs your Mac"
+    /// Heart rate is missing because the host has none to send, or a load error to show instead.
+    @State private var heartRateNeedsHost = true
+    @State private var heartRateError: String?
+    private var heartRateMessage: String? { heartRateNeedsHost ? "Heart rate needs \(model.hostName.phrase)" : heartRateError }
     @State private var saveError: String?
     @State private var restoring = false
     var body: some View {
@@ -32,7 +35,7 @@ struct SleepEditSheet: View {
             .alert("Restore Google's times?", isPresented: $restoring) {
                 Button("Cancel", role: .cancel) {}
                 Button("Restore") { save(restore: true) }
-            } message: { Text("This removes your edit to this night from ghoops on your Mac.") }
+            } message: { Text("This removes your edit to this night from ghoops on \(model.hostName.phrase).") }
     }
     private var footnote: String {
         let counts: String = switch draft.sleep.scoreConstants?.sleep.unstagedCountsAs {
@@ -40,7 +43,7 @@ struct SleepEditSheet: View {
         case "awake": "Time you add has no sleep stages. ghoops counts it as awake. "
         default: ""
         }
-        return counts + "Edits stay on your Mac. Google Health keeps its own times."
+        return counts + "Edits stay on \(model.hostName.phrase). Google Health keeps its own times."
     }
     private func time(start: Bool) -> Binding<Date> {
         Binding(get: { start ? draft.window.start : draft.window.end }, set: { value in
@@ -54,16 +57,17 @@ struct SleepEditSheet: View {
             let body = try await api.heartRate(start: draft.bounds.span.start, end: draft.bounds.span.end)
             let buckets = Dictionary(grouping: body.minutes) { floor($0.t.timeIntervalSince1970 / 300) * 300 }
             heartRate = buckets.map { time, minutes in HeartRatePoint(t: Date(timeIntervalSince1970: time), bpm: Int((minutes.map(\.avgBpm).reduce(0, +) / Double(minutes.count)).rounded())) }.sorted { $0.t < $1.t }
-            heartRateMessage = heartRate.isEmpty ? "Heart rate needs your Mac" : nil
+            heartRateNeedsHost = heartRate.isEmpty
         } catch {
-            heartRateMessage = (error as? ClientError) == .offline || (error as? ClientError) == .unauthorized ? "Heart rate needs your Mac" : ErrorCopy.message(error, context: .readHeartRate)
+            heartRateNeedsHost = (error as? ClientError) == .offline || (error as? ClientError) == .unauthorized
+            heartRateError = heartRateNeedsHost ? nil : ErrorCopy.message(error, context: .readHeartRate, host: model.hostName)
         }
     }
     private func save(restore: Bool = false) {
         let change = ChangeBuilder.sleep(draft, restore: restore, serverURL: model.changeServerURL, now: .now)
         Task {
             do { try await model.submit(change); dismiss() }
-            catch { saveError = ErrorCopy.message(error, context: .saveSleep, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable) }
+            catch { saveError = ErrorCopy.message(error, context: .saveSleep, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable, host: model.hostName) }
         }
     }
 }

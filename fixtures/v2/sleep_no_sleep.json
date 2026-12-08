@@ -2,7 +2,7 @@
   "schema_version": 3,
   "kind": "sleep",
   "source": "google_health_v4",
-  "score_version": "3.1.0",
+  "score_version": "3.4.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "score_config": {
@@ -11,7 +11,9 @@
     "trimp_profile": "banister_b192",
     "sport_aliases": {},
     "strain_intent": "maintain",
-    "wake_target": null
+    "wake_target": null,
+    "sex": null,
+    "birth_year": null
   },
   "score_constants": {
     "recovery": {
@@ -55,7 +57,8 @@
         "medium": 0.5,
         "high": 0.8
       },
-      "peak_minute_rank": 2
+      "peak_minute_rank": 2,
+      "below_floor_factor": 0.15
     },
     "strain_target": {
       "load": {
@@ -128,6 +131,15 @@
     },
     "comparison": {
       "steady_sd": 0.5
+    },
+    "vo2_max": {
+      "factor": 15.3,
+      "resting_days": 14,
+      "resting_min_days": 7,
+      "typical_error": 6.7,
+      "norm": "friend_2022_treadmill",
+      "group": null,
+      "levels": null
     }
   },
   "synthetic_fixture": true,
@@ -191,13 +203,13 @@
   "asleep_minutes": null,
   "time_in_bed_minutes": null,
   "need": {
-    "total_minutes": 471,
+    "total_minutes": 472,
     "baseline_minutes": 450,
-    "strain_extra_minutes": 5,
+    "strain_extra_minutes": 6,
     "debt_minutes": 63,
     "debt_extra_minutes": 16,
     "nap_credit_minutes": 0,
-    "previous_cycle_strain": 11.2,
+    "previous_cycle_strain": 11.6,
     "debt_nights_used": 3
   },
   "efficiency_pct": null,

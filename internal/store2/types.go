@@ -8,6 +8,7 @@ import (
 
 	"github.com/dhruvkelawala/ghoops/internal/cache"
 	"github.com/dhruvkelawala/ghoops/internal/health"
+	"github.com/dhruvkelawala/ghoops/internal/zone"
 )
 
 type State2 struct {
@@ -74,9 +75,33 @@ type Run struct {
 	FailedStreams []string  `json:"failed_streams"`
 }
 
+const legacyTimezone = "Europe/London"
+
+func (s State2) ReportingTimezone() string {
+	if s.Timezone == "" {
+		return legacyTimezone
+	}
+	return s.Timezone
+}
+
+func (s State2) ProviderCalendar() *zone.Calendar {
+	resource := s.User["settings"]
+	var settings struct {
+		Zone string `json:"timeZone"`
+	}
+	if resource.Status != "ok" || json.Unmarshal(resource.Body, &settings) != nil {
+		return nil
+	}
+	calendar, err := zone.New(settings.Zone)
+	if err != nil {
+		return nil
+	}
+	return &calendar
+}
+
 func Empty() State2 {
 	return State2{
-		Version: 2, Source: health.Source, Timezone: "Europe/London",
+		Version: 2, Source: health.Source,
 		Records: []health.Record{}, HRMinutes: []MinuteDay{}, DailyRollups: []DailyRollup{},
 		Coverage: []cache.Coverage{}, Runs: []Run{},
 		User: map[string]UserResource{

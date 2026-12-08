@@ -121,9 +121,9 @@ private let readoutCases: [ReadoutCase] = [
     #expect(restored.endedAt == nil && restored.readout(isStale: false).heart == .live)
 
     state.endedAt = now
-    #expect(state.endedNote == "Saved on your phone. Final Strain comes from your Mac.")
+    #expect(state.endedNote == "Saved on your phone. Band Strain comes from your ghoops host.")
     state.strainEstimate = nil
-    #expect(state.endedNote == "Saved on your phone. Strain needs your Mac.")
+    #expect(state.endedNote == "Saved on your phone. Strain needs your ghoops host.")
 }
 
 @Test func estimatorAvailabilityAndZoneTime() throws {
@@ -172,8 +172,8 @@ private let readoutCases: [ReadoutCase] = [
         (.liveNoHeartRate, nil, nil, nil, nil, false, false, "NO HR", nil),
         (.liveLost, 159, 4, 7.9, 146, false, true, "RECONNECTING", nil),
         (.livePaused, 158, 4, 5.6, 145, true, false, "ZONE 4", nil),
-        (.liveEnded, 158, 4, 7.9, 146, false, false, "ENDED", "Saved on your phone. Final Strain comes from your Mac."),
-        (.liveEndedNoStrain, 158, nil, nil, 146, false, false, "ENDED", "Saved on your phone. Strain needs your Mac.")
+        (.liveEnded, 158, 4, 7.9, 146, false, false, "ENDED", "Saved on your phone. Band Strain comes from your ghoops host."),
+        (.liveEndedNoStrain, 158, nil, nil, 146, false, false, "ENDED", "Saved on your phone. Strain needs your ghoops host.")
     ] {
         let result = preview.make(now: now)
         #expect(result.state.bpm == bpm && result.state.zone == zone && result.state.strainEstimate == strain)

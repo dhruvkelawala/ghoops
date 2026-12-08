@@ -12,12 +12,17 @@
     "sport_aliases": {},
     "strain_intent": "maintain",
     "wake_target": null,
+    "sex": null,
+    "birth_year": null,
     "week_targets": {
       "sleep_minutes": 420,
       "sleep_nights": 5,
       "activity_minutes": 150,
       "strength_days": 2
-    }
+    },
+    "host_name": null,
+    "profile_sources": {},
+    "profile_confirmed_at": null
   },
   "defaults": {
     "max_hr_override_bpm": null,
@@ -26,12 +31,17 @@
     "sport_aliases": {},
     "strain_intent": "maintain",
     "wake_target": null,
+    "sex": null,
+    "birth_year": null,
     "week_targets": {
       "sleep_minutes": 420,
       "sleep_nights": 5,
       "activity_minutes": 150,
       "strength_days": 2
-    }
+    },
+    "host_name": null,
+    "profile_sources": {},
+    "profile_confirmed_at": null
   },
   "path": "/Users/example/.config/ghealth/config.json"
 }

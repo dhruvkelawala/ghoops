@@ -20,6 +20,7 @@ import (
 
 	"github.com/dhruvkelawala/ghoops/internal/activities"
 	"github.com/dhruvkelawala/ghoops/internal/config"
+	"github.com/dhruvkelawala/ghoops/internal/hostname"
 	"github.com/dhruvkelawala/ghoops/internal/journal"
 	"github.com/dhruvkelawala/ghoops/internal/pairing"
 	"github.com/dhruvkelawala/ghoops/internal/secure"
@@ -28,13 +29,13 @@ import (
 )
 
 type Settings struct {
-	Store   store2.Store
-	Config  config.File
-	Tokens  pairing.Tokens
-	Options func(context.Context) (v2report.Options, error)
-	Now     func() time.Time
-	Log     io.Writer
-	MacName string
+	Store    store2.Store
+	Config   config.File
+	Tokens   pairing.Tokens
+	Options  func(context.Context) (v2report.Options, error)
+	Now      func() time.Time
+	Log      io.Writer
+	HostName func(config.Values) *string
 }
 type Handler struct {
 	settings       Settings
@@ -70,8 +71,8 @@ func New(settings Settings) (*Handler, error) {
 	if settings.Log == nil {
 		settings.Log = io.Discard
 	}
-	if settings.MacName == "" {
-		settings.MacName = "Mac"
+	if settings.HostName == nil {
+		settings.HostName = func(cfg config.Values) *string { return hostname.Resolve(cfg.HostName) }
 	}
 	h := &Handler{settings: settings, devices: pairing.Devices{Dir: settings.Tokens.Dir, Vault: settings.Tokens.Vault}}
 	if h.loadCredentials(context.Background(), settings.Now()) == nil && !h.credentials.Paired() {
@@ -139,6 +140,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Ghealth-Schema", strconv.Itoa(v2report.SchemaVersion))
+	authorized := false
 	fail := func(e *v2report.Error) {
 		status = *e.HTTP
 		if status == 429 {
@@ -152,7 +154,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Allow", allow)
 		}
 		w.WriteHeader(status)
-		json.NewEncoder(w).Encode(e.Body(start))
+		body := e.Body(start, "")
+		if authorized {
+			body = h.errorBody(e, start)
+		}
+		json.NewEncoder(w).Encode(body)
 	}
 	if r.URL.Path == "/v2/pair/redeem" {
 		body, err := h.redeem(w, r, start)
@@ -170,6 +176,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(v2report.NewError(code))
 		return
 	}
+	authorized = true
 	if r.URL.Path == "/v2/pair/status" {
 		if r.Method != http.MethodGet {
 			fail(v2report.NewError("method_not_allowed"))
@@ -178,8 +185,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else if device.ID == "" {
 			fail(v2report.NewError("unauthorized"))
 		} else {
-			json.NewEncoder(w).Encode(v2report.PairStatus{Envelope: v2report.CommandEnvelope("pair_status", start), DeviceID: device.ID, State: device.State})
+			json.NewEncoder(w).Encode(v2report.PairStatus{Envelope: h.commandEnvelope("pair_status", start), DeviceID: device.ID, State: device.State})
 		}
+		return
+	}
+	switch r.URL.Path {
+	case "/v2/profile":
+		status = h.putProfile(w, r, start)
+		return
+	case "/v2/profile/":
+		fail(v2report.NewError("not_found"))
 		return
 	}
 	if r.URL.Path == "/v2/sleep-edits" || strings.HasPrefix(r.URL.Path, "/v2/sleep-edits/") {
@@ -247,6 +262,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	options.Server.ProfileID = profileID
+	options.Server.HostName = h.settings.HostName(cfg)
 	book, err := h.loadActivities()
 	options.Activities, options.Edits, options.SleepEdits, options.Ratings = book.Activities, book.Edits, book.SleepEdits, book.Ratings
 	if err != nil {
@@ -287,6 +303,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Write(append(data, '\n'))
 }
 
+func (h *Handler) commandEnvelope(kind string, now time.Time) v2report.Envelope {
+	state, _, _ := h.load()
+	return v2report.CommandEnvelope(kind, now, state.ReportingTimezone())
+}
+
+func (h *Handler) errorBody(e *v2report.Error, now time.Time) v2report.ErrorBody {
+	state, _, _ := h.load()
+	return e.Body(now, state.Timezone)
+}
+
 func (h *Handler) logKeychainError(err error) {
 	if errors.Is(err, secure.ErrKeychainAccess) {
 		h.logMu.Lock()
@@ -308,7 +334,7 @@ func readKind(path string) string {
 }
 
 func routeTemplate(path string) string {
-	if readKind(path) != "" || path == "/v2/pair/redeem" || path == "/v2/pair/status" {
+	if readKind(path) != "" || path == "/v2/pair/redeem" || path == "/v2/pair/status" || path == "/v2/profile" {
 		return path
 	}
 	rest, ok := strings.CutPrefix(path, "/v2/")

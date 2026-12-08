@@ -433,7 +433,8 @@
     "server": {
       "version": "0.2.0",
       "revision": "synthetic",
-      "profile_id": "ghoops-fixture-profile"
+      "profile_id": "ghoops-fixture-profile",
+      "host_name": "Studio"
     },
     "edit_limits": {
       "horizon_days": 30,
@@ -446,6 +447,66 @@
       "heart_rate_span_max_minutes": 1080,
       "sleep_min_minutes": 60,
       "rpe_scale": "cr10"
+    },
+    "profile": {
+      "confirmed_at": null,
+      "sex": {
+        "value": null,
+        "source": "default",
+        "options": [
+          "female",
+          "male",
+          "not_stated"
+        ]
+      },
+      "trimp_profile": {
+        "value": "banister_b192",
+        "from": "default",
+        "fallback": "banister_b192",
+        "default": "banister_b192",
+        "options": [
+          {
+            "id": "banister_b192",
+            "population": "male"
+          },
+          {
+            "id": "banister_b167",
+            "population": "female"
+          }
+        ]
+      },
+      "birth_year": {
+        "value": null,
+        "source": "default",
+        "min": 1926,
+        "max": 2013
+      },
+      "fitbit_age": 30,
+      "age": {
+        "value": 30,
+        "source": "fitbit_profile"
+      },
+      "max_hr_override_bpm": {
+        "value": null,
+        "source": "default",
+        "min": 120,
+        "max": 230
+      },
+      "max_hr": {
+        "value": 187,
+        "source": "age_predicted_profile"
+      },
+      "max_hr_estimate": {
+        "value": 187,
+        "source": "age_predicted_profile"
+      },
+      "sleep_base_need_minutes": {
+        "value": 450,
+        "source": "default",
+        "min": 360,
+        "max": 600,
+        "default": 450
+      }
     }
   },
   "day": {
@@ -673,12 +734,15 @@
       }
     },
     "strain_target": {
-      "low": 13.3,
-      "high": 16.3,
+      "low": 13.7,
+      "high": 16.7,
       "intent": "maintain",
       "position": "below",
       "status": "ok",
-      "reason": null
+      "reason": null,
+      "basis": "recovery",
+      "chronic_trimp": 95.9,
+      "acute_trimp": 95.9
     },
     "sleep": {
       "performance": {
@@ -878,6 +942,15 @@
           "range_high": 0.2,
           "baseline_values": null,
           "position": "within"
+        },
+        "resting_hr": {
+          "value": 56,
+          "unit": "bpm",
+          "status": "available",
+          "range_low": 54,
+          "range_high": 59,
+          "baseline_values": 28,
+          "position": "within"
         }
       },
       "outside_range": [
@@ -887,7 +960,7 @@
         "respiratory_rate"
       ],
       "persistent": [],
-      "metrics_with_range": 5,
+      "metrics_with_range": 6,
       "values_needed": 7,
       "monitor_state": "outside",
       "hrv_trend": {
@@ -1008,6 +1081,10 @@
           "mean": 91.9,
           "available_days": 27
         },
+        "sleep_sufficiency": {
+          "mean": 92.4,
+          "available_days": 27
+        },
         "asleep_minutes": {
           "mean": 432.9,
           "available_days": 27
@@ -1027,6 +1104,12 @@
         "non_rem_hr_bpm": {
           "mean": null,
           "available_days": 5
+        },
+        "resting_hr_bpm": {
+          "mean": 56.2,
+          "available_days": 30,
+          "steady": 1,
+          "scale": "linear"
         },
         "respiratory_rate_bpm": {
           "mean": 14.6,
@@ -1055,10 +1138,6 @@
         "strength_minutes": {
           "mean": 3.1,
           "available_days": 29
-        },
-        "sleep_sufficiency": {
-          "mean": 92.4,
-          "available_days": 27
         }
       }
     }
@@ -3374,8 +3453,6 @@
         "strain_band": "moderate",
         "strain_status": "in_progress",
         "hr_coverage": 1.0,
-        "sleep_performance": 93,
-        "sleep_performance_band": "high",
         "asleep_minutes": 415,
         "sleep_need_minutes": 444,
         "time_in_bed_minutes": 437,
@@ -3393,10 +3470,12 @@
         "strength_minutes": 0,
         "restorative_minutes": 201,
         "sleep_consistency": 87,
+        "sleep_performance": 93,
+        "sleep_performance_band": "high",
+        "sleep_sufficiency": 93,
         "workouts": 1,
         "detected_efforts": 0,
         "vitals_adverse": 1,
-        "sleep_sufficiency": 93,
         "non_rem_hr_bpm": 56
       }
     ],

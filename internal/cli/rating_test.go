@@ -43,7 +43,7 @@ func TestActivityRateSetsClearsAndShowsInWorkouts(t *testing.T) {
 	if err = json.Unmarshal([]byte(invoke(0, "activity", "rate", "--id", id, "--rpe", "7")), &got); err != nil {
 		t.Fatal(err)
 	}
-	want := v2report.RatingResponse{Envelope: v2report.CommandEnvelope("rating", now), ID: id, Rating: &activities.Rating{ID: id, RPE: 7, UpdatedAt: now}}
+	want := v2report.RatingResponse{Envelope: v2report.CommandEnvelope("rating", now, "Europe/London"), ID: id, Rating: &activities.Rating{ID: id, RPE: 7, UpdatedAt: now}}
 	if !reflect.DeepEqual(got.Rating, want.Rating) || got.Kind != "rating" || got.ID != id {
 		t.Fatalf("rate body %+v", got)
 	}

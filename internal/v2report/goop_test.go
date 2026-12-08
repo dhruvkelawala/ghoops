@@ -165,6 +165,27 @@ func TestDayRowsReportCalibrationAndStrainConfidence(t *testing.T) {
 	}
 }
 
+func TestRestingHeartRateAboveRangeAppearsInDayDaysAndBrief(t *testing.T) {
+	const date = "2026-03-10"
+	state := store2.Empty()
+	for day := 3; day <= 10; day++ {
+		value := 55
+		if day == 10 {
+			value = 60
+		}
+		raw := fmt.Sprintf(`{"dailyRestingHeartRate":{"date":{"year":2026,"month":3,"day":%d},"beatsPerMinute":"%d"}}`, day, value)
+		label := fmt.Sprintf("2026-03-%02d", day)
+		state.Records = append(state.Records, testutil.Record(t, "daily-resting-heart-rate", "raw", label, raw))
+	}
+	b, err := v2report.New(state, fixtureTime("2026-03-10T14:30:00Z"), config.Defaults(), v2report.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.CompareJSON(t, b.Day(date).Vitals, []byte(`{"metrics":{"resting_hr":{"value":60,"position":"above"}},"outside_range":["resting_hr"],"adverse":["resting_hr"],"persistent":[],"metrics_with_range":1,"monitor_state":"outside"}`), true)
+	testutil.CompareJSON(t, b.Days(date, date).Days[0], []byte(`{"vitals_adverse":1}`), true)
+	testutil.CompareJSON(t, b.Brief(date, false, "morning"), []byte(`{"vitals_adverse":["resting_hr"]}`), true)
+}
+
 func TestSnapshotRowAdditionsAndBudget(t *testing.T) {
 	raw, err := os.ReadFile("../../fixtures/v2/inputs/store_full.json")
 	if err != nil {
@@ -207,6 +228,17 @@ func TestSnapshotRowAdditionsAndBudget(t *testing.T) {
 			}
 		} else if row.Restorative != nil {
 			t.Fatal("missing stages became zero")
+		}
+	}
+}
+
+func TestDaysVO2MaxMatchesDay(t *testing.T) {
+	b := sleepBuilder(t, "full", "")
+	days := b.Days("2026-03-04", "2026-03-10")
+	for _, row := range days.Days {
+		day := b.Day(row.Date)
+		if !reflect.DeepEqual(row.VO2Max, day.VO2.Value) || !reflect.DeepEqual(row.VO2MaxSource, day.VO2.Source) {
+			t.Fatalf("%s: VO2 max value or source differs between day and days", row.Date)
 		}
 	}
 }

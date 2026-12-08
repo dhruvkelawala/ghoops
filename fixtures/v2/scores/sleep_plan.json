@@ -144,13 +144,13 @@
         "nap": false
       },
       "expected": {
-        "need_minutes": 483,
+        "need_minutes": 484,
         "need_parts": {
           "baseline_minutes": 450,
-          "strain_extra_minutes": 11,
+          "strain_extra_minutes": 12,
           "debt_extra_minutes": 22,
           "nap_credit_minutes": 0,
-          "cycle_strain": 12.8,
+          "cycle_strain": 13,
           "debt_nights_used": 3
         }
       }
@@ -161,13 +161,13 @@
         "nap": true
       },
       "expected": {
-        "need_minutes": 443,
+        "need_minutes": 444,
         "need_parts": {
           "baseline_minutes": 450,
-          "strain_extra_minutes": 11,
+          "strain_extra_minutes": 12,
           "debt_extra_minutes": 22,
           "nap_credit_minutes": 40,
-          "cycle_strain": 12.8,
+          "cycle_strain": 13,
           "debt_nights_used": 3
         }
       }

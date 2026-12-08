@@ -16,7 +16,7 @@ import (
 func (h *Handler) edit(w http.ResponseWriter, r *http.Request, now time.Time) int {
 	fail := func(e *v2report.Error) int {
 		w.WriteHeader(*e.HTTP)
-		json.NewEncoder(w).Encode(e.Body(now))
+		json.NewEncoder(w).Encode(h.errorBody(e, now))
 		return *e.HTTP
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/v2/edits/")
@@ -77,6 +77,6 @@ func (h *Handler) edit(w http.ResponseWriter, r *http.Request, now time.Time) in
 	if err != nil {
 		return fail(v2report.EditError(err))
 	}
-	json.NewEncoder(w).Encode(v2report.EditResponse{Envelope: v2report.CommandEnvelope("edit", now), ID: id, Edit: stored})
+	json.NewEncoder(w).Encode(v2report.EditResponse{Envelope: h.commandEnvelope("edit", now), ID: id, Edit: stored})
 	return http.StatusOK
 }

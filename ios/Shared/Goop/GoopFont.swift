@@ -8,8 +8,29 @@ enum GoopFont {
     }
 
     static func nunito(_ size: CGFloat, weight: CGFloat) -> CTFont {
+        #if GHOOPS_WIDGET_EXTENSION
+        // WidgetKit fits a variable Nunito instance into less width than it draws, cutting labels short; see scripts/widget_fonts.py.
+        let name = "NunitoSansWidget-W\(Int(weight))"
+        return CTFontCreateWithFontDescriptor(widgetNunito[name] ?? CTFontDescriptorCreateWithNameAndSize(name as CFString, 0), size, nil)
+        #else
         make("NunitoSans-12ptExtraLight", size: size, axes: [2003265652: weight, 2003072104: 100, 1869640570: 12, 1498696771: 500])
+        #endif
     }
+
+    #if GHOOPS_WIDGET_EXTENSION
+    /// The extension's static Nunito instances, read from its bundle once, so text never waits on the system registering UIAppFonts.
+    /// Font descriptors are immutable, so sharing them across threads is safe.
+    nonisolated(unsafe) private static let widgetNunito: [String: CTFontDescriptor] = {
+        var fonts: [String: CTFontDescriptor] = [:]
+        for url in Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] {
+            let name = url.deletingPathExtension().lastPathComponent
+            if name.hasPrefix("NunitoSansWidget-W"), let descriptor = (CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor])?.first {
+                fonts[name] = descriptor
+            }
+        }
+        return fonts
+    }()
+    #endif
 
     private static func make(_ name: String, size: CGFloat, axes: [Int: CGFloat]) -> CTFont {
         let descriptor = CTFontDescriptorCreateWithAttributes([

@@ -16,6 +16,7 @@ import (
 	"github.com/dhruvkelawala/ghoops/internal/cache"
 	"github.com/dhruvkelawala/ghoops/internal/health"
 	"github.com/dhruvkelawala/ghoops/internal/secure"
+	"github.com/dhruvkelawala/ghoops/internal/zone"
 )
 
 const header = "ghealth-cache-v2\n"
@@ -95,11 +96,17 @@ func (s Store) load() (State2, []byte, error) {
 	if json.Unmarshal(plain, &state) != nil || state.Version != 2 || state.Source != health.Source {
 		return empty, nil, errors.New("invalid encrypted cache schema")
 	}
+	state.Timezone = state.ReportingTimezone()
 	return state, k, nil
 }
 
 func (s Store) Save(state State2, now time.Time) error {
-	state = retained(state, now)
+	calendar, err := zone.New(state.ReportingTimezone())
+	if err != nil {
+		return err
+	}
+	state.Timezone = calendar.Name()
+	state = retained(state, now, calendar)
 	if err := secure.PrivateDir(s.Dir); err != nil {
 		return err
 	}
@@ -185,9 +192,8 @@ func (s Store) WaitLock(ctx context.Context) (func(), error) {
 	return secure.Lock(ctx, s.Dir, collectLock)
 }
 
-func retained(state State2, now time.Time) State2 {
-	loc, _ := time.LoadLocation("Europe/London")
-	cutoff := now.In(loc).AddDate(0, 0, -400).Format("2006-01-02")
+func retained(state State2, now time.Time, calendar zone.Calendar) State2 {
+	cutoff := calendar.Add(calendar.Today(now), -400)
 	records := state.Records
 	state.Records = []health.Record{}
 	for _, row := range records {

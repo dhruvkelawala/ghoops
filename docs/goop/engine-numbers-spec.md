@@ -508,7 +508,7 @@ Existing tests:
 
 **AGENTS.md**, in "Hard rules", after the bullet about specs winning over code:
 
-> - The app never hard-codes a score-engine number. Every band edge, zone edge, formula constant, window and minimum count that `internal/score` uses reaches the app from the Mac, in `score_constants` or in the field beside the score. When the Mac sends none, the app shows `—` or leaves the sentence out, and never falls back to a copy. Field ranges, precision and names that contract.md fixes (Strain 0 to 21, percentages 0 to 100, 1 dp) are schema, not engine numbers. The goop lint's `enginenumber` rule and `EngineNumberTests` enforce this ([engine-numbers-spec.md](docs/goop/engine-numbers-spec.md)).
+> - The app never hard-codes a score-engine number. Every band edge, zone edge, formula constant, window and minimum count that `internal/score` uses reaches the app from the Mac, in `score_constants` or in the field beside the score. When the Mac sends none, the app shows `—` or leaves the sentence out, and never falls back to a copy. Field ranges, precision and names that contract.md fixes (Strain 0 to 21, percentages 0 to 100, 1 dp) are schema, not engine numbers. The goop lint's `enginenumber` rule and `EngineNumberTests` enforce this ([engine-numbers-spec.md](engine-numbers-spec.md)).
 
 **DESIGN.md**, in Do's and Don'ts → Don't, after the line added by #10:
 

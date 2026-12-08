@@ -21,7 +21,7 @@ func (h *Handler) activityStore() activities.Store {
 func (h *Handler) activity(w http.ResponseWriter, r *http.Request, now time.Time) int {
 	fail := func(e *v2report.Error) int {
 		w.WriteHeader(*e.HTTP)
-		json.NewEncoder(w).Encode(e.Body(now))
+		json.NewEncoder(w).Encode(h.errorBody(e, now))
 		return *e.HTTP
 	}
 	if r.Method != http.MethodPost && r.URL.Path == "/v2/activities" {
@@ -65,7 +65,7 @@ func (h *Handler) activity(w http.ResponseWriter, r *http.Request, now time.Time
 		json.NewEncoder(w).Encode(struct {
 			v2report.Envelope
 			Activity activities.Record `json:"activity"`
-		}{v2report.CommandEnvelope("activity", now), row})
+		}{h.commandEnvelope("activity", now), row})
 		return status
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/v2/activities/")
@@ -80,7 +80,7 @@ func (h *Handler) activity(w http.ResponseWriter, r *http.Request, now time.Time
 		json.NewEncoder(w).Encode(struct {
 			v2report.Envelope
 			ID string `json:"id"`
-		}{v2report.CommandEnvelope("activity_deleted", now), id})
+		}{h.commandEnvelope("activity_deleted", now), id})
 		return 200
 	}
 	return fail(v2report.NewError("method_not_allowed"))

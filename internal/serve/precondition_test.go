@@ -34,7 +34,7 @@ func TestEditHTTPIfUpdatedAt(t *testing.T) {
 		if err = json.Unmarshal(w.Body.Bytes(), &response); err != nil {
 			t.Fatal(err)
 		}
-		if status == 409 && response["error"].(map[string]any)["message"] != "This activity changed on your Mac." {
+		if status == 409 && response["error"].(map[string]any)["message"] != "This activity has changed." {
 			t.Fatal("wrong conflict message")
 		}
 		return response

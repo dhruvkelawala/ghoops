@@ -24,21 +24,31 @@ func (a *app) journalCommand(ctx context.Context, args []string) error {
 		switch {
 		case len(args) == 1:
 			book, err = store.Load()
-		case len(args) == 2 && args[1] == "reset":
-			book, err = store.SetBehaviours(ctx, nil, a.now)
-		case len(args) == 3 && args[1] == "set":
-			keys, parseErr := journal.ParseBehaviours(args[2])
-			if parseErr != nil {
-				return v2report.JournalError(parseErr)
+		case len(args) == 2 && args[1] == "reset", len(args) == 3 && args[1] == "set":
+			var keys []string
+			if args[1] == "set" {
+				keys, err = journal.ParseBehaviours(args[2])
+				if err != nil {
+					return v2report.JournalError(err)
+				}
 			}
+			state, err := a.recordsStore().Load()
+			if err != nil {
+				return v2report.StoreError(err)
+			}
+			store.Timezone = state.ReportingTimezone()
 			book, err = store.SetBehaviours(ctx, keys, a.now)
+			if err != nil {
+				return v2report.JournalError(err)
+			}
+			return a.emit(v2report.JournalCatalogue(book, v2report.CommandEnvelope("journal_behaviours", a.now, store.Timezone)))
 		default:
 			return usageError{"expected journal behaviours [set KEY[,KEY...] | reset]"}
 		}
 		if err != nil {
 			return v2report.JournalError(err)
 		}
-		return a.emit(v2report.JournalCatalogue(book, v2report.CommandEnvelope("journal_behaviours", a.now)))
+		return a.emit(v2report.JournalCatalogue(book, a.commandEnvelope("journal_behaviours")))
 	case "set":
 		f := flags("journal set")
 		date := f.String("date", "", "")
@@ -57,13 +67,14 @@ func (a *app) journalCommand(ctx context.Context, args []string) error {
 		if !journal.DateAllowed(*date, today, activities.EditHorizonDays) {
 			return v2report.NewError("not_found")
 		}
+		store.Timezone = builder.ReportingTimezone()
 		entry, err := store.Put(ctx, *date, a.now, journal.Precondition{}, func(stored map[string]bool) (map[string]bool, error) {
 			return journal.ParseArguments(stored, f.Args())
 		})
 		if err != nil {
 			return v2report.JournalError(err)
 		}
-		return a.emit(v2report.JournalEntryResponse{Envelope: v2report.CommandEnvelope("journal_entry", a.now), Date: *date, Entry: entry})
+		return a.emit(v2report.JournalEntryResponse{Envelope: v2report.CommandEnvelope("journal_entry", a.now, store.Timezone), Date: *date, Entry: entry})
 	}
 	return usageError{"expected journal show, set or behaviours"}
 }

@@ -2,6 +2,17 @@ import Foundation
 import Testing
 @testable import GHealthCore
 
+@Test func vo2MaxIsAOneDecimalHealthLine() throws {
+    let days: Days = try fixture("days_full.json")
+    let latest = try #require(days.days.last)
+    let metric = TrendMetricKey.vo2Max
+    #expect(TrendMetricKey.allCases.filter { $0.group == .health }.contains(metric))
+    #expect(metric.chart == .line && metric.color == .trendLine && metric.decimals == 1)
+    #expect(metric.value(latest) == 51.1)
+    #expect(metric.display(metric.value(latest), includeUnit: true) == "51.1 ml/kg/min")
+    #expect(metric.display(50) == "50.0")
+}
+
 struct GoopTrendTests {
     @Test(arguments: [
         (TrendWindow.Range.week, "2026-03-04", "2026-02-25", "2026-03-03"),
@@ -87,6 +98,85 @@ struct GoopTrendTests {
     }
 }
 
+extension GoopTrendTests {
+    @Test(arguments: [
+        ("2026-03-10", "2025-03-11", "2024-03-11", "2025-03-10"),
+        ("2024-03-10", "2023-03-12", "2022-03-12", "2023-03-11")
+    ])
+    func yearWindowCoversThreeHundredSixtyFiveDays(_ end: String, _ start: String, _ priorStart: String, _ priorEnd: String) {
+        let window = TrendWindow(range: .year, end: end)
+        #expect(TrendWindow.Range.year.rawValue == "Y" && TrendWindow.Range.year.length == 365)
+        #expect(window.start == start)
+        #expect(window.prior.start == priorStart && window.prior.end == priorEnd)
+        #expect(GoopFormat.dates(from: window.start, to: window.end).count == 365)
+        #expect(TrendWindow.Range.selectable == [.week, .month, .sixMonths, .year])
+    }
+
+    @Test func yearLabelCarriesBothYears() {
+        #expect(TrendWindow(range: .year, end: "2026-12-02").label == "DEC 3, 25 - DEC 2, 26")
+        #expect(TrendWindow(range: .sixMonths, end: "2026-03-10").label == "SEP 12 - MAR 10, 26")
+    }
+
+    @Test func yearWeeksStartOnMondayAndLeaveEmptyWeeksAsGaps() throws {
+        let body: Days = try fixture("days_full.json")
+        func row(_ date: String, hrv: Double?, strain: Double? = nil, status: String = "closed") -> DayRow {
+            var row = body.days[0]
+            row.date = date; row.hrvRmssdMs = hrv; row.strain = strain; row.cycleStatus = status
+            return row
+        }
+        let window = TrendWindow(range: .year, end: "2026-03-10")
+        let rows = [row("2025-03-11", hrv: 40), row("2025-03-16", hrv: 60), row("2025-03-17", hrv: 90),
+                    row("2026-03-09", hrv: 50, strain: 10), row("2026-03-10", hrv: 72, strain: 20, status: "open")]
+        let weeks = window.weeks(rows: rows, metric: .hrv)
+        #expect(weeks.count == 53)
+        #expect(weeks.first == TrendWindow.Week(start: "2025-03-11", end: "2025-03-16", mean: 50))
+        #expect(weeks[1].start == "2025-03-17" && weeks[1].end == "2025-03-23" && weeks[1].mean == 90)
+        #expect(weeks[2].mean == nil)
+        #expect(weeks.dropFirst().allSatisfy { TrendWindow.isMonday($0.start) })
+        #expect(weeks.last?.start == "2026-03-09" && weeks.last?.end == "2026-03-10" && weeks.last?.mean == 61)
+        #expect(weeks.filter { $0.mean != nil }.count == 3)
+
+        let constants = ComparisonConstants(steadySd: 0.5)
+        let geometric = try #require(window.weeks(rows: rows, metric: .hrv, comparison: constants).last?.mean)
+        #expect(abs(geometric - (50.0 * 72.0).squareRoot()) < 0.5)
+        #expect(window.weeks(rows: rows, metric: .strain, comparison: constants).last?.mean == 10)
+    }
+
+    @Test func storeRequestsOnlyDatesFromTheOldestStoredDay() async throws {
+        let body: Days = try fixture("days_full.json")
+        let client = DaysStub(body: body)
+        let store = TrendStore(defaultDate: "2026-03-10", seed: [], client: client)
+        let window = TrendWindow(range: .year, end: "2026-03-10")
+        let oldest = GoopFormat.addingDays(-79, to: "2026-03-10")
+        let rows = try await store.rows(from: window.start, to: window.end, oldest: oldest)
+        #expect(rows.count == 80 && rows.first?.date == oldest)
+        let requests = await client.requests
+        #expect(requests.count == 1 && requests[0].0 == oldest && requests[0].1 == "2026-03-10")
+        #expect(try await store.rows(from: window.prior.start, to: window.prior.end, oldest: oldest).isEmpty)
+        #expect(await client.requests.count == 1)
+    }
+
+    @Test func fullYearWithoutAFloorPagesInNinetyDayRequests() async throws {
+        let body: Days = try fixture("days_full.json")
+        let client = DaysStub(body: body)
+        let store = TrendStore(defaultDate: "2026-03-10", seed: [], client: client)
+        let window = TrendWindow(range: .year, end: "2026-03-10")
+        let rows = try await store.rows(from: window.start, to: window.end)
+        #expect(rows.count == 365)
+        let sizes = await client.requests.map { GoopFormat.dates(from: $0.0, to: $0.1).count }
+        #expect(sizes == [90, 90, 90, 90, 5])
+    }
+
+    @Test func yearTrendSentenceCountsTheDaysWithData() {
+        #expect(Insights.trend(metric: .hrv, length: 365, available: 80, average: 55)
+            == "Your average HRV over these 365 days was 55 ms. 80 of 365 days have data.")
+        #expect(Insights.trend(metric: .hrv, length: 365, available: 0, average: nil) == "No HRV data in these 365 days.")
+        #expect(Insights.trend(metric: .hrv, length: 365, available: 30, average: 64, comparison: ComparisonConstants(steadySd: 0.5))
+            == "Your average HRV over these 365 days was 64 ms. 30 of 365 days have data.")
+        #expect(!Insights.trend(metric: .hrv, length: 180, available: 30, average: 64, comparison: ComparisonConstants(steadySd: 0.5)).contains("have data"))
+    }
+}
+
 private actor DaysStub: DaysFetching {
     let body: Days
     let failure: Int?
@@ -104,4 +194,22 @@ private actor DaysStub: DaysFetching {
         }
         return response
     }
+}
+
+@Test func trendsShortFixtureStartsOnItsFirstBundledDaySoAYearNeedsNoFetch() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("trends-short-\(UUID())")
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let resources = directory.appendingPathComponent("Fixtures")
+    try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+    try FileManager.default.copyItem(at: fixtureRoot.appendingPathComponent("preview/snapshot_fresh.json"), to: resources.appendingPathComponent("snapshot_fresh.json"))
+    let bundle = try #require(Bundle(url: directory))
+    let snapshot = try #require(FixtureLoader.load(.trendsShort, bundle: bundle).cached?.snapshot)
+    let first = try #require(snapshot.days.days.map(\.date).min())
+    #expect(snapshot.status.store.oldestDate == first)
+    let client = DaysStub(body: snapshot.days)
+    let store = TrendStore(defaultDate: snapshot.defaultDate, seed: snapshot.days.days, client: client)
+    let window = TrendWindow(range: .year, end: snapshot.defaultDate)
+    let rows = try await store.rows(from: window.start, to: window.end, oldest: snapshot.status.store.oldestDate)
+    #expect(rows.count == snapshot.days.days.count)
+    #expect(await client.requests.isEmpty)
 }

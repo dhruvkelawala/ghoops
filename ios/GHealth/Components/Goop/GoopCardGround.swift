@@ -155,6 +155,8 @@ struct GoopCardBackdrop: Equatable {
     let coordinateSpace: String
     let animates: Bool
     let reduceTransparency: Bool
+    /// Home's breathing rate while the art breathes; the slice under each card dims with it.
+    var breathsPerMinute: Double? = nil
 
     var fade: Animation? { animates ? .easeInOut(duration: 0.6) : nil }
 
@@ -165,6 +167,7 @@ struct GoopCardBackdrop: Equatable {
             && lhs.coordinateSpace == rhs.coordinateSpace
             && lhs.animates == rhs.animates
             && lhs.reduceTransparency == rhs.reduceTransparency
+            && lhs.breathsPerMinute == rhs.breathsPerMinute
     }
 }
 
@@ -220,7 +223,7 @@ struct GoopCardGround: View {
             if innerCard.reduceTransparency {
                 tintedGround(innerCard.glass)
             } else {
-                GoopInnerCardCanvas(glass: kind == .insight ? innerCard.glass.withoutRim : innerCard.glass,
+                GoopGlassCanvas(glass: kind == .insight ? innerCard.glass.withoutRim : innerCard.glass,
                                     radius: radius, notched: kind == .contributor)
                     .equatable()
                     .padding(.top, kind == .contributor ? -Self.notchHeight : 0)
@@ -282,10 +285,13 @@ struct GoopCardGround: View {
 
     private func glassGround(_ backdrop: GoopCardBackdrop) -> some View {
         ZStack {
-            GoopCardCanvas(backdrop: backdrop, origin: cardOrigin, radius: radius)
-                .equatable()
-                .id(backdrop.artworkID)
-                .transition(.opacity)
+            ZStack {
+                GoopCardSlice(backdrop: backdrop, cardOrigin: cardOrigin, radius: radius)
+                GoopGlassCanvas(glass: backdrop.glass, radius: radius, notched: false, veiled: backdrop.blurred == nil)
+                    .equatable()
+            }
+            .id(backdrop.artworkID)
+            .transition(.opacity)
         }
         .animation(backdrop.fade, value: backdrop.artworkID)
         .onGeometryChange(for: CGPoint.self) { proxy in
@@ -312,45 +318,117 @@ struct GoopCardGround: View {
     }
 }
 
-private struct GoopCardCanvas: View, Equatable {
+/// The art's base colour with the card's slice of the pre-blurred art on top, as Core Animation layers.
+/// The slice is the layer's `contentsRect`, so it is never redrawn: scrolling moves it, and Breathe animates its
+/// opacity on the art's phase, so the card ground dims exactly as much as the art beside it.
+private struct GoopCardSlice: UIViewRepresentable {
     let backdrop: GoopCardBackdrop
-    let origin: CGPoint
+    let cardOrigin: CGPoint
     let radius: CGFloat
 
-    var body: some View {
-        Canvas { context, size in
-            #if DEBUG
-            GoopCardGroundCounter.record()
-            #endif
-            let rect = CGRect(origin: .zero, size: size)
-            let shape = Path(roundedRect: rect, cornerRadius: radius)
-            var clipped = context
-            clipped.clip(to: shape)
-            clipped.fill(Path(rect), with: .color(backdrop.base))
-            if let blurred = backdrop.blurred {
-                let artRect = CGRect(
-                    x: backdrop.artOrigin.x - origin.x,
-                    y: backdrop.artOrigin.y - origin.y,
-                    width: backdrop.artSize.width,
-                    height: backdrop.artSize.height
-                )
-                if artRect.intersects(rect) {
-                    clipped.draw(Image(decorative: blurred, scale: 1), in: artRect)
-                }
-            }
-            GoopCardGlassLayers.draw(backdrop.glass, in: context, clipped: clipped, size: size, radius: radius)
+    func makeUIView(context: Context) -> GoopCardSliceView { GoopCardSliceView() }
+
+    func updateUIView(_ view: GoopCardSliceView, context: Context) {
+        view.configure(base: UIColor(backdrop.base).cgColor,
+                       veiled: backdrop.blurred.flatMap { GoopVeiledSlice.image($0, glass: backdrop.glass) },
+                       origin: CGPoint(x: cardOrigin.x - backdrop.artOrigin.x, y: cardOrigin.y - backdrop.artOrigin.y),
+                       artSize: backdrop.artSize, radius: radius, breathsPerMinute: backdrop.breathsPerMinute)
+    }
+}
+
+final class GoopCardSliceView: UIView {
+    private let slice = CALayer()
+    private var origin: CGPoint = .zero
+    private var artSize: CGSize = .zero
+    private var breathsPerMinute: Double?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        layer.cornerCurve = .continuous
+        slice.cornerCurve = .continuous
+        slice.masksToBounds = true
+        slice.contentsGravity = .resize
+        slice.actions = ["contents": NSNull(), "contentsRect": NSNull(), "bounds": NSNull(), "position": NSNull(),
+                         "cornerRadius": NSNull(), "opacity": NSNull()]
+        layer.addSublayer(slice)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    /// `origin` is the card's top-left within the art, in points; the blurred copy covers `artSize` exactly.
+    /// `veiled` is the blurred art with the card's veil already over it, so the whole ground fades toward the
+    /// art's base exactly as the art does.
+    func configure(base: CGColor, veiled: CGImage?, origin: CGPoint, artSize: CGSize, radius: CGFloat,
+                   breathsPerMinute: Double?) {
+        layer.backgroundColor = base
+        layer.cornerRadius = radius
+        slice.cornerRadius = radius
+        if (slice.contents as AnyObject?) !== veiled { slice.contents = veiled }
+        if origin != self.origin || artSize != self.artSize {
+            self.origin = origin
+            self.artSize = artSize
+            setNeedsLayout()
         }
+        if breathsPerMinute != self.breathsPerMinute {
+            self.breathsPerMinute = breathsPerMinute
+            GoopBreathing.apply(breathsPerMinute, to: slice)
+        }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        slice.frame = bounds
+        guard artSize.width > 0, artSize.height > 0 else { return }
+        slice.contentsRect = CGRect(x: origin.x / artSize.width, y: origin.y / artSize.height,
+                                    width: bounds.width / artSize.width, height: bounds.height / artSize.height)
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        // Re-anchor the phase in the window's time space, so a late slice joins the art's breath exactly.
+        if window != nil, breathsPerMinute != nil { GoopBreathing.apply(breathsPerMinute, to: slice) }
+    }
+}
+
+/// The blurred art with a style's veil composited over it, made once per art and glass and shared by every card.
+/// Baking the veil in means Breathe can fade the slice and its veil together, as one layer, without a group
+/// opacity pass; the result at rest is the slice with the veil drawn over it, as before.
+@MainActor enum GoopVeiledSlice {
+    private static var cache: [(blurred: CGImage, glass: Goop.CardGlass, veiled: CGImage)] = []
+
+    static func image(_ blurred: CGImage, glass: Goop.CardGlass) -> CGImage? {
+        if let hit = cache.first(where: { $0.blurred === blurred && $0.glass == glass }) { return hit.veiled }
+        guard let veiled = render(blurred, veil: glass.veil, opacity: glass.veilOpacity) else { return nil }
+        // The selected day and the one cross-fading out.
+        cache = [(blurred, glass, veiled)] + cache.prefix(1)
+        return veiled
+    }
+
+    nonisolated static func render(_ blurred: CGImage, veil: Color, opacity: Double) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let canvas = CGContext(data: nil, width: blurred.width, height: blurred.height, bitsPerComponent: 8,
+                                     bytesPerRow: 0, space: space,
+                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: blurred.width, height: blurred.height)
+        canvas.draw(blurred, in: bounds)
+        let raw = UIColor(veil).cgColor
+        let color = raw.converted(to: space, intent: .defaultIntent, options: nil) ?? raw
+        canvas.setFillColor(color.copy(alpha: CGFloat(opacity)) ?? color)
+        canvas.fill(bounds)
+        return canvas.makeImage()
     }
 }
 
 /// The veil, the top sheen and the rim light that Home's cards and the cards over the echo share.
 enum GoopCardGlassLayers {
     /// `outline` is a shape that isn't a rounded rectangle, such as the notched card; its rim is stroked inside it.
+    /// `veiled` is false on Home, where the veil is baked into the breathing slice (`GoopVeiledSlice`).
     static func draw(_ glass: Goop.CardGlass, in context: GraphicsContext, clipped: GraphicsContext, size: CGSize,
-                     radius: CGFloat, outline: Path? = nil) {
+                     radius: CGFloat, outline: Path? = nil, veiled: Bool = true) {
         let rect = CGRect(origin: .zero, size: size)
         let cover = rect.insetBy(dx: 0, dy: -GoopCardGround.notchHeight)
-        clipped.fill(Path(cover), with: .color(glass.veil.opacity(glass.veilOpacity)))
+        if veiled { clipped.fill(Path(cover), with: .color(glass.veil.opacity(glass.veilOpacity))) }
         let sheen = Gradient(stops: [
             .init(color: Goop.Color.text1.opacity(GoopCardGround.sheenOpacity), location: 0),
             .init(color: Goop.Color.text1.opacity(0), location: GoopCardGround.sheenStop)
@@ -378,11 +456,13 @@ enum GoopCardGlassLayers {
     }
 }
 
-/// A card over the echo: no slice and no blur, because the echo under it is already blurred.
-private struct GoopInnerCardCanvas: View, Equatable {
+/// The veil, sheen and rim with no slice: a card over the echo (already blurred), or the top of a Home card,
+/// whose slice `GoopCardSlice` draws underneath.
+private struct GoopGlassCanvas: View, Equatable {
     let glass: Goop.CardGlass
     let radius: CGFloat
     let notched: Bool
+    var veiled = true
 
     var body: some View {
         Canvas { context, size in
@@ -402,7 +482,7 @@ private struct GoopInnerCardCanvas: View, Equatable {
                 let rect = CGRect(origin: .zero, size: size)
                 var clipped = context
                 clipped.clip(to: Path(roundedRect: rect, cornerRadius: radius))
-                GoopCardGlassLayers.draw(glass, in: context, clipped: clipped, size: size, radius: radius)
+                GoopCardGlassLayers.draw(glass, in: context, clipped: clipped, size: size, radius: radius, veiled: veiled)
             }
         }
     }

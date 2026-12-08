@@ -2,7 +2,7 @@
   "schema_version": 3,
   "kind": "snapshot",
   "source": "google_health_v4",
-  "score_version": "3.1.0",
+  "score_version": "3.4.0",
   "generated_at": "2026-03-12T20:30:00Z",
   "timezone": "Europe/London",
   "score_config": {
@@ -11,7 +11,9 @@
     "trimp_profile": "banister_b192",
     "sport_aliases": {},
     "strain_intent": "maintain",
-    "wake_target": null
+    "wake_target": null,
+    "sex": null,
+    "birth_year": null
   },
   "score_constants": {
     "recovery": {
@@ -55,7 +57,8 @@
         "medium": 0.5,
         "high": 0.8
       },
-      "peak_minute_rank": 2
+      "peak_minute_rank": 2,
+      "below_floor_factor": 0.15
     },
     "strain_target": {
       "load": {
@@ -128,6 +131,15 @@
     },
     "comparison": {
       "steady_sd": 0.5
+    },
+    "vo2_max": {
+      "factor": 15.3,
+      "resting_days": 14,
+      "resting_min_days": 7,
+      "typical_error": 6.7,
+      "norm": "friend_2022_treadmill",
+      "group": null,
+      "levels": null
     }
   },
   "synthetic_fixture": true,
@@ -146,7 +158,7 @@
     "schema_version": 3,
     "kind": "status",
     "source": "google_health_v4",
-    "score_version": "3.1.0",
+    "score_version": "3.4.0",
     "generated_at": "2026-03-12T20:30:00Z",
     "timezone": "Europe/London",
     "score_config": {
@@ -155,7 +167,9 @@
       "trimp_profile": "banister_b192",
       "sport_aliases": {},
       "strain_intent": "maintain",
-      "wake_target": null
+      "wake_target": null,
+      "sex": null,
+      "birth_year": null
     },
     "score_constants": {
       "recovery": {
@@ -199,7 +213,8 @@
           "medium": 0.5,
           "high": 0.8
         },
-        "peak_minute_rank": 2
+        "peak_minute_rank": 2,
+        "below_floor_factor": 0.15
       },
       "strain_target": {
         "load": {
@@ -272,6 +287,15 @@
       },
       "comparison": {
         "steady_sd": 0.5
+      },
+      "vo2_max": {
+        "factor": 15.3,
+        "resting_days": 14,
+        "resting_min_days": 7,
+        "typical_error": 6.7,
+        "norm": "friend_2022_treadmill",
+        "group": null,
+        "levels": null
       }
     },
     "synthetic_fixture": true,
@@ -471,7 +495,8 @@
     "server": {
       "version": "0.2.0",
       "revision": "synthetic",
-      "profile_id": "ghoops-fixture-profile"
+      "profile_id": "ghoops-fixture-profile",
+      "host_name": "Studio"
     },
     "edit_limits": {
       "sleep_min_minutes": 60,
@@ -484,13 +509,73 @@
       "active_max_minutes": 720,
       "heart_rate_span_max_minutes": 1080,
       "rpe_scale": "cr10"
+    },
+    "profile": {
+      "confirmed_at": null,
+      "sex": {
+        "value": null,
+        "source": "default",
+        "options": [
+          "female",
+          "male",
+          "not_stated"
+        ]
+      },
+      "trimp_profile": {
+        "value": "banister_b192",
+        "from": "default",
+        "fallback": "banister_b192",
+        "default": "banister_b192",
+        "options": [
+          {
+            "id": "banister_b192",
+            "population": "male"
+          },
+          {
+            "id": "banister_b167",
+            "population": "female"
+          }
+        ]
+      },
+      "birth_year": {
+        "value": null,
+        "source": "default",
+        "min": 1926,
+        "max": 2013
+      },
+      "fitbit_age": 31,
+      "age": {
+        "value": 31,
+        "source": "fitbit_profile"
+      },
+      "max_hr_override_bpm": {
+        "value": null,
+        "source": "default",
+        "min": 120,
+        "max": 230
+      },
+      "max_hr": {
+        "value": 186,
+        "source": "age_predicted_profile"
+      },
+      "max_hr_estimate": {
+        "value": 186,
+        "source": "age_predicted_profile"
+      },
+      "sleep_base_need_minutes": {
+        "value": 450,
+        "source": "default",
+        "min": 360,
+        "max": 600,
+        "default": 450
+      }
     }
   },
   "day": {
     "schema_version": 3,
     "kind": "day",
     "source": "google_health_v4",
-    "score_version": "3.1.0",
+    "score_version": "3.4.0",
     "generated_at": "2026-03-12T20:30:00Z",
     "timezone": "Europe/London",
     "score_config": {
@@ -499,7 +584,9 @@
       "trimp_profile": "banister_b192",
       "sport_aliases": {},
       "strain_intent": "maintain",
-      "wake_target": null
+      "wake_target": null,
+      "sex": null,
+      "birth_year": null
     },
     "score_constants": {
       "recovery": {
@@ -543,7 +630,8 @@
           "medium": 0.5,
           "high": 0.8
         },
-        "peak_minute_rank": 2
+        "peak_minute_rank": 2,
+        "below_floor_factor": 0.15
       },
       "strain_target": {
         "load": {
@@ -616,6 +704,15 @@
       },
       "comparison": {
         "steady_sd": 0.5
+      },
+      "vo2_max": {
+        "factor": 15.3,
+        "resting_days": 14,
+        "resting_min_days": 7,
+        "typical_error": 6.7,
+        "norm": "friend_2022_treadmill",
+        "group": null,
+        "levels": null
       }
     },
     "synthetic_fixture": true,
@@ -704,12 +801,12 @@
       }
     },
     "strain": {
-      "value": 8.1,
+      "value": 8.7,
       "band": "light",
       "status": "in_progress",
       "reason": null,
       "confidence": "high",
-      "trimp": 41.9,
+      "trimp": 48,
       "hr_coverage": 1,
       "covered_minutes": 796,
       "expected_minutes": 796,
@@ -737,8 +834,8 @@
       "status": "ok",
       "reason": null,
       "basis": "recovery",
-      "chronic_trimp": 104.6,
-      "acute_trimp": 96.3
+      "chronic_trimp": 112.3,
+      "acute_trimp": 104.3
     },
     "sleep": {
       "stage_typical": {
@@ -798,13 +895,13 @@
       "asleep_minutes": 438,
       "time_in_bed_minutes": 458,
       "need": {
-        "total_minutes": 450,
+        "total_minutes": 451,
         "baseline_minutes": 450,
-        "strain_extra_minutes": 12,
+        "strain_extra_minutes": 13,
         "debt_minutes": 63,
         "debt_extra_minutes": 16,
         "nap_credit_minutes": 28,
-        "previous_cycle_strain": 12.9,
+        "previous_cycle_strain": 13.2,
         "debt_nights_used": 3
       },
       "efficiency_pct": 96,
@@ -883,7 +980,7 @@
         "strain_extra_minutes": 0,
         "debt_extra_minutes": 17,
         "nap_credit_minutes": 0,
-        "cycle_strain": 8.1,
+        "cycle_strain": 8.7,
         "debt_nights_used": 3
       },
       "wake_target": "2026-03-13T07:07:00Z",
@@ -940,6 +1037,15 @@
           "baseline_values": 28,
           "position": "above"
         },
+        "resting_hr": {
+          "value": 54,
+          "unit": "bpm",
+          "status": "available",
+          "range_low": 53,
+          "range_high": 58,
+          "baseline_values": 28,
+          "position": "within"
+        },
         "skin_temp_deviation": {
           "value": 0.2,
           "unit": "celsius_deviation",
@@ -968,7 +1074,7 @@
         "respiratory_rate"
       ],
       "persistent": [],
-      "metrics_with_range": 5,
+      "metrics_with_range": 6,
       "values_needed": 7,
       "monitor_state": "outside",
       "hrv_trend": {
@@ -1075,8 +1181,8 @@
         "end": "2026-03-12T13:04:00Z",
         "elapsed_minutes": 33,
         "active_minutes": 33,
-        "strain": 0,
-        "trimp": 0,
+        "strain": 0.1,
+        "trimp": 0.3,
         "hr_coverage": 1,
         "confidence": "high",
         "avg_hr_bpm": 64,
@@ -1105,13 +1211,24 @@
     ],
     "strength_minutes": 0,
     "vo2_max": {
-      "value": null,
+      "value": 52.7,
       "unit": "ml_per_kg_min",
-      "date": null,
+      "date": "2026-03-12",
       "cardio_fitness_level": null,
-      "estimated": null,
-      "status": "missing",
-      "reason": "no_data"
+      "estimated": true,
+      "status": "available",
+      "reason": null,
+      "source": "ghoops_estimate",
+      "level": null,
+      "level_reason": "sex_unset",
+      "to_next_level": null,
+      "resting_days": 14,
+      "estimate": {
+        "value": 52.7,
+        "resting_hr_bpm": 54,
+        "max_hr_bpm": 186,
+        "max_hr_source": "age_predicted_profile"
+      }
     },
     "health_flags": [],
     "comparison": {
@@ -1165,6 +1282,12 @@
         "non_rem_hr_bpm": {
           "mean": 54.3,
           "available_days": 28,
+          "steady": 1,
+          "scale": "linear"
+        },
+        "resting_hr_bpm": {
+          "mean": 55.8,
+          "available_days": 30,
           "steady": 1,
           "scale": "linear"
         },
@@ -1223,7 +1346,7 @@
     "schema_version": 3,
     "kind": "sleep",
     "source": "google_health_v4",
-    "score_version": "3.1.0",
+    "score_version": "3.4.0",
     "generated_at": "2026-03-12T20:30:00Z",
     "timezone": "Europe/London",
     "score_config": {
@@ -1232,7 +1355,9 @@
       "trimp_profile": "banister_b192",
       "sport_aliases": {},
       "strain_intent": "maintain",
-      "wake_target": null
+      "wake_target": null,
+      "sex": null,
+      "birth_year": null
     },
     "score_constants": {
       "recovery": {
@@ -1276,7 +1401,8 @@
           "medium": 0.5,
           "high": 0.8
         },
-        "peak_minute_rank": 2
+        "peak_minute_rank": 2,
+        "below_floor_factor": 0.15
       },
       "strain_target": {
         "load": {
@@ -1349,6 +1475,15 @@
       },
       "comparison": {
         "steady_sd": 0.5
+      },
+      "vo2_max": {
+        "factor": 15.3,
+        "resting_days": 14,
+        "resting_min_days": 7,
+        "typical_error": 6.7,
+        "norm": "friend_2022_treadmill",
+        "group": null,
+        "levels": null
       }
     },
     "synthetic_fixture": true,
@@ -1420,13 +1555,13 @@
     "asleep_minutes": 438,
     "time_in_bed_minutes": 458,
     "need": {
-      "total_minutes": 450,
+      "total_minutes": 451,
       "baseline_minutes": 450,
-      "strain_extra_minutes": 12,
+      "strain_extra_minutes": 13,
       "debt_minutes": 63,
       "debt_extra_minutes": 16,
       "nap_credit_minutes": 28,
-      "previous_cycle_strain": 12.9,
+      "previous_cycle_strain": 13.2,
       "debt_nights_used": 3
     },
     "efficiency_pct": 96,
@@ -2261,7 +2396,7 @@
     "schema_version": 3,
     "kind": "days",
     "source": "google_health_v4",
-    "score_version": "3.1.0",
+    "score_version": "3.4.0",
     "generated_at": "2026-03-12T20:30:00Z",
     "timezone": "Europe/London",
     "score_config": {
@@ -2270,7 +2405,9 @@
       "trimp_profile": "banister_b192",
       "sport_aliases": {},
       "strain_intent": "maintain",
-      "wake_target": null
+      "wake_target": null,
+      "sex": null,
+      "birth_year": null
     },
     "score_constants": {
       "recovery": {
@@ -2314,7 +2451,8 @@
           "medium": 0.5,
           "high": 0.8
         },
-        "peak_minute_rank": 2
+        "peak_minute_rank": 2,
+        "below_floor_factor": 0.15
       },
       "strain_target": {
         "load": {
@@ -2387,6 +2525,15 @@
       },
       "comparison": {
         "steady_sd": 0.5
+      },
+      "vo2_max": {
+        "factor": 15.3,
+        "resting_days": 14,
+        "resting_min_days": 7,
+        "typical_error": 6.7,
+        "norm": "friend_2022_treadmill",
+        "group": null,
+        "levels": null
       }
     },
     "synthetic_fixture": true,
@@ -2426,6 +2573,8 @@
         "hrv_rmssd_ms": 52.4,
         "resting_hr_bpm": 58,
         "non_rem_hr_bpm": 56,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.8,
         "spo2_pct": 95.6,
         "skin_temp_deviation_c": -0.14,
@@ -2464,6 +2613,8 @@
         "hrv_rmssd_ms": 48.4,
         "resting_hr_bpm": 56,
         "non_rem_hr_bpm": 54,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.4,
         "spo2_pct": 96.2,
         "skin_temp_deviation_c": -0.06,
@@ -2502,6 +2653,8 @@
         "hrv_rmssd_ms": 51.9,
         "resting_hr_bpm": 55,
         "non_rem_hr_bpm": 53,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.2,
         "spo2_pct": 96.6,
         "skin_temp_deviation_c": 0.06,
@@ -2540,6 +2693,8 @@
         "hrv_rmssd_ms": 58.5,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": 52,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.5,
         "spo2_pct": 96.5,
         "skin_temp_deviation_c": 0.14,
@@ -2578,6 +2733,8 @@
         "hrv_rmssd_ms": 58,
         "resting_hr_bpm": 55,
         "non_rem_hr_bpm": 53,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.9,
         "spo2_pct": 95.9,
         "skin_temp_deviation_c": 0.14,
@@ -2616,6 +2773,8 @@
         "hrv_rmssd_ms": 49.3,
         "resting_hr_bpm": 57,
         "non_rem_hr_bpm": 55,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 15,
         "spo2_pct": 95.5,
         "skin_temp_deviation_c": 0.05,
@@ -2654,6 +2813,8 @@
         "hrv_rmssd_ms": 43.2,
         "resting_hr_bpm": 58,
         "non_rem_hr_bpm": 56,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.7,
         "spo2_pct": 95.5,
         "skin_temp_deviation_c": -0.07,
@@ -2692,6 +2853,8 @@
         "hrv_rmssd_ms": 47.2,
         "resting_hr_bpm": 58,
         "non_rem_hr_bpm": 56,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.3,
         "spo2_pct": 96,
         "skin_temp_deviation_c": -0.14,
@@ -2730,6 +2893,8 @@
         "hrv_rmssd_ms": 55.4,
         "resting_hr_bpm": 56,
         "non_rem_hr_bpm": 54,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.2,
         "spo2_pct": 96.5,
         "skin_temp_deviation_c": -0.13,
@@ -2768,6 +2933,8 @@
         "hrv_rmssd_ms": 57,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": 52,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.6,
         "spo2_pct": 96.5,
         "skin_temp_deviation_c": -0.04,
@@ -2806,6 +2973,8 @@
         "hrv_rmssd_ms": 51.7,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": 52,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 15,
         "spo2_pct": 96.1,
         "skin_temp_deviation_c": 0.07,
@@ -2844,6 +3013,8 @@
         "hrv_rmssd_ms": 49.1,
         "resting_hr_bpm": 55,
         "non_rem_hr_bpm": 53,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.9,
         "spo2_pct": 95.5,
         "skin_temp_deviation_c": 0.14,
@@ -2882,6 +3053,8 @@
         "hrv_rmssd_ms": 53.7,
         "resting_hr_bpm": 57,
         "non_rem_hr_bpm": 55,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.5,
         "spo2_pct": 95.4,
         "skin_temp_deviation_c": 0.13,
@@ -2920,6 +3093,8 @@
         "hrv_rmssd_ms": 58.2,
         "resting_hr_bpm": 58,
         "non_rem_hr_bpm": 56,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.2,
         "spo2_pct": 95.8,
         "skin_temp_deviation_c": 0.03,
@@ -2958,6 +3133,8 @@
         "hrv_rmssd_ms": 54.2,
         "resting_hr_bpm": 58,
         "non_rem_hr_bpm": 56,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.3,
         "spo2_pct": 96.4,
         "skin_temp_deviation_c": -0.08,
@@ -2996,6 +3173,8 @@
         "hrv_rmssd_ms": 45.6,
         "resting_hr_bpm": 56,
         "non_rem_hr_bpm": 54,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.7,
         "spo2_pct": 96.6,
         "skin_temp_deviation_c": -0.15,
@@ -3034,6 +3213,8 @@
         "hrv_rmssd_ms": 43.6,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": 52,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 15,
         "spo2_pct": 96.3,
         "skin_temp_deviation_c": -0.12,
@@ -3072,6 +3253,8 @@
         "hrv_rmssd_ms": null,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": null,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": null,
         "spo2_pct": null,
         "skin_temp_deviation_c": null,
@@ -3110,6 +3293,8 @@
         "hrv_rmssd_ms": 58.4,
         "resting_hr_bpm": 55,
         "non_rem_hr_bpm": 53,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.4,
         "spo2_pct": 95.4,
         "skin_temp_deviation_c": 0.09,
@@ -3148,6 +3333,8 @@
         "hrv_rmssd_ms": 56.8,
         "resting_hr_bpm": 57,
         "non_rem_hr_bpm": 55,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.2,
         "spo2_pct": 95.7,
         "skin_temp_deviation_c": 0.15,
@@ -3186,6 +3373,8 @@
         "hrv_rmssd_ms": 50.4,
         "resting_hr_bpm": 58,
         "non_rem_hr_bpm": 56,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.4,
         "spo2_pct": 96.2,
         "skin_temp_deviation_c": 0.12,
@@ -3224,6 +3413,8 @@
         "hrv_rmssd_ms": 49.4,
         "resting_hr_bpm": 58,
         "non_rem_hr_bpm": 56,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.8,
         "spo2_pct": 96.6,
         "skin_temp_deviation_c": 0.02,
@@ -3262,6 +3453,8 @@
         "hrv_rmssd_ms": 54.5,
         "resting_hr_bpm": 56,
         "non_rem_hr_bpm": 54,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 15,
         "spo2_pct": 96.4,
         "skin_temp_deviation_c": -0.09,
@@ -3285,7 +3478,7 @@
         "recovery_status": "ok",
         "recovery_reason": null,
         "recovery_calibrating": false,
-        "strain": 0,
+        "strain": 0.2,
         "strain_band": "light",
         "strain_status": "ok",
         "strain_confidence": "low",
@@ -3300,6 +3493,8 @@
         "hrv_rmssd_ms": 56.5,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": 52,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.7,
         "spo2_pct": 95.8,
         "skin_temp_deviation_c": -0.15,
@@ -3323,7 +3518,7 @@
         "recovery_status": "unavailable",
         "recovery_reason": "no_sleep",
         "recovery_calibrating": false,
-        "strain": 12.1,
+        "strain": 12.5,
         "strain_band": "moderate",
         "strain_status": "ok",
         "strain_confidence": "high",
@@ -3338,6 +3533,8 @@
         "hrv_rmssd_ms": null,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": null,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": null,
         "spo2_pct": null,
         "skin_temp_deviation_c": null,
@@ -3361,7 +3558,7 @@
         "recovery_status": "ok",
         "recovery_reason": null,
         "recovery_calibrating": false,
-        "strain": 0,
+        "strain": 3,
         "strain_band": "light",
         "strain_status": "ok",
         "strain_confidence": "high",
@@ -3370,12 +3567,14 @@
         "sleep_performance_band": "high",
         "sleep_sufficiency": 92,
         "asleep_minutes": 421,
-        "sleep_need_minutes": 458,
+        "sleep_need_minutes": 460,
         "time_in_bed_minutes": 457,
         "efficiency_pct": 92,
         "hrv_rmssd_ms": 43.9,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": 53,
+        "vo2_max": 50.8,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.2,
         "spo2_pct": 95.5,
         "skin_temp_deviation_c": -0.01,
@@ -3399,7 +3598,7 @@
         "recovery_status": "ok",
         "recovery_reason": null,
         "recovery_calibrating": false,
-        "strain": 0,
+        "strain": 3,
         "strain_band": "light",
         "strain_status": "ok",
         "strain_confidence": "high",
@@ -3414,6 +3613,8 @@
         "hrv_rmssd_ms": 46.4,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": 55,
+        "vo2_max": 51.3,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.5,
         "spo2_pct": 96.1,
         "skin_temp_deviation_c": 0.1,
@@ -3437,7 +3638,7 @@
         "recovery_status": "ok",
         "recovery_reason": null,
         "recovery_calibrating": false,
-        "strain": 14.1,
+        "strain": 14.3,
         "strain_band": "strenuous",
         "strain_status": "ok",
         "strain_confidence": "high",
@@ -3452,6 +3653,8 @@
         "hrv_rmssd_ms": 55.6,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": 56,
+        "vo2_max": 52.2,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 14.9,
         "spo2_pct": 96.5,
         "skin_temp_deviation_c": 0.15,
@@ -3475,7 +3678,7 @@
         "recovery_status": "ok",
         "recovery_reason": null,
         "recovery_calibrating": false,
-        "strain": 12.9,
+        "strain": 13.2,
         "strain_band": "moderate",
         "strain_status": "ok",
         "strain_confidence": "high",
@@ -3484,12 +3687,14 @@
         "sleep_performance_band": "high",
         "sleep_sufficiency": 88,
         "asleep_minutes": 427,
-        "sleep_need_minutes": 483,
+        "sleep_need_minutes": 484,
         "time_in_bed_minutes": 458,
         "efficiency_pct": 93,
         "hrv_rmssd_ms": 60.1,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": 56,
+        "vo2_max": 52.7,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 15,
         "spo2_pct": 96.5,
         "skin_temp_deviation_c": 0.11,
@@ -3513,7 +3718,7 @@
         "recovery_status": "ok",
         "recovery_reason": null,
         "recovery_calibrating": false,
-        "strain": 8.1,
+        "strain": 8.7,
         "strain_band": "light",
         "strain_status": "in_progress",
         "strain_confidence": "high",
@@ -3522,12 +3727,14 @@
         "sleep_performance_band": "high",
         "sleep_sufficiency": 97,
         "asleep_minutes": 438,
-        "sleep_need_minutes": 450,
+        "sleep_need_minutes": 451,
         "time_in_bed_minutes": 458,
         "efficiency_pct": 96,
         "hrv_rmssd_ms": 56,
         "resting_hr_bpm": 54,
         "non_rem_hr_bpm": 54,
+        "vo2_max": 52.7,
+        "vo2_max_source": "ghoops_estimate",
         "respiratory_rate_bpm": 15.2,
         "spo2_pct": 96.4,
         "skin_temp_deviation_c": 0.15,
@@ -3582,9 +3789,9 @@
         "available_days": 2
       },
       "strain": {
-        "mean": 6.7,
-        "min": 0,
-        "max": 14.1,
+        "mean": 7.8,
+        "min": 0.2,
+        "max": 14.3,
         "available_days": 7
       }
     }
@@ -3593,7 +3800,7 @@
     "schema_version": 3,
     "kind": "workouts",
     "source": "google_health_v4",
-    "score_version": "3.1.0",
+    "score_version": "3.4.0",
     "generated_at": "2026-03-12T20:30:00Z",
     "timezone": "Europe/London",
     "score_config": {
@@ -3602,7 +3809,9 @@
       "trimp_profile": "banister_b192",
       "sport_aliases": {},
       "strain_intent": "maintain",
-      "wake_target": null
+      "wake_target": null,
+      "sex": null,
+      "birth_year": null
     },
     "score_constants": {
       "recovery": {
@@ -3646,7 +3855,8 @@
           "medium": 0.5,
           "high": 0.8
         },
-        "peak_minute_rank": 2
+        "peak_minute_rank": 2,
+        "below_floor_factor": 0.15
       },
       "strain_target": {
         "load": {
@@ -3719,6 +3929,15 @@
       },
       "comparison": {
         "steady_sd": 0.5
+      },
+      "vo2_max": {
+        "factor": 15.3,
+        "resting_days": 14,
+        "resting_min_days": 7,
+        "typical_error": 6.7,
+        "norm": "friend_2022_treadmill",
+        "group": null,
+        "levels": null
       }
     },
     "synthetic_fixture": true,
@@ -4985,8 +5204,8 @@
         "end": "2026-03-12T13:04:00Z",
         "elapsed_minutes": 33,
         "active_minutes": 33,
-        "strain": 0,
-        "trimp": 0,
+        "strain": 0.1,
+        "trimp": 0.3,
         "hr_coverage": 1,
         "confidence": "high",
         "avg_hr_bpm": 64,
@@ -5152,7 +5371,7 @@
     "schema_version": 3,
     "kind": "journal",
     "source": "google_health_v4",
-    "score_version": "3.1.0",
+    "score_version": "3.4.0",
     "generated_at": "2026-03-12T20:30:00Z",
     "timezone": "Europe/London",
     "synthetic_fixture": true,

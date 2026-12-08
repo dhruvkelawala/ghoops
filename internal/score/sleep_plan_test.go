@@ -86,8 +86,8 @@ func TestSleepPlanCycleNapAndMissingStrain(t *testing.T) {
 			state.Records = append(state.Records, planNap(t, tc.start, tc.end, 40))
 			e := engine(t, state, "2026-03-10T14:30:00Z", config.Defaults())
 			plan := e.SleepPlan("2026-03-10")
-			if plan.Parts.NapCredit != tc.credit || plan.Need != 483-tc.credit {
-				t.Fatalf("nap credit/need = %d/%d, want %d/%d", plan.Parts.NapCredit, plan.Need, tc.credit, 483-tc.credit)
+			if plan.Parts.NapCredit != tc.credit || plan.Need != 484-tc.credit {
+				t.Fatalf("nap credit/need = %d/%d, want %d/%d", plan.Parts.NapCredit, plan.Need, tc.credit, 484-tc.credit)
 			}
 			if e.SleepPlan("2026-03-09") != nil || e.SleepPlan("2026-03-11") != nil {
 				t.Fatal("closed or not-started cycle has a plan")

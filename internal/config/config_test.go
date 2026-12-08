@@ -40,7 +40,7 @@ func TestConfigurationDefaultsValidationAndPrivatePersistence(t *testing.T) {
 		{"week_activity_minutes", "1", true}, {"week_activity_minutes", "1000", true}, {"week_strength_days", "1", true}, {"week_strength_days", "7", true},
 	} {
 		before, _ := os.ReadFile(f.Path)
-		v, err := f.Set(tc.key, tc.value)
+		v, err := f.Set(t.Context(), tc.key, tc.value, 2026)
 		if (err == nil) != tc.valid {
 			t.Fatal(tc, err)
 		}
@@ -57,7 +57,7 @@ func TestConfigurationDefaultsValidationAndPrivatePersistence(t *testing.T) {
 		}
 	}
 	for _, key := range []string{"max_hr_override_bpm", "sleep_base_need_minutes", "trimp_profile", "strain_intent", "wake_target", "week_sleep_minutes", "week_sleep_nights", "week_activity_minutes", "week_strength_days"} {
-		if _, err := f.Unset(key); err != nil {
+		if _, err := f.Unset(t.Context(), key); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -65,7 +65,7 @@ func TestConfigurationDefaultsValidationAndPrivatePersistence(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(v, config.Defaults()) {
 		t.Fatal("unset", v, err)
 	}
-	if _, err = f.Unset("unknown"); err == nil {
+	if _, err = f.Unset(t.Context(), "unknown"); err == nil {
 		t.Fatal("unknown unset accepted")
 	}
 	for path, mode := range map[string]os.FileMode{f.Path: 0600, filepath.Dir(f.Path): 0700} {
@@ -100,6 +100,47 @@ func TestConfigurationFixtureAndUnknownFileKey(t *testing.T) {
 	}
 }
 
+func TestHostNamePersistsOutsideScoreConfig(t *testing.T) {
+	f := config.File{Path: filepath.Join(testutil.Dir(t), "config.json")}
+	studio := "Studio"
+	for _, tc := range []struct {
+		label string
+		write func() (config.Values, error)
+		want  *string
+	}{
+		{"set", func() (config.Values, error) { return f.Set(t.Context(), "host_name", "  Studio  ", 2026) }, &studio},
+		{"set null", func() (config.Values, error) { return f.Set(t.Context(), "host_name", "null", 2026) }, nil},
+		{"set again", func() (config.Values, error) { return f.Set(t.Context(), "host_name", "Studio", 2026) }, &studio},
+		{"unset", func() (config.Values, error) { return f.Unset(t.Context(), "host_name") }, nil},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			written, err := tc.write()
+			if err != nil {
+				t.Fatal(err)
+			}
+			loaded, err := f.Load()
+			if err != nil || !reflect.DeepEqual(loaded, written) || !reflect.DeepEqual(loaded.HostName, tc.want) {
+				t.Fatal("host name did not round-trip")
+			}
+			if !reflect.DeepEqual(loaded.Score, config.Defaults().Score) {
+				t.Fatal("host name changed score settings")
+			}
+		})
+	}
+	for _, body := range []string{
+		`{"host_name":"` + strings.Repeat("é", 41) + `"}`,
+		`{"host_name":" Studio "}`,
+		"{\"host_name\":\"Stu\xffdio\"}",
+	} {
+		if err := os.WriteFile(f.Path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Load(); !errors.Is(err, config.ErrInvalid) {
+			t.Fatal("invalid host name accepted from config")
+		}
+	}
+}
+
 func TestSportAliasValidationPersistenceAndMissingUnset(t *testing.T) {
 	t.Setenv("HOME", testutil.Dir(t))
 	f := config.File{Path: filepath.Join(os.Getenv("HOME"), "config.json")}
@@ -109,7 +150,7 @@ func TestSportAliasValidationPersistenceAndMissingUnset(t *testing.T) {
 		{"sport_alias.KICKBOXING", "unknown"}, {"sport_alias.KICKBOXING", "KICKBOXING"},
 	} {
 		before, _ := os.ReadFile(f.Path)
-		if _, err := f.Set(tc.key, tc.value); !errors.Is(err, config.ErrInvalid) {
+		if _, err := f.Set(t.Context(), tc.key, tc.value, 2026); !errors.Is(err, config.ErrInvalid) {
 			t.Fatalf("accepted %s", tc.key)
 		}
 		after, _ := os.ReadFile(f.Path)
@@ -117,13 +158,13 @@ func TestSportAliasValidationPersistenceAndMissingUnset(t *testing.T) {
 			t.Fatal("invalid alias wrote config")
 		}
 	}
-	if _, err := f.Unset("sport_alias.MISSING"); err != nil {
+	if _, err := f.Unset(t.Context(), "sport_alias.MISSING"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(f.Path); !os.IsNotExist(err) {
 		t.Fatal("missing unset wrote config")
 	}
-	v, err := f.Set("sport_alias.KICKBOXING", "BOXING")
+	v, err := f.Set(t.Context(), "sport_alias.KICKBOXING", "BOXING", 2026)
 	if err != nil || v.SportAliases["KICKBOXING"] != "BOXING" {
 		t.Fatal("set", err)
 	}
@@ -132,21 +173,21 @@ func TestSportAliasValidationPersistenceAndMissingUnset(t *testing.T) {
 		t.Fatal("load", err)
 	}
 	for i := 0; i < 19; i++ {
-		if _, err = f.Set(fmt.Sprintf("sport_alias.SOURCE_%d", i), "BOXING"); err != nil {
+		if _, err = f.Set(t.Context(), fmt.Sprintf("sport_alias.SOURCE_%d", i), "BOXING", 2026); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err = f.Set("sport_alias.OVER_LIMIT", "BOXING"); !errors.Is(err, config.ErrInvalid) {
+	if _, err = f.Set(t.Context(), "sport_alias.OVER_LIMIT", "BOXING", 2026); !errors.Is(err, config.ErrInvalid) {
 		t.Fatal("accepted 21 aliases")
 	}
-	if _, err = f.Set("sport_alias.KICKBOXING", "RUNNING"); err != nil {
+	if _, err = f.Set(t.Context(), "sport_alias.KICKBOXING", "RUNNING", 2026); err != nil {
 		t.Fatal("update at limit", err)
 	}
-	v, err = f.Unset("sport_alias.KICKBOXING")
+	v, err = f.Unset(t.Context(), "sport_alias.KICKBOXING")
 	if err != nil || len(v.SportAliases) != 19 {
 		t.Fatal("unset", err)
 	}
-	if _, err = f.Unset("sport_alias.bad"); !errors.Is(err, config.ErrInvalid) {
+	if _, err = f.Unset(t.Context(), "sport_alias.bad"); !errors.Is(err, config.ErrInvalid) {
 		t.Fatal("accepted invalid unset")
 	}
 }
@@ -173,7 +214,7 @@ func TestConfigurationIgnoresRetiredSleepMode(t *testing.T) {
 	if err != nil || cfg.SleepBaseNeed != 480 {
 		t.Fatal("legacy config failed to load", err)
 	}
-	if _, err := f.Set("wake_target", "07:00"); err != nil {
+	if _, err := f.Set(t.Context(), "wake_target", "07:00", 2026); err != nil {
 		t.Fatal(err)
 	}
 	updated, err := os.ReadFile(f.Path)

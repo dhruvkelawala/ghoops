@@ -13,9 +13,19 @@ struct GoopMoreScreen: View {
             VStack(spacing: 0) {
                 GoopDetailHeader(title: "MORE")
                 VStack(spacing: 0) {
-                    section("MAC") {
-                        GoopRow("PAIRED MAC", value: model.pairedMac?.name ?? "—")
+                    section("HOST") {
+                        GoopRow("NAME") {
+                            Text(model.hostName.name ?? "—").goop(.bodySmall).foregroundStyle(Goop.Color.textSoft)
+                                .lineLimit(1).truncationMode(.tail).accessibilityIdentifier("host-name-value")
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Name, \(model.hostName.name ?? "unknown")")
+                        .accessibilityIdentifier("host-name")
                         GoopRow("ADDRESS", value: model.pairedAddress ?? "—").textSelection(.enabled)
+                        if let snapshot = model.cached?.snapshot {
+                            GoopRow("TIME ZONE", value: snapshot.timezone)
+                                .accessibilityElement(children: .combine).accessibilityIdentifier("host-timezone")
+                        }
                         GoopRow("LAST FETCH", value: model.cached.map { Format.relative($0.meta.fetchedAt, now: model.now) } ?? "never")
                         Button {
                             Task { testing = true; connection = await model.testConnection(); testing = false }
@@ -34,10 +44,14 @@ struct GoopMoreScreen: View {
                                 GoopRow("UNSENT ACTIVITIES", value: "\(model.activity.held.count)", disclosure: .push)
                             }.accessibilityIdentifier("unsent-row")
                         }
+                        if let snapshot = model.cached?.snapshot,
+                           let caution = ReportingZone(snapshot.timezone).caution(providerZone: snapshot.status.providerTimezone, host: model.hostName) {
+                            warning(caution).accessibilityIdentifier("host-timezone-caution")
+                        }
                     }
                     if let status = model.cached?.snapshot.status {
                         section("BAND") {
-                            if status.device.status == "scope_missing" { warning("Band details need permission: run ghoops auth login on your Mac") }
+                            if status.device.status == "scope_missing" { warning("Band details need permission: run ghoops auth login on \(model.hostName.phrase)") }
                             else {
                                 GoopRow("NAME", value: status.device.name ?? "Unavailable")
                                 GoopRow("BATTERY", value: status.device.batteryLevel.map { "\($0)% · \(status.device.batteryStatus ?? "—")" } ?? "—")
@@ -49,17 +63,31 @@ struct GoopMoreScreen: View {
                             GoopRow("STATUS", value: status.freshness.lastCollectStatus)
                             GoopRow("SCHEDULE", value: status.collector.scheduleInstalled ? "Installed" : "Not installed")
                             GoopRow("CALIBRATION", value: status.calibration.status.capitalized)
-                            if !status.auth.missingScopes.isEmpty { warning("Run ghoops auth login on your Mac to grant: " + status.auth.missingScopes.map(scope).joined(separator: ", ")) }
+                            if !status.auth.missingScopes.isEmpty { warning("Run ghoops auth login on \(model.hostName.phrase) to grant: " + status.auth.missingScopes.map(scope).joined(separator: ", ")) }
+                        }
+                        if let profile = model.profile {
+                            section("YOU") {
+                                Button { model.profilePresented = true } label: {
+                                    GoopRow("PROFILE", note: ProfileText.moreSummary(profile), disclosure: .push) { EmptyView() }
+                                }
+                                .accessibilityLabel("Profile").accessibilityValue(ProfileText.moreSummary(profile))
+                                .accessibilityIdentifier("profile-row")
+                                if let note = ProfileText.moreCaption(profile, host: model.hostName) {
+                                    caption(note).accessibilityIdentifier("profile-caption")
+                                }
+                            }
                         }
                         section("SCORES") {
                             GoopRow("SCORE VERSION", value: status.scoreVersion ?? "—")
-                            GoopRow("MAX HR OVERRIDE", value: status.scoreConfig?.maxHrOverrideBpm.map { "\($0) bpm" } ?? "Default")
-                            GoopRow("SLEEP BASE NEED", value: GoopFormat.duration(status.scoreConfig?.sleepBaseNeedMinutes))
-                            GoopRow("TRIMP PROFILE", value: status.scoreConfig?.trimpProfile ?? "—")
+                            if model.profile == nil {
+                                GoopRow("MAX HR OVERRIDE", value: status.scoreConfig?.maxHrOverrideBpm.map { "\($0) bpm" } ?? "Default")
+                                GoopRow("SLEEP BASE NEED", value: GoopFormat.duration(status.scoreConfig?.sleepBaseNeedMinutes))
+                                GoopRow("TRIMP PROFILE", value: status.scoreConfig?.trimpProfile ?? "—")
+                            }
                             GoopRow("STRAIN INTENT", value: strainIntent(status.scoreConfig?.strainIntent))
                             GoopRow("WAKE TARGET", value: status.scoreConfig?.wakeTarget ?? "Usual time")
                             GoopRow("SLEEP SCORE", value: "Composite")
-                            caption("Change score settings with ghoops config set on your Mac")
+                            caption("Change score settings with ghoops config set on \(model.hostName.phrase)")
                         }
                     }
                     section("APPEARANCE") {
@@ -91,9 +119,23 @@ struct GoopMoreScreen: View {
                         .accessibilityValue(motion.title)
                         .accessibilityIdentifier("background-motion")
                     }
+                    section("REMINDERS") {
+                        switchRow("BEDTIME REMINDER", accessibilityLabel: "Bedtime reminder", identifier: "bedtime-reminder-switch", isOn: bedtimeSwitch)
+                        caption(BedtimeReminderText.caption(enabled: model.bedtime.enabled, notificationsDenied: model.bedtime.notificationsDenied,
+                                                            decision: BedtimeReminder.decision(plan: model.sleepPlan, now: model.isFixture ? model.now : .now),
+                                                            host: model.hostName))
+                            .accessibilityIdentifier("bedtime-reminder-caption")
+                        if model.bedtime.notificationsDenied {
+                            Button {
+                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+                            } label: {
+                                GoopRow("OPEN SETTINGS", value: "", disclosure: .push)
+                            }.accessibilityIdentifier("bedtime-open-settings")
+                        }
+                    }
                     section("ABOUT") {
                         GoopRow("VERSION", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
-                        caption(PairingCopy.backup)
+                        caption(PairingCopy.backup(host: model.hostName))
                         caption("ghoops is not a medical device.")
                     }
                     if model.errorContext == .unpair, let error = model.error { warning(error) }
@@ -110,7 +152,7 @@ struct GoopMoreScreen: View {
         }.contentMargins(.bottom, 84, for: .scrollContent)
             .goopInnerScene { Goop.Gradient.homeBackground.ignoresSafeArea() }.foregroundStyle(.white).buttonStyle(.plain)
             .accessibilityElement(children: .contain).accessibilityIdentifier("more-screen")
-            .alert(PairingCopy.unpairTitle, isPresented: $confirmUnpair) {
+            .alert(PairingCopy.unpairTitle(host: model.hostName), isPresented: $confirmUnpair) {
                 if model.activity.waitingForCurrentMac > 0 {
                     Button(PairingCopy.unpairKeep, role: .destructive) { Task { await model.unpair() } }
                     Button(PairingCopy.unpairDelete, role: .destructive) { Task { await model.unpair(deleteWorkouts: true) } }
@@ -121,6 +163,20 @@ struct GoopMoreScreen: View {
             } message: {
                 Text(model.unpairMessage)
             }
+    }
+    /// A phone display or notification choice: a `GoopRow` holding a system `Toggle` tinted `strain` (DESIGN.md, Toggles).
+    /// The whole row flips the switch, and VoiceOver reads it as one switch.
+    private func switchRow(_ title: String, accessibilityLabel: String, identifier: String, isOn: Binding<Bool>) -> some View {
+        GoopRow(title, alignment: .center) {
+            Toggle(accessibilityLabel, isOn: isOn).labelsHidden().tint(Goop.Color.strain)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { isOn.wrappedValue.toggle() }
+        .accessibilityRepresentation { Toggle(accessibilityLabel, isOn: isOn) }
+        .accessibilityIdentifier(identifier)
+    }
+    private var bedtimeSwitch: Binding<Bool> {
+        Binding(get: { model.bedtime.enabled }, set: { on in Task { await model.setBedtimeReminder(on) } })
     }
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {

@@ -15,4 +15,17 @@ public struct VO2Max: Codable, Sendable {
     public var estimated: Bool?
     public var status: MetricStatus
     public var reason: Reason?
+    public var source: String?
+    public var level: String?
+    public var levelReason: String?
+    public var toNextLevel: Double?
+    public var restingDays: Int?
+    public var estimate: VO2Estimate?
+}
+
+public struct VO2Estimate: Codable, Sendable {
+    public var value: Double
+    public var restingHrBpm: Double
+    public var maxHrBpm: Int
+    public var maxHrSource: String
 }

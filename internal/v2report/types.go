@@ -77,6 +77,8 @@ type DayRow struct {
 	HRV                 *float64 `json:"hrv_rmssd_ms"`
 	RHR                 *float64 `json:"resting_hr_bpm"`
 	NonREMHR            *int     `json:"non_rem_hr_bpm"`
+	VO2Max              *float64 `json:"vo2_max"`
+	VO2MaxSource        *string  `json:"vo2_max_source"`
 	RR                  *float64 `json:"respiratory_rate_bpm"`
 	SpO2                *float64 `json:"spo2_pct"`
 	Temperature         *float64 `json:"skin_temp_deviation_c"`
@@ -149,6 +151,7 @@ type Server struct {
 	Version   string  `json:"version"`
 	Revision  string  `json:"revision"`
 	ProfileID *string `json:"profile_id"`
+	HostName  *string `json:"host_name"`
 }
 type Status struct {
 	Envelope
@@ -163,6 +166,7 @@ type Status struct {
 	ProviderTimezone *string                 `json:"provider_timezone"`
 	Server           Server                  `json:"server"`
 	EditLimits       activities.Limits       `json:"edit_limits"`
+	Profile          *Profile                `json:"profile,omitempty"`
 }
 type Snapshot struct {
 	Envelope

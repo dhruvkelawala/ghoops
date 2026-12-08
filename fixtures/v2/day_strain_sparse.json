@@ -2,7 +2,7 @@
   "schema_version": 3,
   "kind": "day",
   "source": "google_health_v4",
-  "score_version": "3.1.0",
+  "score_version": "3.4.0",
   "generated_at": "2026-03-11T14:30:00Z",
   "timezone": "Europe/London",
   "score_config": {
@@ -11,7 +11,9 @@
     "trimp_profile": "banister_b192",
     "sport_aliases": {},
     "strain_intent": "maintain",
-    "wake_target": null
+    "wake_target": null,
+    "sex": null,
+    "birth_year": null
   },
   "score_constants": {
     "recovery": {
@@ -55,7 +57,8 @@
         "medium": 0.5,
         "high": 0.8
       },
-      "peak_minute_rank": 2
+      "peak_minute_rank": 2,
+      "below_floor_factor": 0.15
     },
     "strain_target": {
       "load": {
@@ -128,6 +131,15 @@
     },
     "comparison": {
       "steady_sd": 0.5
+    },
+    "vo2_max": {
+      "factor": 15.3,
+      "resting_days": 14,
+      "resting_min_days": 7,
+      "typical_error": 6.7,
+      "norm": "friend_2022_treadmill",
+      "group": null,
+      "levels": null
     }
   },
   "synthetic_fixture": true,
@@ -416,6 +428,15 @@
         "baseline_values": 28,
         "position": "above"
       },
+      "resting_hr": {
+        "value": 56,
+        "unit": "bpm",
+        "status": "available",
+        "range_low": 54,
+        "range_high": 59,
+        "baseline_values": 28,
+        "position": "within"
+      },
       "skin_temp_deviation": {
         "value": 0.2,
         "unit": "celsius_deviation",
@@ -444,7 +465,7 @@
       "respiratory_rate"
     ],
     "persistent": [],
-    "metrics_with_range": 5,
+    "metrics_with_range": 6,
     "values_needed": 7,
     "monitor_state": "outside",
     "hrv_trend": {
@@ -541,19 +562,30 @@
   ],
   "strength_minutes": 0,
   "vo2_max": {
-    "value": null,
+    "value": 51.1,
     "unit": "ml_per_kg_min",
-    "date": null,
+    "date": "2026-03-10",
     "cardio_fitness_level": null,
-    "estimated": null,
-    "status": "missing",
-    "reason": "no_data"
+    "estimated": true,
+    "status": "available",
+    "reason": null,
+    "source": "ghoops_estimate",
+    "level": null,
+    "level_reason": "sex_unset",
+    "to_next_level": null,
+    "resting_days": 14,
+    "estimate": {
+      "value": 51.1,
+      "resting_hr_bpm": 56,
+      "max_hr_bpm": 187,
+      "max_hr_source": "age_predicted_profile"
+    }
   },
   "health_flags": [
     {
       "code": "collector_stale",
       "severity": "attention",
-      "message": "The Mac has not collected new data recently."
+      "message": "ghoops has not collected new data recently."
     },
     {
       "code": "device_sync_stale",
@@ -612,6 +644,12 @@
       "non_rem_hr_bpm": {
         "mean": 54.3,
         "available_days": 28,
+        "steady": 1,
+        "scale": "linear"
+      },
+      "resting_hr_bpm": {
+        "mean": 56.2,
+        "available_days": 30,
         "steady": 1,
         "scale": "linear"
       },

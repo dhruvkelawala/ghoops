@@ -2,7 +2,7 @@
   "schema_version": 3,
   "kind": "brief",
   "source": "google_health_v4",
-  "score_version": "3.1.0",
+  "score_version": "3.4.0",
   "generated_at": "2026-03-10T14:30:00Z",
   "timezone": "Europe/London",
   "synthetic_fixture": true,
@@ -26,7 +26,7 @@
     "reason": null,
     "band": "moderate",
     "confidence": "high",
-    "value": 12.8,
+    "value": 13,
     "hr_coverage": 1
   },
   "strain_target": {
@@ -41,16 +41,16 @@
     "status": "ok",
     "reason": null,
     "band": "high",
-    "performance": 95,
+    "performance": 94,
     "asleep_minutes": 415,
-    "need_minutes": 443
+    "need_minutes": 444
   },
   "sleep_plan": {
     "status": "ok",
     "reason": null,
     "wake_source": "typical",
-    "need_minutes": 483,
-    "bedtime": "2026-03-10T22:25:00Z"
+    "need_minutes": 484,
+    "bedtime": "2026-03-10T22:24:00Z"
   },
   "trend": {
     "recovery": {
@@ -78,7 +78,7 @@
       "direction": "near",
       "days_7": 6,
       "days_30": 28,
-      "mean_7": 95.3,
+      "mean_7": 95.2,
       "mean_30": 94.9
     },
     "asleep_minutes": {

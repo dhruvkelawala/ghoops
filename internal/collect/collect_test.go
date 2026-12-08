@@ -80,6 +80,8 @@ func syntheticProvider(t *testing.T, failed string, code int, firstBatch int32) 
 				windows = append(windows, map[string]any{"startTime": at.Format(time.RFC3339), "endTime": at.Add(time.Minute).Format(time.RFC3339), "heartRate": map[string]int{"beatsPerMinuteMin": 60, "beatsPerMinuteAvg": 62, "beatsPerMinuteMax": 66}})
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"rollupDataPoints": windows})
+		case strings.HasSuffix(r.URL.Path, "/settings"):
+			fmt.Fprint(w, `{"timeZone":"Europe/London"}`)
 		case strings.HasSuffix(r.URL.Path, "/pairedDevices"):
 			fmt.Fprint(w, `{"pairedDevices":[{"deviceType":"TRACKER","lastSyncTime":"2026-03-10T14:08:00Z","macAddress":"synthetic-private-address"}]}`)
 		default:
@@ -131,7 +133,7 @@ func TestCollectStatusesRetainFailedCoreMinutesAndLimitConcurrency(t *testing.T)
 			if err := store.Save(previous, from); err != nil {
 				t.Fatal(err)
 			}
-			result, err := collect.Run(context.Background(), store, p.client, syntheticManager(t, store), collect.Options{From: from, Until: from.AddDate(0, 0, 1), Now: func() time.Time { return from.Add(15 * time.Hour) }})
+			result, err := collect.Run(context.Background(), store, p.client, syntheticManager(t, store), collect.Options{Range: &collect.DateRange{From: from.Format(time.DateOnly), To: from.Format(time.DateOnly)}, Now: func() time.Time { return from.Add(15 * time.Hour) }})
 			if (err != nil) != (tc.exit != 0) || result.Status != tc.status || result.CoreComplete != tc.core || len(result.Streams) != 17 || result.Requests != int(p.calls.Load()) {
 				t.Fatalf("unexpected run: %+v, %v", result, err)
 			}
@@ -159,23 +161,40 @@ func TestCollectStatusesRetainFailedCoreMinutesAndLimitConcurrency(t *testing.T)
 	}
 }
 
-func TestCollectLondonDSTDays(t *testing.T) {
-	loc, _ := time.LoadLocation("Europe/London")
+func TestCollectRollupBoundsAcrossClockChanges(t *testing.T) {
 	for _, tc := range []struct {
-		date    string
-		windows int
-	}{{"2026-03-29", 1380}, {"2026-10-25", 1500}} {
-		t.Run(tc.date, func(t *testing.T) {
+		zone, date, start, end string
+		windows                int
+	}{
+		{"Europe/London", "2026-03-29", "2026-03-29T00:00:00Z", "2026-03-29T23:00:00Z", 1380},
+		{"Europe/London", "2026-10-25", "2026-10-24T23:00:00Z", "2026-10-26T00:00:00Z", 1500},
+		{"Asia/Singapore", "2026-03-29", "2026-03-28T16:00:00Z", "2026-03-29T16:00:00Z", 1440},
+		{"Asia/Singapore", "2026-10-25", "2026-10-24T16:00:00Z", "2026-10-25T16:00:00Z", 1440},
+	} {
+		t.Run(tc.zone+"/"+tc.date, func(t *testing.T) {
 			p := syntheticProvider(t, "", 0, 0)
-			from, _ := time.ParseInLocation("2006-01-02", tc.date, loc)
+			from, until := instant(t, tc.start), instant(t, tc.end)
+			now := from.Add(12 * time.Hour)
 			store := store2.Store{Dir: testutil.Dir(t), Vault: &testutil.Vault{}}
-			result, err := collect.Run(context.Background(), store, p.client, syntheticManager(t, store), collect.Options{From: from, Until: from.AddDate(0, 0, 1), Now: func() time.Time { return from.Add(12 * time.Hour) }})
-			if err != nil || result.Status != "ok" {
+			state := store2.Empty()
+			state.Timezone = tc.zone
+			if err := store.Save(state, now); err != nil {
 				t.Fatal(err)
 			}
-			state, err := store.Load()
+			result, err := collect.Run(t.Context(), store, p.client, syntheticManager(t, store), collect.Options{
+				Range: &collect.DateRange{From: tc.date, To: tc.date},
+				Now:   func() time.Time { return now },
+			})
+			if err != nil || result.Status != "ok" {
+				t.Fatalf("collect status %s: %v", result.Status, err)
+			}
+			state, err = store.Load()
 			if err != nil || len(state.HRMinutes) != 1 || len(state.HRMinutes[0].Windows) != tc.windows {
-				t.Fatal("wrong London DST window count", err)
+				t.Fatal("wrong roll-up length", err)
+			}
+			samples := state.HRMinutes[0].Windows
+			if samples[0].Start != from.Unix() || samples[len(samples)-1].Start+60 != until.Unix() {
+				t.Fatal("roll-up request did not have the reporting day's UTC bounds")
 			}
 		})
 	}
@@ -235,7 +254,7 @@ func TestCollectionNameDoesNotReplaceRecordsOutsideRequestedDates(t *testing.T) 
 	if err := store.Save(previous, from); err != nil {
 		t.Fatal(err)
 	}
-	_, err := collect.Run(context.Background(), store, p.client, syntheticManager(t, store), collect.Options{From: from, Until: from.AddDate(0, 0, 1), Now: func() time.Time { return from.Add(15 * time.Hour) }})
+	_, err := collect.Run(context.Background(), store, p.client, syntheticManager(t, store), collect.Options{Range: &collect.DateRange{From: from.Format(time.DateOnly), To: from.Format(time.DateOnly)}, Now: func() time.Time { return from.Add(15 * time.Hour) }})
 	if err != nil {
 		t.Fatal(err)
 	}

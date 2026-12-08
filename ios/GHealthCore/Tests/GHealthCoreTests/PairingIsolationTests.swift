@@ -199,7 +199,7 @@ private func state(_ store: ActivityStore, _ id: String, now: Date) async throws
         #expect(try await state(store, second.id, now: now) == .uploaded)
     }
 
-    /// A5: a row written before this change has no Mac. It is never sent on its own; SEND TO and DISCARD are explicit.
+    /// A5: a row written before this change has no Mac. It is never sent on its own; SEND NOW and DISCARD are explicit.
     @Test func unknownOriginNeverSentAutomatically() async throws {
         macs.reset()
         let dir = isolationDirectory(); defer { try? FileManager.default.removeItem(at: dir) }

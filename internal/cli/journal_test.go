@@ -111,6 +111,18 @@ func TestJournalCommands(t *testing.T) {
 	if !strings.Contains(invoke(2, "behaviours", "set", "coffee"), "Invalid journal field: behaviours.") {
 		t.Fatal("unknown behaviour accepted")
 	}
+	tenWithCannabis := "alcohol,late_caffeine,late_meal,screen_in_bed,stress,sick,travel,sauna,cold_exposure,cannabis"
+	if err = json.Unmarshal([]byte(invoke(0, "behaviours", "set", tenWithCannabis)), &catalogue); err != nil || len(catalogue.Behaviours) != 11 {
+		t.Fatalf("behaviours set 10 with cannabis: len=%d err=%v", len(catalogue.Behaviours), err)
+	}
+	for _, row := range catalogue.Behaviours {
+		if row.Enabled != (row.Key != "melatonin") {
+			t.Fatalf("10 with cannabis %s: enabled=%v", row.Key, row.Enabled)
+		}
+	}
+	if !strings.Contains(invoke(2, "behaviours", "set", tenWithCannabis+",melatonin"), "Invalid journal field: behaviours.") {
+		t.Fatal("11 behaviours accepted")
+	}
 	invoke(2, "behaviours", "nonsense")
 	if err = json.Unmarshal([]byte(invoke(0, "behaviours", "reset")), &catalogue); err != nil {
 		t.Fatal(err)

@@ -112,8 +112,12 @@ func TestHTTPMatchesCLIBuilderAndProtectsTransport(t *testing.T) {
 	}
 	file := config.File{Path: filepath.Join(dir, "config.json")}
 	var logs bytes.Buffer
+	name := "Studio"
 	options := v2report.Options{Auth: v2report.Auth{Missing: []string{}}, Server: v2report.Server{Revision: "synthetic"}}
-	handler, err := serve.New(serve.Settings{Store: store, Config: file, Tokens: tokens, Options: func(context.Context) (v2report.Options, error) { return options, nil }, Now: func() time.Time { return now }, Log: &logs})
+	handler, err := serve.New(serve.Settings{
+		Store: store, Config: file, Tokens: tokens, Options: func(context.Context) (v2report.Options, error) { return options, nil },
+		Now: func() time.Time { return now }, Log: &logs, HostName: func(config.Values) *string { return &name },
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,6 +136,7 @@ func TestHTTPMatchesCLIBuilderAndProtectsTransport(t *testing.T) {
 	}
 	expectedOptions := options
 	expectedOptions.Server.ProfileID = profileID
+	expectedOptions.Server.HostName = &name
 	builder, err := v2report.New(state, now, config.Defaults(), expectedOptions)
 	if err != nil {
 		t.Fatal(err)
@@ -187,8 +192,27 @@ func TestHTTPMatchesCLIBuilderAndProtectsTransport(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct{ key, value string }{{"strain_intent", "restore"}, {"wake_target", "06:45"}} {
-		if _, err := file.Set(tc.key, tc.value); err != nil {
+		if _, err := file.Set(t.Context(), tc.key, tc.value, 2026); err != nil {
 			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct{ key, value string }{{"sex", "female"}, {"birth_year", "1991"}} {
+		if _, err := file.Set(t.Context(), tc.key, tc.value, 2026); err != nil {
+			t.Fatal(err)
+		}
+	}
+	status := request("GET", "/v2/status", token.Value)
+	var reported v2report.Status
+	if status.Code != 200 || json.Unmarshal(status.Body.Bytes(), &reported) != nil || reported.Profile == nil || reported.Profile.Sex.Value == nil || *reported.Profile.Sex.Value != "female" || reported.Profile.FitbitAge == nil || *reported.Profile.FitbitAge != 30 {
+		t.Fatal("status did not report the current profile")
+	}
+	brief := request("GET", "/v2/brief?include_values=true", token.Value)
+	if brief.Code != 200 {
+		t.Fatalf("brief: HTTP %d", brief.Code)
+	}
+	for _, field := range []string{`"sex"`, `"birth_year"`, `"fitbit_age"`} {
+		if strings.Contains(brief.Body.String(), field) || strings.Contains(logs.String(), field) {
+			t.Fatalf("profile field %s appeared in Brief or logs", field)
 		}
 	}
 	w := request("GET", "/v2/day?date=2026-03-10", token.Value)
@@ -197,7 +221,7 @@ func TestHTTPMatchesCLIBuilderAndProtectsTransport(t *testing.T) {
 		t.Fatal("server did not pick up config without restart", w.Code, w.Body.String())
 	}
 	for nights, want := range map[string]string{"4": "met", "6": "not_met"} {
-		if _, err := file.Set("week_sleep_nights", nights); err != nil {
+		if _, err := file.Set(t.Context(), "week_sleep_nights", nights, 2026); err != nil {
 			t.Fatal(err)
 		}
 		var week v2report.Week

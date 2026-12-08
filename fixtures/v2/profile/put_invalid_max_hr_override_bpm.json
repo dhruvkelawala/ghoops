@@ -1,0 +1,12 @@
+{
+  "sex": "female",
+  "birth_year": 1991,
+  "max_hr_override_bpm": 119,
+  "sleep_base_need_minutes": 480,
+  "sources": {
+    "sex": "apple_health",
+    "birth_year": "apple_health",
+    "max_hr_override_bpm": "default",
+    "sleep_base_need_minutes": "iphone"
+  }
+}

@@ -15,7 +15,7 @@ func liveContentStateProjectsTargetAndDecodesOlderStates(_ timestamp: String) th
     #expect(session.target?.cycleDate == "2026-03-10")
     let targeted = ActivityContentState(session: session, estimate: estimate, now: now)
     #expect(targeted.strainEstimate == 6.4 && targeted.avgHR == 146 && targeted.zone == 4)
-    #expect(targeted.dayStrain == 13.7 && targeted.targetLow == day.strainTarget?.low && targeted.targetHigh == day.strainTarget?.high && targeted.targetWithin == true)
+    #expect(targeted.dayStrain == 13.8 && targeted.targetLow == day.strainTarget?.low && targeted.targetHigh == day.strainTarget?.high && targeted.targetWithin == true)
     #expect(targeted != original)
     #expect(try JSONDecoder().decode(ActivityContentState.self, from: JSONEncoder().encode(targeted)) == targeted)
     var unavailable = estimate
@@ -38,28 +38,28 @@ func liveContentStateProjectsTargetAndDecodesOlderStates(_ timestamp: String) th
     #expect(day.strainTarget?.low == 13.7 && day.strainTarget?.high == 16.7)
     #expect(day.strainTarget?.intent == "maintain" && day.strainTarget?.position == "below")
     #expect(day.strainTarget?.basis == "recovery")
-    #expect(day.strainTarget?.chronicTrimp == 87.6 && day.strainTarget?.acuteTrimp == 87.6)
+    #expect(day.strainTarget?.chronicTrimp == 95.9 && day.strainTarget?.acuteTrimp == 95.9)
     let load = try #require(day.scoreConstants?.strainTarget?.load)
     #expect(load.chronicDays == 42 && load.acuteDays == 7 && load.minLoads == 28)
     #expect(load.recoveryGain == 0.5 && load.fatigueGain == 0.5)
-    let oldSnapshot: Snapshot = try fixture("preview/snapshot_fresh.json")
+    let oldSnapshot: Snapshot = try fixture("preview/snapshot_composite.json")
     let oldTarget = try #require(oldSnapshot.day.strainTarget)
     #expect(oldTarget.low == 13.3 && oldTarget.high == 16.3)
     #expect(oldTarget.basis == nil && oldTarget.chronicTrimp == nil && oldTarget.acuteTrimp == nil)
     #expect(oldSnapshot.day.scoreConstants?.strainTarget == nil)
-    #expect(day.sleepPlan?.needMinutes == 483 && day.sleepPlan?.goals.first?.inBedMinutes == 522)
+    #expect(day.sleepPlan?.needMinutes == 484 && day.sleepPlan?.goals.first?.inBedMinutes == 523)
     // Since 2.3.3 the Mac's efficiency already holds the time to fall asleep, so it sends no separate latency.
     let plan = try #require(day.sleepPlan)
     #expect(plan.latencyMinutesUsed == nil && SleepPlanText.awakeNote(plan) == "92.5% efficiency")
-    #expect(plan.goals.map { SleepPlanText.awakeMinutes(plan, goal: $0) } == [39, 33, 28])
-    #expect(day.sleepPlan?.needParts.cycleStrain == 12.8)
+    #expect(plan.goals.map { SleepPlanText.awakeMinutes(plan, goal: $0) } == [39, 34, 27])
+    #expect(day.sleepPlan?.needParts.cycleStrain == 13.0)
     let workouts: Workouts = try fixture("parity/workouts.json")
     let suggestion = try #require(workouts.workouts.first { $0.kind == "detected" }?.suggested)
     #expect(suggestion.exerciseType == "BOXING" && suggestion.displayName == "Boxing")
     #expect(suggestion.matches == 3 && suggestion.windowDays == 56)
     let brief: Brief = try fixture("brief_full_evening_values.json")
     #expect(brief.part == "evening" && brief.strainTarget?.low == 13.7)
-    #expect(brief.sleepPlan?.needMinutes == 483 && GoopFormat.time(brief.sleepPlan?.bedtime) == "22:25")
+    #expect(brief.sleepPlan?.needMinutes == 484 && GoopFormat.time(brief.sleepPlan?.bedtime) == "22:24")
     #expect(brief.trend?["hrv_rmssd_ms"]?.mean7 == 53.1 && brief.trend?["hrv_rmssd_ms"]?.days30 == 28)
     #expect(brief.review?.workouts == 1 && brief.review?.zones13Minutes == 27 && brief.review?.zones45Minutes == 33)
     let config: Config = try fixture("commands/config_show.json")
@@ -130,15 +130,16 @@ func liveContentStateProjectsTargetAndDecodesOlderStates(_ timestamp: String) th
     for goal in plan.goals { #expect(SleepPlanText.asleepMinutes(plan, goal: goal) + SleepPlanText.awakeMinutes(plan, goal: goal) == goal.inBedMinutes) }
     #expect(SleepPlanText.awakeNote(plan) == "92.5% efficiency · 6 min to fall asleep")
     #expect(SleepPlanText.wakeLabel(plan) == "WAKE · TYPICAL")
-    #expect(SleepPlanText.footnote(plan) == "Usual values come from your last 12 nights. Set a fixed wake time on your Mac with ghoops config.")
+    #expect(SleepPlanText.footnote(plan, host: HostName("Studio")) == "Usual values come from your last 12 nights. Set a fixed wake time on Studio with ghoops config.")
+    #expect(SleepPlanText.footnote(plan, host: .unknown).hasSuffix("Set a fixed wake time on your ghoops host with ghoops config."))
     #expect(SleepPlanText.goalAccessibility(plan.goals[0]) == "100 percent of need: 8 hours 48 minutes in bed, bed by 22:19")
     plan.latencyMinutesUsed = 0; plan.efficiencyPctUsed = 90
     #expect(SleepPlanText.awakeNote(plan) == "90% efficiency")
     plan.efficiencyPctUsed = nil
     #expect(SleepPlanText.awakeNote(plan) == nil)
     let configured = try #require((try fixture("day_full_config.json") as Day).sleepPlan)
-    #expect(SleepPlanText.wakeLabel(configured) == "WAKE · SET ON MAC")
-    #expect(SleepPlanText.footnote(configured).hasSuffix("The wake time is set on your Mac with ghoops config."))
+    #expect(SleepPlanText.wakeLabel(configured) == "WAKE · YOUR SETTING")
+    #expect(SleepPlanText.footnote(configured, host: HostName("Studio")).hasSuffix("The wake time is set on Studio with ghoops config."))
 }
 
 @Test func recoveryBreakdownAddsUpToTheScore() throws {
@@ -158,7 +159,8 @@ func liveContentStateProjectsTargetAndDecodesOlderStates(_ timestamp: String) th
     let older = RecoveryExplain.base(recovery)
     #expect(older.count == 4)
     #expect(older.prefix(3).allSatisfy { $0.value == "—" && $0.note?.contains("weight") == false })
-    #expect(older.last == BreakdownLine(id: "recovery-inputs", label: "HRV, non-REM heart rate and sleep", note: "Update ghoops on your Mac to see each part", value: "+75.5"))
+    #expect(older.last == BreakdownLine(id: "recovery-inputs", label: "HRV, non-REM heart rate and sleep", note: "Update ghoops on your ghoops host to see each part", value: "+75.5"))
+    #expect(RecoveryExplain.base(recovery, host: HostName("Studio")).last?.note == "Update ghoops on Studio to see each part")
     recovery.inputs.skinTempDeviationC = nil; recovery.components = nil
     #expect(RecoveryExplain.penalties(recovery)[1] == BreakdownLine(id: "recovery-skin", label: "Skin temperature", note: "Not available", value: "—"))
     #expect(RecoveryExplain.base(recovery).map(\.value) == ["—", "—", "—"])
@@ -213,6 +215,7 @@ private func recoveryPoints(_ recovery: Recovery) throws -> Double {
 
 @Test func strainSheetLabelsNameTheirSource() {
     #expect(StrainExplain.maxSource("age_predicted_profile") == "MAX · AGE-BASED")
+    #expect(StrainExplain.maxSource("age_predicted_birth_year") == "MAX · AGE-BASED")
     #expect(StrainExplain.maxSource(nil) == "MAX")
     #expect(StrainExplain.restingSource("daily_resting_heart_rate") == "RESTING · DAILY")
 }
@@ -278,12 +281,52 @@ private func recoveryPoints(_ recovery: Recovery) throws -> Double {
     let store = ActivityStore(directory: directory)
     try await store.saveSession(session, now: day.generatedAt)
     var restored = try #require(await store.restoreSession(now: day.generatedAt.addingTimeInterval(1)))
-    #expect(restored.target?.cycleDate == "2026-03-10" && restored.target?.baseTrimp == 124.1)
+    #expect(restored.target?.cycleDate == "2026-03-10" && restored.target?.baseTrimp == 129.0)
+    let restoredNote = ReportingZone(day.timezone).withValue { restored.target?.syncNote(sessionStart: restored.start) }
+    #expect(restoredNote == "From your band's last sync at 14:08")
     #expect(restored.target?.crossing == .fired && restored.target?.update(projected: 12) == false)
     session.target = nil
     let oldData = try JSONCoding.encoder().encode(session)
     #expect(!(String(decoding: oldData, as: UTF8.self).contains("target")))
     #expect(try JSONCoding.decoder().decode(ActivitySession.self, from: oldData).target == nil)
+}
+
+@Test func sessionTargetUsesTheEarlierBandSyncOrCoverageTime() throws {
+    var day: Day = try fixture("day_full.json")
+    let start = day.generatedAt
+    let earlier = start.addingTimeInterval(-120)
+    let later = start.addingTimeInterval(-60)
+    day.freshness.deviceSyncSource = "paired_devices"
+    for (sync, coverage) in [(later, earlier), (earlier, later), (earlier, nil)] {
+        day.freshness.deviceLastSyncAt = sync
+        day.strain.coverageUntil = coverage
+        #expect(SessionTarget.make(day: day, sessionStart: start)?.baseSyncedAt == earlier)
+    }
+    day.freshness.deviceSyncSource = "scope_missing"
+    day.strain.coverageUntil = earlier
+    #expect(SessionTarget.make(day: day, sessionStart: start)?.baseSyncedAt == nil)
+    day.freshness.deviceSyncSource = "paired_devices"
+    day.freshness.deviceLastSyncAt = nil
+    #expect(SessionTarget.make(day: day, sessionStart: start)?.baseSyncedAt == nil)
+}
+
+@Test func sessionTargetNotesFollowTheReportingZoneAndSupportOlderRecords() throws {
+    let clock = ISO8601DateFormatter()
+    let start = try #require(clock.date(from: "2026-06-22T23:30:00Z"))
+    let sync = try #require(clock.date(from: "2026-06-22T22:04:00Z"))
+    let encodedWithoutSync = Data(#"{"cycle_date":"2026-06-22","base_trimp":25,"low":13.7,"high":16.7,"crossing":"armed"}"#.utf8)
+    let previous = try JSONCoding.decoder().decode(SessionTarget.self, from: encodedWithoutSync)
+    #expect(previous.baseSyncedAt == nil)
+    #expect(previous.syncNote(sessionStart: start) == "From your band's last sync")
+    let target = SessionTarget(cycleDate: previous.cycleDate, baseTrimp: previous.baseTrimp,
+                               baseSyncedAt: sync, low: previous.low, high: previous.high)
+    ReportingZone("Europe/London").withValue {
+        #expect(target.syncNote(sessionStart: start) == "From your band's last sync, Mon 23:04")
+        #expect(target.syncNote(sessionStart: sync) == "From your band's last sync at 23:04")
+    }
+    ReportingZone("Asia/Singapore").withValue {
+        #expect(target.syncNote(sessionStart: start) == "From your band's last sync at 06:04")
+    }
 }
 
 #if DEBUG

@@ -8,9 +8,9 @@ struct HomeScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @AppStorage(GoopHomeStyle.preference) private var background = GoopHomeStyle.defaultStyle
+    @AppStorage(GoopHomeMotion.preference) private var motion = GoopHomeMotion.still
     @State private var activities = false
     @State private var pendingActivity: GoopActivity?
-    @State private var journalDefault: JournalText.HomeDay = .lastNight
     @State private var backdropState = GoopHomeBackdropState()
     @State private var dayContentTop: CGFloat = 0
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -26,7 +26,7 @@ struct HomeScreen: View {
     private var style: GoopHomeStyle { GoopHomeStyle.visible(background, contrast: contrast) }
     private var homeIsVisible: Bool {
         scenePhase == .active && model.tab == .home && model.homePath.isEmpty
-            && !activities && model.addDay == nil && !model.activity.pickerPresented && !model.activity.livePresented
+            && !activities && model.addDay == nil && model.journalSheetDate == nil && !model.activity.pickerPresented && !model.activity.livePresented
     }
 
     var body: some View {
@@ -39,8 +39,11 @@ struct HomeScreen: View {
                 let screen = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.screen
                 let size = screen?.bounds.size ?? CGSize(width: viewport.size.width, height: viewport.size.height + top + viewport.safeAreaInsets.bottom)
                 let day = GoopHomeBackgroundDay(model: model)
+                let breath = GoopHomeMotion.breathsPerMinute(motion, measured: day.breathingRate, homeVisible: homeIsVisible,
+                                                            reduceMotion: reduceMotion, lowPower: lowPower)
                 if model.cached == nil {
-                    let artwork = GoopHomeArtwork(style: style, day: day, screenSize: size, startingAbove: top, isHomeVisible: homeIsVisible)
+                    let artwork = GoopHomeArtwork(style: style, day: day, screenSize: size, startingAbove: top,
+                                                  isHomeVisible: homeIsVisible, breathsPerMinute: breath)
                     GoopNoDataState(classicBackground: false)
                         .background(alignment: .top) { artwork }
                         .background(artwork.top.ignoresSafeArea())
@@ -48,6 +51,7 @@ struct HomeScreen: View {
                     scroll(artwork: GoopHomeArtwork(style: style, day: day, screenSize: size,
                                                    startingAbove: top + GoopHomeHeader.rowHeight + GoopHomeHeader.topPadding,
                                                    isHomeVisible: homeIsVisible,
+                                                   breathsPerMinute: breath,
                                                    backdropState: backdropState))
                 }
             }
@@ -66,7 +70,8 @@ struct HomeScreen: View {
             artSize: rendered?.artSize ?? artwork.artSize,
             coordinateSpace: coordinateSpace,
             animates: !(reduceMotion || lowPower),
-            reduceTransparency: reducesTransparency
+            reduceTransparency: reducesTransparency,
+            breathsPerMinute: artwork.breathsPerMinute
         )
     }
 
@@ -80,7 +85,8 @@ struct HomeScreen: View {
                 GoopHomeHeader(date: model.selectedDate, defaultDate: model.defaultDate, oldestDate: model.oldestDate,
                                battery: model.cached.flatMap { BandBattery.visible($0.snapshot) },
                                avatarGround: artwork?.avatarGround, batteryGround: artwork?.batteryGround,
-                               select: { model.selectedDate = $0 }, more: { model.tab = .more })
+                               select: { model.selectedDate = $0 }, more: { model.tab = .more },
+                               journal: model.journal != nil ? { model.openJournal() } : nil)
                 Group {
                     if model.showsOldPairingLink {
                         OldPairingLinkBanner().padding(.horizontal, 16).padding(.top, 8)
@@ -96,7 +102,7 @@ struct HomeScreen: View {
                             GoopRollbackBanner(notice: notice).accessibilityIdentifier("change-rollback-banner-\(index)")
                         }
                         if waitingChanges > 0 {
-                            GoopBanner(text: ChangeTiming.waitingText(count: waitingChanges), symbol: "arrow.triangle.2.circlepath", symbolColor: Goop.Color.caution)
+                            GoopBanner(text: ChangeTiming.waitingText(count: waitingChanges, host: model.hostName), symbol: "arrow.triangle.2.circlepath", symbolColor: Goop.Color.caution)
                                 .accessibilityIdentifier("pending-changes-banner")
                         }
                         if model.activity.tooShort { GoopBanner(text: "Too short to save.").accessibilityIdentifier("activity-too-short") }
@@ -127,10 +133,8 @@ struct HomeScreen: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("today-screen").accessibilityLabel("ghoops")
         .refreshable { await model.refresh(); UIImpactFeedbackGenerator(style: .light).impactOccurred() }
         .task(id: "\(model.bundleRevision)-\(model.selectedDate)") { await model.loadDay(model.selectedDate) }
-        .onAppear(perform: chooseJournalDefault)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                chooseJournalDefault()
                 lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
             }
         }
@@ -158,17 +162,11 @@ struct HomeScreen: View {
         model.activityUndo != nil || !model.rollbacks.isEmpty || waitingChanges > 0 || model.activity.tooShort || model.activity.error != nil
     }
     private var waitingChanges: Int { model.pending.count { $0.state == .waiting && $0.kind != .journal } }
-    private var journalDay: Binding<JournalText.HomeDay> {
-        Binding(get: { model.journalDayChoice ?? journalDefault }, set: { model.journalDayChoice = $0 })
-    }
-    private func chooseJournalDefault() {
-        journalDefault = JournalText.homeDay(at: model.isFixture ? model.now : .now)
-    }
     @ViewBuilder private var dayContent: some View {
         switch model.bundles[model.selectedDate] {
         case .loaded(let bundle): content(bundle)
         case .failed:
-            GoopFullState(title: "Needs a connection to your Mac", text: "Days other than today load from your Mac.",
+            GoopFullState(title: "Needs a connection to \(model.hostName.phrase)", text: "Days other than today load from \(model.hostName.phrase).",
                           button: "BACK TO TODAY", groundsArtwork: style != .classic) { model.selectedDate = model.defaultDate }
                 .frame(minHeight: 500)
         case .loading, .none:
@@ -201,12 +199,7 @@ struct HomeScreen: View {
                 GoopMonitorCard(strain: bundle.day.strain, dimmed: model.valuesOpacity < 1) { model.push(.strain) }
             }.padding(.horizontal, 16).padding(.top, 22)
             heading("My Day", top: 37)
-            VStack(spacing: 12) {
-                if model.selectedDate == model.defaultDate, let journal = model.journal {
-                    JournalCard(journal: journal, day: journalDay, status: model.journalStatus(on:), tap: model.tapJournal(_:key:))
-                }
-                activitiesCard(bundle)
-            }.padding(.horizontal, 16).padding(.top, 18)
+            activitiesCard(bundle).padding(.horizontal, 16).padding(.top, 18)
             heading("My Dashboard", top: 34).padding(.bottom, 4)
             VStack(spacing: 10) {
                 tile(.hrv, value: bundle.day.vitals.metrics.hrvRmssd, day: bundle.day)
@@ -272,7 +265,7 @@ private struct GoopHomeBanners: View {
                     GoopBanner(text: "Updated \(Format.relative(cached.meta.fetchedAt, now: model.now))")
                 }
                 if snapshot.freshness.collectorStale {
-                    banner("Your Mac last collected data \(Format.relative(snapshot.freshness.collectedAt, now: model.now))", id: "collector", symbol: "arrow.clockwise")
+                    banner("\(model.hostName.subject) last collected data \(Format.relative(snapshot.freshness.collectedAt, now: model.now))", id: "collector", symbol: "arrow.clockwise")
                 }
                 if snapshot.freshness.bandSyncStale {
                     banner("Your band last synced \(Format.relative(snapshot.freshness.deviceLastSyncAt, now: model.now)). Open the Fitbit app to sync.", id: "device", symbol: "arrow.clockwise")

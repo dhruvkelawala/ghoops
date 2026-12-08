@@ -11,6 +11,7 @@ import (
 	"github.com/dhruvkelawala/ghoops/internal/config"
 	"github.com/dhruvkelawala/ghoops/internal/health"
 	"github.com/dhruvkelawala/ghoops/internal/store2"
+	"github.com/dhruvkelawala/ghoops/internal/zone"
 )
 
 type observation struct {
@@ -25,7 +26,8 @@ type Engine struct {
 	State      store2.State2
 	Now        time.Time
 	Config     config.Values
-	loc        *time.Location
+	calendar   zone.Calendar
+	provider   *zone.Calendar
 	points     map[string]map[string][]observation
 	minutes    []store2.Minute
 	workouts   []recordedWorkout
@@ -38,11 +40,11 @@ func New(state store2.State2, now time.Time, cfg config.Values) (*Engine, error)
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	loc, err := time.LoadLocation("Europe/London")
+	calendar, err := zone.New(state.ReportingTimezone())
 	if err != nil {
 		return nil, err
 	}
-	e := &Engine{State: state, Now: now.UTC(), Config: cfg, loc: loc, points: map[string]map[string][]observation{}, main: map[string]*health.Sleep{}, minutes: []store2.Minute{}}
+	e := &Engine{State: state, Now: now.UTC(), Config: cfg, calendar: calendar, provider: state.ProviderCalendar(), points: map[string]map[string][]observation{}, main: map[string]*health.Sleep{}, minutes: []store2.Minute{}}
 	for _, r := range state.Records {
 		if r.Type == "sleep" && r.Stream != "reconciled" {
 			continue
@@ -99,12 +101,12 @@ func New(state store2.State2, now time.Time, cfg config.Values) (*Engine, error)
 }
 
 func (e *Engine) Date(s string) time.Time {
-	d, _ := time.ParseInLocation("2006-01-02", s, e.loc)
+	d, _ := time.Parse(time.DateOnly, s)
 	return d
 }
-func (e *Engine) Today() string { return e.Now.In(e.loc).Format("2006-01-02") }
+func (e *Engine) Today() string { return e.calendar.Today(e.Now) }
 func (e *Engine) add(date string, days int) string {
-	return e.Date(date).AddDate(0, 0, days).Format("2006-01-02")
+	return e.calendar.Add(date, days)
 }
 func (e *Engine) DefaultDate() string {
 	today := e.Today()
@@ -135,7 +137,7 @@ func (e *Engine) cycleStart(date string) (time.Time, string) {
 	wakes := []float64{}
 	for k := 1; k <= TypicalWakeDays; k++ {
 		if s := e.sleep(e.add(date, -k)); s != nil {
-			wakes = append(wakes, localMinutes(s.Interval.End, e.loc))
+			wakes = append(wakes, localMinutes(e.calendar.Local(s.Interval.End)))
 		}
 	}
 	m := TypicalWakeDefaultMinutes
@@ -148,15 +150,9 @@ func (e *Engine) cycleStart(date string) (time.Time, string) {
 		}
 		m = int(math.Floor(median))
 	}
-	d := e.Date(date)
-	at := time.Date(d.Year(), d.Month(), d.Day(), m/60, m%60, 0, 0, e.loc)
-	if at.In(e.loc).Hour() != m/60 || at.In(e.loc).Minute() != m%60 {
-		at = time.Date(d.Year(), d.Month(), d.Day(), 2, 0, 0, 0, e.loc)
-	}
-	return at.UTC(), "typical_wake_fallback"
+	return e.calendar.Wall(date, m).UTC(), "typical_wake_fallback"
 }
-func localMinutes(at time.Time, loc *time.Location) float64 {
-	at = at.In(loc)
+func localMinutes(at time.Time) float64 {
 	return float64(at.Hour()*60+at.Minute()) + float64(at.Second())/60 + float64(at.Nanosecond())/6e10
 }
 func number(n *health.Number) *float64 {
@@ -317,6 +313,9 @@ func (e *Engine) Recovery(date string) Recovery {
 	summary := e.sleepSummary(date, main, sleepWindow(main))
 	sleep := summary.Performance.Value
 	in := RecoveryInput{HRV: hrv, HRVBaseline: e.baseline(date, "daily-heart-rate-variability"), NonREMHR: nonREMHR, NonREMHRBaseline: e.baseline(date, nonREMHRMetric), RR: rr, RRBaseline: e.baseline(date, "daily-respiratory-rate"), Temperature: e.temperature(date), Sleep: sleep, HRVConflict: hs == "conflict", NonREMHRConflict: nonREMStatus == "conflict", Today: date == e.Today()}
+	if main != nil && e.provider != nil && e.provider.Name() != e.calendar.Name() {
+		in.TimezoneMismatch = e.provider.DateOf(main.Interval.End) != date
+	}
 	if main := e.main[date]; main != nil && main.Metadata.Processed != nil {
 		in.SleepProcessing = !*main.Metadata.Processed
 	}

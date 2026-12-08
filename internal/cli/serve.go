@@ -3,8 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"os"
-	"strings"
 	"time"
 
 	"github.com/dhruvkelawala/ghoops/internal/pairing"
@@ -25,8 +23,11 @@ func (a *app) serve(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	hostname, _ := os.Hostname()
-	handler, err := serve.New(serve.Settings{Store: store2.Store{Dir: a.dir, Vault: a.store.Vault}, Config: file, Tokens: pairing.Tokens{Dir: a.dir, Vault: a.store.Vault}, Options: a.reportOptions, Now: time.Now, Log: a.err, MacName: strings.TrimSuffix(hostname, ".local")})
+	handler, err := serve.New(serve.Settings{
+		Store: store2.Store{Dir: a.dir, Vault: a.store.Vault}, Config: file,
+		Tokens: pairing.Tokens{Dir: a.dir, Vault: a.store.Vault}, Options: a.baseReportOptions,
+		Now: time.Now, Log: a.err,
+	})
 	if err != nil {
 		return err
 	}

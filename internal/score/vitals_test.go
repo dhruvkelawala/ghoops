@@ -19,6 +19,7 @@ func TestVitalVectors(t *testing.T) {
 			}
 			Expected       json.RawMessage
 			ExpectedValues map[string]float64 `json:"expected_values"`
+			ExpectedRHR    json.RawMessage    `json:"expected_resting_hr"`
 		}
 	}
 	raw, err := os.ReadFile("../../fixtures/v2/scores/vitals.json")
@@ -39,7 +40,11 @@ func TestVitalVectors(t *testing.T) {
 			}
 			return VitalInput{v, status, baseline}
 		}
-		return NightInput{HRV: metric(r.HRV, r.HRVBaseline), NonREMHR: metric(r.NonREMHR, r.NonREMHRBaseline), RR: metric(r.RR, r.RRBaseline), SpO2: metric(r.SpO2, r.SpO2Baseline), Temp: r.Temperature, TempStatus: "missing"}
+		resting := metric(r.RHR, r.RHRBaseline)
+		if r.RHRStatus != "" {
+			resting.Status = r.RHRStatus
+		}
+		return NightInput{HRV: metric(r.HRV, r.HRVBaseline), NonREMHR: metric(r.NonREMHR, r.NonREMHRBaseline), RR: metric(r.RR, r.RRBaseline), SpO2: metric(r.SpO2, r.SpO2Baseline), RHR: resting, Temp: r.Temperature, TempStatus: "missing"}
 	}
 	for _, tc := range file.Cases {
 		t.Run(tc.Name, func(t *testing.T) {
@@ -48,6 +53,9 @@ func TestVitalVectors(t *testing.T) {
 				before = append(before, night(input(*tc.Input.LastNight)))
 			}
 			v := withAttention(night(input(tc.Input.Tonight)), before)
+			if tc.ExpectedRHR != nil {
+				testutil.CompareJSON(t, v.Metrics["resting_hr"], tc.ExpectedRHR, false)
+			}
 			ranges := map[string]any{}
 			positions := map[string]*string{}
 			for key, m := range v.Metrics {
@@ -75,4 +83,7 @@ type vitalNightVector struct {
 	RecoveryInput
 	SpO2         *float64  `json:"spo2_pct"`
 	SpO2Baseline []float64 `json:"spo2_baseline_pct"`
+	RHR          *float64  `json:"rhr_bpm"`
+	RHRBaseline  []float64 `json:"rhr_baseline_bpm"`
+	RHRStatus    string    `json:"rhr_status"`
 }

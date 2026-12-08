@@ -14,15 +14,17 @@ import (
 	"github.com/dhruvkelawala/ghoops/internal/health"
 	"github.com/dhruvkelawala/ghoops/internal/secure"
 	"github.com/dhruvkelawala/ghoops/internal/store2"
+	"github.com/dhruvkelawala/ghoops/internal/zone"
 )
 
 var ErrFailed = errors.New("collect_failed")
 var ErrPartial = errors.New("collect_partial")
+var ErrTimezoneUnknown = errors.New("timezone_unknown")
 
 type Options struct {
-	From, Until time.Time
-	Now         func() time.Time
-	Progress    func(stream, status string, records int)
+	Range    *DateRange
+	Now      func() time.Time
+	Progress func(stream, status string, records int)
 }
 
 type Result struct {
@@ -75,14 +77,31 @@ func Run(ctx context.Context, store store2.Store, provider *health.Client, manag
 	if state.Account != "" && state.Account != account && authErr == nil {
 		return Result{}, auth.ErrProfileOwner
 	}
-	if state.Timezone != "" && state.Timezone != "Europe/London" {
-		return Result{}, errors.New("cache uses another timezone")
-	}
-	from, until, pass := plan(state, started, options)
-	result := Result{Version: 2, Kind: "collect", Source: health.Source, Timezone: "Europe/London", Status: "ok", Pass: pass, From: from.Format("2006-01-02"), Until: until.Format("2006-01-02"), CoreComplete: true, Streams: []Stream{}}
 	access := func(ctx context.Context, rejected string) (string, error) {
 		return manager.AccessForAccount(ctx, account, rejected)
 	}
+	client := &health.Client{HTTP: provider.HTTP, BaseURL: provider.BaseURL, Access: access}
+	first := state.Timezone == ""
+	if first {
+		if authErr != nil {
+			return Result{}, ErrFailed
+		}
+		if err := chooseTimezone(ctx, client, &state, now); err != nil {
+			return Result{}, err
+		}
+		if options.Progress != nil {
+			options.Progress("user/settings", "ok", 0)
+		}
+	}
+	calendar, err := zone.New(state.Timezone)
+	if err != nil {
+		return Result{}, err
+	}
+	from, until, pass, err := plan(state, calendar, started, options.Range)
+	if err != nil {
+		return Result{}, err
+	}
+	result := Result{Version: 2, Kind: "collect", Source: health.Source, Timezone: calendar.Name(), Status: "ok", Pass: pass, From: from.Format(time.DateOnly), Until: until.Format(time.DateOnly), CoreComplete: true, Streams: []Stream{}}
 	if authErr == nil {
 		_, authErr = access(ctx, "")
 	}
@@ -90,6 +109,9 @@ func Run(ctx context.Context, store store2.Store, provider *health.Client, manag
 		return Result{}, authErr
 	}
 	if authErr != nil {
+		if first {
+			return Result{}, ErrFailed
+		}
 		result.Status, result.CoreComplete = "failed", false
 		for _, stream := range Streams() {
 			code := "unauthorized"
@@ -102,9 +124,8 @@ func Run(ctx context.Context, store store2.Store, provider *health.Client, manag
 		}
 		return result, ErrFailed
 	}
-	state.Account, state.Timezone = account, "Europe/London"
-	client := &health.Client{HTTP: provider.HTTP, BaseURL: provider.BaseURL, Access: access}
-	jobs := jobsFor(state, from, until, pass, started)
+	state.Account = account
+	jobs := jobsFor(state, calendar, from, until, pass, started, first)
 	outputs := runJobs(ctx, client, jobs, options.Progress)
 	if ctx.Err() != nil {
 		return Result{}, errors.New("collect cancelled; cache unchanged")
@@ -127,7 +148,7 @@ func Run(ctx context.Context, store store2.Store, provider *health.Client, manag
 				result.Status = "partial"
 			}
 		}
-		merge(&state, output, status, code, now().UTC())
+		merge(&state, calendar, output, status, code, now().UTC())
 	}
 	result.GeneratedAt, result.DurationMS, result.Requests = now().UTC(), time.Since(clock).Milliseconds(), client.RequestCount()
 	for _, stream := range Streams() {
@@ -161,6 +182,27 @@ func Run(ctx context.Context, store store2.Store, provider *health.Client, manag
 	return result, nil
 }
 
+func chooseTimezone(ctx context.Context, client *health.Client, state *store2.State2, now func() time.Time) error {
+	body, err := client.UserResource(ctx, "settings")
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if errors.Is(err, auth.ErrAccountChanged) || errors.Is(err, secure.ErrKeychainAccess) {
+		return err
+	}
+	if err != nil {
+		return ErrTimezoneUnknown
+	}
+	fetchedAt := now().UTC()
+	state.User["settings"] = store2.UserResource{Status: "ok", Body: body, FetchedAt: &fetchedAt}
+	calendar := state.ProviderCalendar()
+	if calendar == nil {
+		return ErrTimezoneUnknown
+	}
+	state.Timezone = calendar.Name()
+	return nil
+}
+
 func save(ctx context.Context, store store2.Store, manager *auth.Manager, account string, state store2.State2, now time.Time) error {
 	current, err := manager.Account(ctx)
 	if ctx.Err() != nil {
@@ -187,18 +229,17 @@ func Streams() []string {
 	return append(streams, "heart-rate/rollUp", "steps/dailyRollUp", "active-zone-minutes/dailyRollUp", "total-calories/dailyRollUp", "distance/dailyRollUp")
 }
 
-func plan(state store2.State2, now time.Time, options Options) (time.Time, time.Time, string) {
-	if !options.From.IsZero() {
-		return options.From, options.Until, "explicit"
+func plan(state store2.State2, calendar zone.Calendar, now time.Time, explicit *DateRange) (time.Time, time.Time, string, error) {
+	today := calendar.Today(now)
+	if explicit != nil {
+		from, until, err := explicit.bounds(calendar, today)
+		return from, until, "explicit", err
 	}
-	loc, _ := time.LoadLocation("Europe/London")
-	local := now.In(loc)
-	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
 	pass, days := "hot", 3
-	if local.Hour() >= 12 {
+	if calendar.Local(now).Hour() >= 12 {
 		settled := false
 		for _, run := range state.Runs {
-			if run.Pass == "settle" && run.CoreComplete && run.StartedAt.In(loc).Format("2006-01-02") == today.Format("2006-01-02") {
+			if run.Pass == "settle" && run.CoreComplete && calendar.Today(run.StartedAt) == today {
 				settled = true
 			}
 		}
@@ -206,7 +247,7 @@ func plan(state store2.State2, now time.Time, options Options) (time.Time, time.
 			pass, days = "settle", 10
 		}
 	}
-	return today.AddDate(0, 0, 1-days), today.AddDate(0, 0, 1), pass
+	return calendar.Start(calendar.Add(today, 1-days)), calendar.End(today), pass, nil
 }
 
 type job struct {
@@ -231,7 +272,7 @@ type output struct {
 	err     error
 }
 
-func jobsFor(state store2.State2, from, until time.Time, pass string, now time.Time) []job {
+func jobsFor(state store2.State2, calendar zone.Calendar, from, until time.Time, pass string, now time.Time, settingsFetched bool) []job {
 	jobs := []job{}
 	for _, kind := range health.V2Kinds {
 		route := "list"
@@ -240,8 +281,10 @@ func jobsFor(state store2.State2, from, until time.Time, pass string, now time.T
 		}
 		jobs = append(jobs, job{kind: kind, route: route, from: from, until: until})
 	}
-	for day := from; day.Before(until); day = day.AddDate(0, 0, 1) {
-		jobs = append(jobs, job{kind: health.Kind{ID: "heart-rate"}, route: "rollUp", from: day, until: day.AddDate(0, 0, 1)})
+	for day := from; day.Before(until); {
+		end := calendar.End(calendar.DateOf(day))
+		jobs = append(jobs, job{kind: health.Kind{ID: "heart-rate"}, route: "rollUp", from: day, until: end})
+		day = end
 	}
 	for _, id := range []string{"steps", "active-zone-minutes", "total-calories", "distance"} {
 		size := 90
@@ -249,7 +292,7 @@ func jobsFor(state store2.State2, from, until time.Time, pass string, now time.T
 			size = 14
 		}
 		for day := from; day.Before(until); {
-			end := day.AddDate(0, 0, size)
+			end := calendar.Start(calendar.Add(calendar.DateOf(day), size))
 			if end.After(until) {
 				end = until
 			}
@@ -258,6 +301,9 @@ func jobsFor(state store2.State2, from, until time.Time, pass string, now time.T
 		}
 	}
 	for _, resource := range []string{"profile", "settings", "paired_devices", "irn_profile"} {
+		if settingsFetched && resource == "settings" {
+			continue
+		}
 		old := state.User[resource]
 		if pass == "explicit" || resource == "paired_devices" || old.FetchedAt == nil || now.Sub(*old.FetchedAt) > 24*time.Hour {
 			jobs = append(jobs, job{resource: resource})
@@ -293,7 +339,7 @@ func runJobs(ctx context.Context, client *health.Client, jobs []job, progress fu
 				case j.resource != "":
 					o.body, o.err = client.UserResource(ctx, j.resource)
 				case j.route == "rollUp":
-					o.minutes, o.err = client.RollUp(ctx, j.from)
+					o.minutes, o.err = client.RollUp(ctx, j.from, j.until)
 				case j.route == "dailyRollUp":
 					o.days, o.err = client.DailyRollUp(ctx, j.kind.ID, j.from, j.until)
 				default:

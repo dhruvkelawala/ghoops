@@ -1,0 +1,69 @@
+{
+  "schema_version": 3,
+  "kind": "profile",
+  "source": "google_health_v4",
+  "score_version": "3.4.0",
+  "generated_at": "2026-03-10T14:30:00Z",
+  "timezone": "Europe/London",
+  "synthetic_fixture": true,
+  "profile": {
+    "confirmed_at": "2026-03-10T14:30:00Z",
+    "sex": {
+      "value": "female",
+      "source": "apple_health",
+      "options": [
+        "female",
+        "male",
+        "not_stated"
+      ]
+    },
+    "trimp_profile": {
+      "value": "banister_b167",
+      "from": "sex",
+      "fallback": "banister_b167",
+      "default": "banister_b192",
+      "options": [
+        {
+          "id": "banister_b192",
+          "population": "male"
+        },
+        {
+          "id": "banister_b167",
+          "population": "female"
+        }
+      ]
+    },
+    "birth_year": {
+      "value": 1991,
+      "source": "apple_health",
+      "min": 1926,
+      "max": 2013
+    },
+    "fitbit_age": 30,
+    "age": {
+      "value": 35,
+      "source": "birth_year"
+    },
+    "max_hr_override_bpm": {
+      "value": null,
+      "source": "default",
+      "min": 120,
+      "max": 230
+    },
+    "max_hr": {
+      "value": 184,
+      "source": "age_predicted_birth_year"
+    },
+    "max_hr_estimate": {
+      "value": 184,
+      "source": "age_predicted_birth_year"
+    },
+    "sleep_base_need_minutes": {
+      "value": 480,
+      "source": "iphone",
+      "min": 360,
+      "max": 600,
+      "default": 450
+    }
+  }
+}

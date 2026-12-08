@@ -2,6 +2,8 @@
 
 Status: approved by the lead on 2026-11-22 (spec commit `d0492fc`). Honest Display added the guardrails in §4 on 2026-11-26. **Redesigned with the owner on 2026-11-27** (§0.1): there are no morning questions now. The owner taps only what happened, and an untapped day counts as "no". **The owner approved [mockups/journal-taps.html](mockups/journal-taps.html) on 2026-11-27 and asked for the build**, which clears the J11 gate in the plan. Written for issue #3. See the [build plan](journal-plan.md) and [mockup](mockups/journal-taps.html).
 
+**Phone redesign, 2026-12-07:** [journal-redesign-spec.md](journal-redesign-spec.md) replaces §8.1 to §8.3 (the Home card, the day switch, the habit buttons and the Recovery section) with a Journal button on Home and a sheet of moons. The Mac sections stand.
+
 The owner tracks three habits the band can't see: alcohol, late caffeine and a late meal. On a normal day they do nothing. When one of those happens, they tap it on a card on Home, that evening or the next morning. The Mac stores the taps encrypted. Once a habit has enough mornings after "yes" and after "no", ghoops shows how Recovery after "yes" compares with Recovery after "no". It always calls this an association, never a cause.
 
 ## 0. Precedence and decisions
@@ -55,7 +57,7 @@ The owner used WHOOP's Journal and dismissed it most days. In their words, the p
 | Answer | Yes or no; some behaviours add a time or quantity | A tag is present or absent | Yes or no, with quantities | Tap what happened |
 | A day with no answer | WHOOP tells members to "answer on the days you skip it too" ([WHOOP Journal][w-journal]) | No way to say "no": an untagged day looks the same as an unlogged one | Not complete until each behaviour is marked "no" ([DC Rainmaker][dcr-garmin]) | "No" from the journal's start (§4) |
 | Repeats | Can copy previous answers, but not for logging during the day ([WHOOP Community][w-copy]) | none | none | Not needed: a normal day takes no tap |
-| List | 300+ behaviours; WHOOP suggests "ten or fewer at a time" ([WHOOP Journal][w-journal]) | 100+ tags, plus custom ones | Built-in and custom behaviours | 10 built-in, 3 on by default (§2) |
+| List | 300+ behaviours; WHOOP suggests "ten or fewer at a time" ([WHOOP Journal][w-journal]) | 100+ tags, plus custom ones | Built-in and custom behaviours | 11 built-in, 3 on by default (§2) |
 | Result | At least the minimum "yes" and "no" answers within 90 days ([Behavior Insights][w-behaviour]) | Tags "don't directly change your daily scores" | Insights after weeks of logging | §4, with both counts on every row |
 
 Other friction research behind §0.1:
@@ -79,8 +81,10 @@ The Mac holds a fixed catalogue. Each behaviour has a key, a name and a question
 | `sauna` | Sauna | Did you use a sauna? | no |
 | `cold_exposure` | Cold exposure | An ice bath or a cold shower? | no |
 | `melatonin` | Melatonin | Did you take melatonin? | no |
+| `cannabis` | Cannabis | Did you use cannabis? | no |
 
 - The owner chose the three defaults on 2026-11-27 (R2). `screen_in_bed` and `stress` were defaults before; they are now off.
+- `cannabis` was added to the catalogue on 2026-12-08; the enabled-set limit stays at 1 to 10 keys (§5.4).
 - The enabled set is always shown in catalogue order.
 - Custom behaviours are out of scope. Adding one to the catalogue is a one-line Mac change.
 
@@ -290,7 +294,7 @@ A `GoopCard`:
    - **Off** (no `true` answer for E): transparent, 1.5 pt `outlineBorder` stroke, symbol and label in `textSoft`.
    - **On** (`true`): 1.5 pt `strain` stroke, `strain` at 15% fill, symbol and label white.
    - At accessibility sizes, one button per row, with the symbol left of the label.
-   - Symbols, keyed by behaviour (presentation only; names still come from the Mac): `alcohol` `wineglass`, `late_caffeine` `cup.and.saucer`, `late_meal` `fork.knife`, `screen_in_bed` `iphone`, `stress` `bolt.heart`, `sick` `thermometer.medium`, `travel` `airplane`, `sauna` `flame`, `cold_exposure` `snowflake`, `melatonin` `pills`; any other key `circle`.
+   - Symbols, keyed by behaviour (presentation only; names still come from the Mac): `alcohol` `wineglass`, `late_caffeine` `cup.and.saucer`, `late_meal` `fork.knife`, `screen_in_bed` `iphone`, `stress` `bolt.heart`, `sick` `thermometer.medium`, `travel` `airplane`, `sauna` `flame`, `cold_exposure` `snowflake`, `melatonin` `pills`, `cannabis` `leaf`; any other key `circle`.
    - VoiceOver: a toggle named `<Name>, <EEE d MMM>`, with the Mac's question as the hint.
 4. **Tapping** flips the button at once and plays the selection haptic. Off → on stores `true`. On → off removes the answer. It saves through §8.4. There is no commit button.
 5. **Footnote** (`GoopFootnote`), 12 below the buttons: `<EEE d MMM>. Tap only what happened. Anything you don't tap counts as no.`
@@ -394,6 +398,21 @@ Silent days now count, so impact needs a Recovery value for every R in the windo
 11. **`started_on` and `enabled_since` are additive in version 1.** The J1 reader decodes into a struct without `DisallowUnknownFields` and checks only `version`. A version bump would make a rolled-back binary refuse the file.
 12. **The range selector grows to fit its labels.** `GoopRangeSelector` is the app's only segmented control (DESIGN.md), so the day switch reuses it rather than adding a second one. Its 52-wide segments were sized for numbers and YES/NO.
 13. **Habit buttons are a new control,** not chips: DESIGN.md says a chip is never tappable. They follow the outline button and use `strain` only as the selection accent. The build adds them to DESIGN.md's component inventory and to `ComponentGallery`.
+
+### 11.1 Owner decision, 2026-12-02: hiding the Home card
+
+From the feature pass, the owner said: "There should be a way to hide or dismiss the journal. I don't want to see it always." They chose both ways:
+
+- **Dismiss for today.** A small × in the card's title row hides the JOURNAL card on Home until the next London day. The card comes back by itself.
+- **Settings switch.** A `Journal on Home` switch in More, on by default. Off removes the card from Home until it is switched back on.
+
+The lead settled these details:
+
+- **Both are phone-only display choices, stored on the phone.** Nothing changes on the Mac, in the bodies or in the scores.
+- **Only the Home card hides.** The Journal section on Recovery detail (§8.3) stays, so the owner can still tap there. For that reason the R1 rule (silence after `started_on` is "no") stays as it is. Hiding the card is not a "skip this day".
+- **Dismissing doesn't touch answers.** The footnote's "Anything you don't tap counts as no" still holds for that day.
+
+Build spec and plan: [journal-hide-spec.md](journal-hide-spec.md).
 
 ## 12. Out of scope
 

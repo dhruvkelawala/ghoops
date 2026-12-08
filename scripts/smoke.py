@@ -62,4 +62,7 @@ with tempfile.TemporaryDirectory(prefix="ghealth-smoke-") as state:
         if command == "day":
             assert body["vitals"]["metrics"]["hrv_rmssd"]["status"] == "not_synced"
             assert body["activity"]["steps"]["status"] == "not_synced"
+        if command == "status":
+            host_name = body["server"]["host_name"]
+            assert host_name is None or (isinstance(host_name, str) and 1 <= len(host_name) <= 40)
 print(f"Black-box smoke passed: {checks} assertions through CLI invocations; no live data.")

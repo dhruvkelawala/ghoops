@@ -37,7 +37,9 @@ func NewError(code string) *Error {
 	case "store_unavailable":
 		status, message = 503, "The local store is unavailable."
 	case "storage_full":
-		status, message = 507, "Your Mac's activity file is full. Run ghoops activities compact."
+		status, message = 507, "The activity file is full. Run ghoops activities compact."
+	case "timezone_unknown":
+		return &Error{Code: code, Message: "Set your time zone first: ghoops timezone set <Area/City>."}
 	case "collect_in_progress":
 		return &Error{Code: code, Message: "Another collection is in progress."}
 	case "collect_failed":
@@ -60,14 +62,19 @@ func StoreError(err error) *Error {
 
 type ErrorBody struct {
 	Envelope
-	Error *Error `json:"error"`
+	Timezone *string `json:"timezone"`
+	Error    *Error  `json:"error"`
 }
 
 const SchemaVersion = 3
 
-func (e *Error) Body(now time.Time) ErrorBody {
-	return ErrorBody{Envelope: CommandEnvelope("error", now), Error: e}
+func (e *Error) Body(now time.Time, timezone string) ErrorBody {
+	body := ErrorBody{Envelope: CommandEnvelope("error", now, timezone), Error: e}
+	if timezone != "" {
+		body.Timezone = &timezone
+	}
+	return body
 }
-func CommandEnvelope(kind string, now time.Time) Envelope {
-	return Envelope{Version: SchemaVersion, Kind: kind, Source: health.Source, GeneratedAt: now.UTC(), Timezone: "Europe/London"}
+func CommandEnvelope(kind string, now time.Time, timezone string) Envelope {
+	return Envelope{Version: SchemaVersion, Kind: kind, Source: health.Source, GeneratedAt: now.UTC(), Timezone: timezone}
 }

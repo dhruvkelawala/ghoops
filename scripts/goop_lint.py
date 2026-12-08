@@ -17,12 +17,14 @@ RULES = {
     "rawerror": re.compile(r"\blocalizedDescription\b"),
     "sofiaword": None,
     "enginenumber": None,
+    "macword": None,
 }
 ALLOW = re.compile(r"// goop-lint: allow (\w+): (\S.*)\s*$")
 TOKEN = re.compile(r"^\s*static let \w+ = SwiftUI\.Color\(goopHex: 0x[0-9A-F]{6}\)(\.opacity\([0-9.]+\))?$")
 INTERPOLATION = r"\\\((?:[^()]|\([^()]*\))*\)"
 STRING = re.compile(r'"(?:' + INTERPOLATION + r'|\\.|[^"\\])*"')
 ESCAPE = re.compile(INTERPOLATION + r"|\\.")
+MAC_WORD = re.compile(r"\bMac(?:'s|s)?\b|\bMAC(?:'S|S)?\b")
 VALUE_COMPONENT = re.compile(r"\b(?:GoopSheetRow|GoopBreakdownRow|GoopBreakdownTotal|GoopLevelScale|GoopWindowBar|GoopStatCells\.Cell)\(")
 VALUE_END = re.compile(r",\s*[A-Za-z_]\w*\s*:|\)\s*(?:$|[.}])")
 
@@ -41,7 +43,7 @@ def main():
                 marker = ALLOW.search(line)
                 used = False
                 for rule, pattern in RULES.items():
-                    if name.startswith("ios/GHealthCore/") and rule not in ("enginenumber", "rawerror"):
+                    if name.startswith("ios/GHealthCore/") and rule not in ("enginenumber", "rawerror", "macword"):
                         continue
                     if rule in ("enginenumber", "rawerror") and name.startswith(("ios/GHealth/Debug/", "ios/GHealthCore/Sources/GHealthCore/Fixtures/")):
                         continue
@@ -55,6 +57,8 @@ def main():
                         continue
                     if rule == "enginenumber":
                         matches = engine_numbers(line)
+                    elif rule == "macword":
+                        matches = mac_words(line)
                     elif rule == "sofiaword":
                         matches = sofia_words(line, styles)
                     else:
@@ -100,6 +104,13 @@ def engine_numbers(line):
         if (re.search(r"\s", text) and re.search(r"(?<![\w.%$])\d+(?:\.\d+)?(?!\w)", text)) or re.search(r"\d\s*–\s*\d", text):
             count += 1
     return count
+
+
+def mac_words(line):
+    """User copy never says Mac (DESIGN.md, The Host-Name Rule): one finding per string literal that does."""
+    if line.lstrip().startswith("//"):
+        return 0
+    return sum(1 for literal in STRING.finditer(line) if MAC_WORD.search(literal[0]))
 
 
 def without_escapes(text):

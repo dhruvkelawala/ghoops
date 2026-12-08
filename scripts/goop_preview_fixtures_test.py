@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,15 +10,23 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PreviewFixturesTest(unittest.TestCase):
-    def test_week_previews_follow_the_rows_and_match_the_mockup(self):
+    def test_committed_previews_match_generator_and_weeks_match_mockup(self):
+        preview = ROOT / 'fixtures/v2/preview'
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
-            for name in ('snapshot_fresh.json', 'snapshot_stale.json', 'days_30.json'):
-                (directory / name).write_text((ROOT / 'fixtures/v2/preview' / name).read_text())
+            for fixture in preview.glob('*.json'):
+                if fixture.name not in ('week_this.json', 'week_last.json'):
+                    shutil.copyfile(fixture, directory / fixture.name)
             command = [sys.executable, '-I', str(ROOT / 'scripts/goop_preview_fixtures.py'), str(directory)]
             subprocess.run(command, check=True)
-            for name in ('week_this.json', 'week_last.json'):
-                self.assertEqual((directory / name).read_text(), (ROOT / 'fixtures/v2/preview' / name).read_text(), name)
+            names = sorted(path.name for path in directory.glob('*.json'))
+            self.assertEqual(names, sorted(path.name for path in preview.glob('*.json')))
+            for name in names:
+                with self.subTest(fixture=name):
+                    self.assertTrue(
+                        (directory / name).read_bytes() == (preview / name).read_bytes(),
+                        f'{name} is out of date. Run python3 -I scripts/goop_preview_fixtures.py',
+                    )
             this = json.loads((directory / 'week_this.json').read_text())
             last = json.loads((directory / 'week_last.json').read_text())
         self.assertEqual((this['from'], this['to'], this['complete']), ('2026-03-09', '2026-03-10', False))
@@ -53,6 +62,7 @@ class PreviewFixturesTest(unittest.TestCase):
                 if after['kind'] == 'snapshot':
                     status = json.loads((ROOT / 'fixtures/v2/status_full.json').read_text())
                     self.assertEqual(after['status']['edit_limits'], status['edit_limits'])
+                    self.assertEqual(after['status']['profile'], status['profile'])
                     journal = json.loads((ROOT / 'fixtures/v2/journal/journal_basic.json').read_text())
                     self.assertEqual((after['journal']['kind'], after['journal']['generated_at']), ('journal', after['generated_at']))
                     self.assertEqual(after['journal']['started_on'], journal['started_on'])
@@ -62,6 +72,8 @@ class PreviewFixturesTest(unittest.TestCase):
                     self.assertEqual(after['day']['score_constants'], full['score_constants'])
                     self.assertEqual(after['day']['sleep']['efficiency_band'], 'high')
                     vitals = after['day']['vitals']
+                    self.assertEqual(vitals['metrics']['resting_hr'], full['vitals']['metrics']['resting_hr'])
+                    self.assertEqual(vitals['metrics_with_range'], 6)
                     self.assertEqual(vitals.get('persistent'), [])
                     self.assertEqual(vitals.get('monitor_state'), 'outside')
                     self.assertEqual(vitals.get('hrv_trend'), full['vitals']['hrv_trend'])
@@ -71,6 +83,7 @@ class PreviewFixturesTest(unittest.TestCase):
                     comparison = after['day']['comparison']
                     self.assertEqual((comparison['from'], comparison['to']), ('2026-02-08', '2026-03-09'))
                     self.assertEqual(comparison['metrics']['sleep_sufficiency']['available_days'], 27)
+                    self.assertEqual(comparison['metrics']['resting_hr_bpm'], full['comparison']['metrics']['resting_hr_bpm'])
                     self.assertEqual(after['sleep']['stage_typical']['light']['low_minutes'], 196)
 
     def test_monitor_fields_follow_preview_state(self):
@@ -98,6 +111,20 @@ class PreviewFixturesTest(unittest.TestCase):
                 self.assertEqual(body['vitals']['monitor_state'], 'attention')
                 self.assertEqual(body['vitals']['persistent'], ['non_rem_hr', 'respiratory_rate'])
 
+    def test_host_name_follows_profile_id_and_keeps_a_set_name(self):
+        import runpy
+        add = runpy.run_path(str(ROOT / 'scripts/goop_preview_fixtures.py'))['add_host_name']
+        body = {'kind': 'snapshot', 'status': {'server': {'version': '0.2.0', 'revision': 'synthetic', 'profile_id': 'p'}, 'store': {}}}
+        add(body)
+        self.assertEqual(list(body['status']['server']), ['version', 'revision', 'profile_id', 'host_name'])
+        self.assertEqual(body['status']['server']['host_name'], 'Studio')
+        body['status']['server']['host_name'] = None
+        add(body)
+        self.assertIsNone(body['status']['server']['host_name'])
+        for name in ('snapshot_fresh.json', 'snapshot_stale.json', 'snapshot_composite.json'):
+            server = json.loads((ROOT / 'fixtures/v2/preview' / name).read_text())['status']['server']
+            self.assertEqual(server['host_name'], 'Studio', name)
+
     def assert_configs(self, value):
         if isinstance(value, dict):
             for key, child in value.items():
@@ -115,6 +142,8 @@ class PreviewFixturesTest(unittest.TestCase):
                 value.pop('weights', None)
             for key in ('journal', 'edit_limits', 'strain_target', 'sleep_plan', 'strain_intent', 'wake_target', 'score_constants', 'values_needed', 'efficiency_band', 'nights_needed', 'low_percentile', 'high_percentile', 'persistent', 'monitor_state'):
                 value.pop(key, None)
+            if value.get('kind') == 'status':
+                value.pop('profile', None)
             for child in value.values():
                 self.remove_parity(child)
         elif isinstance(value, list):

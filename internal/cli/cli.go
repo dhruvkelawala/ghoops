@@ -77,6 +77,8 @@ Version 2 (JSON, local reads never collect implicitly):
   journal show [--days 30]    Read the private yes/no journal (never in brief)
   journal set [--date D] KEY=yes|no|clear ...
   journal behaviours [set KEY[,KEY...] | reset]
+  timezone show [--json]       Read the store and Google Health time zones
+  timezone set <Area/City>    Choose the reporting zone before collecting data
   status                      Read auth, collector, device and calibration status
   snapshot                    Read status, day, sleep, trends and workouts
   brief [--date D] [--include-values] [--part morning|evening|week]
@@ -93,8 +95,9 @@ Version 2 (JSON, local reads never collect implicitly):
   workout export-tcx --id ID --output PATH [--partial]
                                Export plaintext TCX to a new private file
 
-Timezone: Europe/London. Default state: ~/.local/share/ghealth (0700).
-JSON schema versions: 1 for original commands, 2 for v2 commands.
+Timezone: the store's reporting zone (ghoops timezone show).
+Default state: ~/.local/share/ghealth (0700).
+JSON schema versions: 1 for original commands, 3 for v2 reads and API responses.
 Missing values are null with explicit status.
 Offline summaries never sync implicitly. Export contains private health data.
 Exit codes: 0 success, 1 unavailable/incomplete, 2 invalid usage.
@@ -161,7 +164,7 @@ func Run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	args = filtered
 	if len(args) > 0 {
 		switch args[0] {
-		case "heart-rate", "activity", "activities", "journal", "schedule", "serve", "pair", "workout", "collect", "config", "day", "sleep", "days", "workouts", "status", "snapshot", "brief", "week":
+		case "timezone", "heart-rate", "activity", "activities", "journal", "schedule", "serve", "pair", "workout", "collect", "config", "day", "sleep", "days", "workouts", "status", "snapshot", "brief", "week":
 			a.v2 = true
 		}
 	}
@@ -239,7 +242,9 @@ func Run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	case "workout":
 		err = a.workout(ctx, args[1:])
 	case "config":
-		err = a.configure(args[1:])
+		err = a.configure(ctx, args[1:])
+	case "timezone":
+		err = a.timezone(args[1:])
 	case "heart-rate":
 		err = a.readV2(ctx, "heart_rate", args[1:])
 	case "sleep":

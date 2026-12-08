@@ -11,7 +11,7 @@ struct PairingScreen: View {
                 VStack(spacing: 0) {
                     GoopMark().fill(.white).frame(width: 72, height: 72)
                     GoopWordmark(size: 40, color: Goop.Color.bodyText).frame(width: 96, height: 96 / 3.75).padding(.top, 24)
-                    Text("Pair with your Mac").goop(.heading).padding(.top, 28)
+                    Text("Pair with your host").goop(.heading).padding(.top, 28)
                     controls
                 }.padding(.horizontal, 24).padding(.vertical, 24).frame(minHeight: geometry.size.height)
             }
@@ -21,7 +21,7 @@ struct PairingScreen: View {
 
     private var controls: some View {
         VStack(spacing: 12) {
-            Text("On your Mac, run ghoops pair. Then scan the code it shows.")
+            Text("On your host, run ghoops pair. Then scan the code it shows.")
                 .goop(.bodyMid).foregroundStyle(Goop.Color.text2).multilineTextAlignment(.center)
             GoopButton(title: "SCAN CODE", role: .primary, identifier: "pairing-scan") { model.openEnrolment() }
                 .padding(.bottom, 12)
@@ -40,8 +40,8 @@ struct OldPairingLinkBanner: View {
 
     var body: some View {
         let message = model.paired && !model.invalidPairing
-            ? "ghoops no longer opens pairing links. On your Mac, run ghoops pair, then scan its code in More › PAIR AGAIN."
-            : "ghoops no longer opens pairing links. On your Mac, run ghoops pair, then tap SCAN CODE."
+            ? "ghoops no longer opens pairing links. On \(model.hostName.phrase), run ghoops pair, then scan its code in More › PAIR AGAIN."
+            : "ghoops no longer opens pairing links. On your host, run ghoops pair, then tap SCAN CODE."
         GoopBanner(text: message, symbol: "info.circle", dismiss: { model.showsOldPairingLink = false })
             .accessibilityElement(children: .contain).accessibilityIdentifier("old-pairing-link")
     }

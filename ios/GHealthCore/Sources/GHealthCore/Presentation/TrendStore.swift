@@ -15,8 +15,12 @@ public actor TrendStore {
         self.client = client
     }
 
-    public func rows(from: String, to: String) async throws -> [DayRow] {
-        let dates = GoopFormat.dates(from: from, to: min(to, defaultDate))
+    /// Rows for the dates in `from...to`. Dates before `oldest`, the store's first date, are neither requested nor returned.
+    public func rows(from: String, to: String, oldest: String? = nil) async throws -> [DayRow] {
+        let first = max(from, oldest ?? from)
+        let last = min(to, defaultDate)
+        guard first <= last else { return [] }
+        let dates = GoopFormat.dates(from: first, to: last)
         let missing = dates.filter { rows[$0] == nil }
         var runs: [[String]] = []
         for date in missing {

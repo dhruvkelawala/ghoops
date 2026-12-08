@@ -4,7 +4,7 @@ public enum TrendMetricKey: String, CaseIterable, Sendable, Identifiable {
     case recovery, hrv, nonREMHR = "non_rem_hr", respiratoryRate = "respiratory_rate"
     case strain, zones13 = "zones_1_3", zones45 = "zones_4_5", strength, steps
     case sleepPerformance = "sleep_performance", hours, restorative, consistency, efficiency
-    case spo2, skinTemp = "skin_temp"
+    case spo2, skinTemp = "skin_temp", restingHR = "resting_hr", vo2Max = "vo2_max"
 
     public var id: String { rawValue }
     public enum Group: String, CaseIterable, Sendable { case recovery = "Recovery", strain = "Strain", sleep = "Sleep", health = "Health" }
@@ -28,12 +28,15 @@ public enum TrendMetricKey: String, CaseIterable, Sendable, Identifiable {
         case .efficiency: "Sleep Efficiency"
         case .spo2: "Blood Oxygen"
         case .skinTemp: "Skin Temp"
+        case .restingHR: "Resting Heart Rate"
+        case .vo2Max: "VO2 Max"
         }
     }
     public var summaryName: String {
         switch self {
         case .hrv: "HRV"
         case .nonREMHR: "non-REM heart rate"
+        case .vo2Max: "VO2 max"
         default: name.lowercased()
         }
     }
@@ -42,12 +45,12 @@ public enum TrendMetricKey: String, CaseIterable, Sendable, Identifiable {
         case .recovery, .hrv, .nonREMHR, .respiratoryRate: .recovery
         case .strain, .zones13, .zones45, .strength, .steps: .strain
         case .sleepPerformance, .hours, .restorative, .consistency, .efficiency: .sleep
-        case .spo2, .skinTemp: .health
+        case .spo2, .skinTemp, .restingHR, .vo2Max: .health
         }
     }
     public var chart: ChartKind {
         switch self {
-        case .hrv, .nonREMHR, .respiratoryRate, .consistency, .efficiency, .spo2, .skinTemp: .line
+        case .hrv, .nonREMHR, .respiratoryRate, .consistency, .efficiency, .spo2, .skinTemp, .restingHR, .vo2Max: .line
         default: .bars
         }
     }
@@ -66,15 +69,16 @@ public enum TrendMetricKey: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .recovery, .sleepPerformance, .consistency, .efficiency, .spo2: "%"
         case .hrv: "ms"
-        case .nonREMHR: "bpm"
+        case .nonREMHR, .restingHR: "bpm"
         case .respiratoryRate: "rpm"
         case .skinTemp: "°C"
+        case .vo2Max: "ml/kg/min"
         default: ""
         }
     }
     public var isDuration: Bool { [.zones13, .zones45, .strength, .hours, .restorative].contains(self) }
     public var decimals: Int {
-        [.strain, .respiratoryRate, .skinTemp, .spo2].contains(self) ? 1 : 0
+        [.strain, .respiratoryRate, .skinTemp, .spo2, .vo2Max].contains(self) ? 1 : 0
     }
 
     public func decimals(comparison: ComparisonConstants?) -> Int {
@@ -97,6 +101,8 @@ public enum TrendMetricKey: String, CaseIterable, Sendable, Identifiable {
         case .efficiency: "chart.bar"
         case .spo2: "drop"
         case .skinTemp: "thermometer.medium"
+        case .restingHR: "heart.circle"
+        case .vo2Max: "figure.run"
         default: "heart"
         }
     }
@@ -114,6 +120,7 @@ public enum TrendMetricKey: String, CaseIterable, Sendable, Identifiable {
         case .strength: "strength_minutes"
         case .spo2: "spo2_pct"
         case .skinTemp: "skin_temp_deviation_c"
+        case .restingHR: "resting_hr_bpm"
         default: rawValue
         }
     }
@@ -135,6 +142,8 @@ public enum TrendMetricKey: String, CaseIterable, Sendable, Identifiable {
         case .efficiency: row.efficiencyPct.map(Double.init)
         case .spo2: row.spo2Pct
         case .skinTemp: row.skinTempDeviationC
+        case .restingHR: row.restingHrBpm.map(Double.init)
+        case .vo2Max: row.vo2Max
         }
     }
     public func display(_ value: Double?, includeUnit: Bool = false, decimals: Int? = nil) -> String {
@@ -151,6 +160,7 @@ public enum TrendMetricKey: String, CaseIterable, Sendable, Identifiable {
         case .respiratoryRate: vitals.metrics.respiratoryRate
         case .spo2: vitals.metrics.spo2
         case .skinTemp: vitals.metrics.skinTempDeviation
+        case .restingHR: vitals.metrics.restingHr
         default: nil
         }
     }

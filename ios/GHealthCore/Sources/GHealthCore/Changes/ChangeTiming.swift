@@ -11,8 +11,8 @@ public enum ChangeTiming {
         return (untilSettled || change.state != .accepted) && now.timeIntervalSince(change.createdAt) >= markerDelay
     }
 
-    public static func waitingText(count: Int) -> String {
-        count == 1 ? "1 change is waiting for your Mac. It will be saved when your Mac can be reached." // goop-lint: allow enginenumber: a count of one
-            : "\(count) changes are waiting for your Mac. They will be saved when your Mac can be reached."
+    public static func waitingText(count: Int, host: HostName) -> String {
+        count == 1 ? "1 change is waiting for \(host.phrase). It will be saved when it can be reached." // goop-lint: allow enginenumber: a count of one
+            : "\(count) changes are waiting for \(host.phrase). They will be saved when it can be reached."
     }
 }

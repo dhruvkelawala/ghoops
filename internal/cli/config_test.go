@@ -8,11 +8,31 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dhruvkelawala/ghoops/internal/config"
 	"github.com/dhruvkelawala/ghoops/internal/testutil"
 	"github.com/dhruvkelawala/ghoops/internal/v2report"
 )
+
+func TestProfileBirthYearUsesTheReportingYear(t *testing.T) {
+	dir := testutil.Dir(t)
+	options := Options{Now: func() time.Time {
+		return time.Date(2025, 12, 31, 20, 0, 0, 0, time.FixedZone("fixture", -5*60*60))
+	}}
+	for _, tc := range []struct {
+		year string
+		exit int
+	}{
+		{"1925", 2}, {"1926", 0}, {"2013", 0}, {"2014", 2}, {"1991.5", 2},
+	} {
+		var out, stderr bytes.Buffer
+		args := []string{"--state-dir", dir, "config", "set", "birth_year", tc.year}
+		if exit := Run(context.Background(), args, nil, &out, &stderr, options); exit != tc.exit {
+			t.Errorf("config set birth_year %s: exit %d, want %d", tc.year, exit, tc.exit)
+		}
+	}
+}
 
 func TestDefaultAndAlternateProfilesKeepSeparateSettings(t *testing.T) {
 	home := testutil.Dir(t)
@@ -49,6 +69,7 @@ func TestDefaultAndAlternateProfilesKeepSeparateSettings(t *testing.T) {
 	if separate.Path != otherPath || separate.Values.SleepBaseNeed != 510 {
 		t.Fatal("alternate config set did not write the selected profile")
 	}
+	readConfig("config", "set", "host_name", "Studio", "--state-dir", other)
 	if loaded, err := (config.File{Path: otherPath}).Load(); err != nil || loaded.SleepBaseNeed != 510 {
 		t.Fatalf("alternate config readback: %v", err)
 	}
@@ -79,9 +100,13 @@ func TestDefaultAndAlternateProfilesKeepSeparateSettings(t *testing.T) {
 		}
 		var body struct {
 			ScoreConfig config.Score `json:"score_config"`
+			Server      v2report.Server
 		}
 		if err := json.Unmarshal(out.Bytes(), &body); err != nil || body.ScoreConfig.SleepBaseNeed != tc.want {
 			t.Fatalf("report did not use its profile's settings: %v", err)
+		}
+		if tc.want == 510 && (body.Server.HostName == nil || *body.Server.HostName != "Studio") {
+			t.Fatal("status did not report the selected profile's display name")
 		}
 	}
 }
@@ -125,6 +150,7 @@ func TestConfigCommandsPersistAndRejectInvalidUsage(t *testing.T) {
 		{[]string{"config", "show"}, 0, 480},
 		{[]string{"config", "unset", "sleep_base_need_minutes"}, 0, 450},
 		{[]string{"config", "set", "unknown", "1"}, 2, 0},
+		{[]string{"config", "set", "host_name", ""}, 2, 0},
 		{[]string{"config", "show", "--unexpected"}, 2, 0},
 	} {
 		var out, stderr bytes.Buffer

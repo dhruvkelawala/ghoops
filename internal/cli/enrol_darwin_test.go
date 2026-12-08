@@ -27,6 +27,7 @@ import (
 
 func TestPairTerminalKeepsLegacyAccessUntilApproval(t *testing.T) {
 	hasCredential := regexp.MustCompile(`ghv[23]_[A-Za-z0-9_-]{43}`).MatchString
+	hostName := "Studio"
 	for _, tc := range []struct {
 		name, answer string
 		exit, status int
@@ -47,8 +48,9 @@ func TestPairTerminalKeepsLegacyAccessUntilApproval(t *testing.T) {
 				t.Fatal(err)
 			}
 			handler, err := serve.New(serve.Settings{
-				Store: store2.Store{Dir: dir, Vault: vault}, Now: now, MacName: "Mac A",
+				Store: store2.Store{Dir: dir, Vault: vault}, Now: now,
 				Config: config.File{Path: filepath.Join(dir, "config.json")}, Tokens: tokens,
+				HostName: func(config.Values) *string { return &hostName },
 			})
 			if err != nil {
 				t.Fatal(err)

@@ -69,9 +69,15 @@ func (h *Handler) redeem(w http.ResponseWriter, r *http.Request, now time.Time) 
 	h.authMu.Lock()
 	h.readAt = time.Time{}
 	h.authMu.Unlock()
+	var hostName string
+	if cfg, err := h.settings.Config.Load(); err == nil {
+		if name := h.settings.HostName(cfg); name != nil {
+			hostName = *name
+		}
+	}
 	return v2report.PairRedeem{
-		Envelope: v2report.CommandEnvelope("pair_redeem", now), DeviceID: device.DeviceID,
-		Credential: device.Credential, VerificationCode: device.Verification, MacName: h.settings.MacName,
+		Envelope: h.commandEnvelope("pair_redeem", now), DeviceID: device.DeviceID,
+		Credential: device.Credential, VerificationCode: device.Verification, MacName: hostName,
 		ProfileID: device.ProfileID, ExpiresAt: device.Expires,
 	}, nil
 }

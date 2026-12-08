@@ -19,7 +19,7 @@ func usePairingTailnet(t *testing.T) {
 	t.Setenv("PATH", bin)
 	stub := `#!/bin/sh
 case "$1" in
-	status) printf '%s\n' '{"Self":{"DNSName":"mac-a.invalid.","HostName":"Mac A"}}' ;;
+	status) printf '%s\n' '{"Self":{"DNSName":"mac-a.invalid.","HostName":"Studio"}}' ;;
 	serve) printf '%s\n' '{"TCP":{"8787":{"HTTPS":true}},"Web":{"mac-a.invalid:8787":{"Handlers":{"/":{"Proxy":"http://127.0.0.1:8787"}}}}}' ;;
 	*) exit 1 ;;
 esac

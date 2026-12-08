@@ -17,6 +17,7 @@ type RecoveryInput struct {
 	Temperature      *TemperatureInput `json:"skin_temp"`
 	Sleep            *float64          `json:"sleep_performance"`
 	SleepProcessing  bool
+	TimezoneMismatch bool
 	HRVConflict      bool
 	NonREMHRConflict bool
 	Today            bool
@@ -27,6 +28,9 @@ func ComputeRecovery(in RecoveryInput) Recovery {
 	out := Recovery{Rating: Rating{Status: "unavailable"}, Missing: []string{}, Calibrating: min(hrv.n, nonREMHR.n) < CalibratedValues, Calibration: Calibration{BaselineMinValues, CalibratedValues, hrv.n, nonREMHR.n}, Inputs: RecoveryInputs{HRV: rounded(in.HRV, 1), NonREMHR: rounded(in.NonREMHR, 0), RR: rounded(in.RR, 1), Sleep: in.Sleep}, Baseline: RecoveryBaselines{BaselineWindowDays, hrv.hrvOutput(), nonREMHR.output(), rr.output()}}
 	if in.Temperature != nil && in.Temperature.Nightly != nil && in.Temperature.Baseline != nil {
 		out.Inputs.Temp = ptr(round(*in.Temperature.Nightly-*in.Temperature.Baseline, 2))
+	}
+	if in.TimezoneMismatch {
+		out.Missing = append(out.Missing, "timezone_mismatch")
 	}
 	if in.Sleep == nil {
 		out.Missing = append(out.Missing, "no_sleep")
@@ -48,7 +52,7 @@ func ComputeRecovery(in RecoveryInput) Recovery {
 	}
 	if len(out.Missing) > 0 {
 		out.Reason = ptr(out.Missing[0])
-		if in.Today {
+		if in.Today && !in.TimezoneMismatch {
 			for _, reason := range out.Missing {
 				switch reason {
 				case "no_sleep", "sleep_processing", "no_hrv", "no_non_rem_hr":

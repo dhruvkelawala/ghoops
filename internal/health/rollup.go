@@ -18,8 +18,7 @@ type RollupDay struct {
 	Value json.RawMessage
 }
 
-func (c *Client) RollUp(ctx context.Context, from time.Time) ([]RollupMinute, error) {
-	until := from.AddDate(0, 0, 1)
+func (c *Client) RollUp(ctx context.Context, from, until time.Time) ([]RollupMinute, error) {
 	body := map[string]any{
 		"range":      map[string]string{"startTime": from.UTC().Format(time.RFC3339), "endTime": until.UTC().Format(time.RFC3339)},
 		"windowSize": "60s", "pageSize": 1500,

@@ -31,6 +31,11 @@
 	<array>
 		<string>SofiaSansCondensed-Variable.ttf</string>
 		<string>NunitoSans-Variable.ttf</string>
+		<string>NunitoSansWidget-W500.ttf</string>
+		<string>NunitoSansWidget-W550.ttf</string>
+		<string>NunitoSansWidget-W650.ttf</string>
+		<string>NunitoSansWidget-W700.ttf</string>
+		<string>NunitoSansWidget-W750.ttf</string>
 	</array>
 </dict>
 </plist>

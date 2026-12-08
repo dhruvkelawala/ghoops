@@ -30,10 +30,15 @@ var Catalogue = []Behaviour{
 	{"sauna", "Sauna", "Did you use a sauna?", false},
 	{"cold_exposure", "Cold exposure", "An ice bath or a cold shower?", false},
 	{"melatonin", "Melatonin", "Did you take melatonin?", false},
+	{"cannabis", "Cannabis", "Did you use cannabis?", false},
 }
 
 // RetentionDays bounds how long entries are kept (journal-spec §5.1).
-const RetentionDays = 400
+// MaxEnabledBehaviours bounds the enabled set to fit the phone's grid (journal-spec §5.4).
+const (
+	RetentionDays        = 400
+	MaxEnabledBehaviours = 10
+)
 
 func known(key string) bool {
 	for _, b := range Catalogue {
@@ -99,7 +104,7 @@ func (e *ValidationError) Error() string { return "Invalid journal field: " + e.
 
 var (
 	ErrNotFound = errors.New("journal date not found")
-	ErrChanged  = errors.New("This day's journal changed on your Mac.")
+	ErrChanged  = errors.New("This day's journal has changed.")
 )
 
 // Precondition is the optional if_updated_at of a PUT: absent, null (no entry expected) or a time.
@@ -185,6 +190,9 @@ func ParseBehaviours(list string) ([]string, error) {
 			return nil, &ValidationError{"behaviours"}
 		}
 		seen[key] = true
+	}
+	if len(seen) > MaxEnabledBehaviours {
+		return nil, &ValidationError{"behaviours"}
 	}
 	keys := []string{}
 	for _, behaviour := range Catalogue {

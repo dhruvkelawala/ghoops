@@ -53,6 +53,7 @@ struct GoopActivityRow: View {
     var dimmed = false
     var action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(AppModel.self) private var model
     var body: some View {
         Group {
             switch activity.kind {
@@ -63,8 +64,8 @@ struct GoopActivityRow: View {
     }
     private var accessible: String {
         switch activity.status {
-        case .saving: activity.accessible + ", saving to your Mac"
-        case .waiting: activity.accessible + ", waiting for your Mac"
+        case .saving: activity.accessible + ", saving to \(model.hostName.phrase)"
+        case .waiting: activity.accessible + ", waiting for \(model.hostName.phrase)"
         case nil: activity.accessible
         }
     }

@@ -502,7 +502,7 @@ Existing tests (`EditTests.swift:85-177`, `ChangeTests.swift:10`, `:43`, `:49`, 
 
 **AGENTS.md**, "Hard rules", after the score-engine bullet:
 
-> - The same holds for the Mac's request limits. The edit sheets read the edit horizon, shift, merge gap and count, notes length, activity length and heart-rate span from `status.edit_limits` and keep no copy. Without them a control drops that bound ([edit-limits-spec.md](docs/goop/edit-limits-spec.md)).
+> - The same holds for the Mac's request limits. The edit sheets read the edit horizon, shift, merge gap and count, notes length, activity length and heart-rate span from `status.edit_limits` and keep no copy. Without them a control drops that bound ([edit-limits-spec.md](edit-limits-spec.md)).
 
 **DESIGN.md**:
 - Form rows → Notes: replace "Input is capped at 500 characters and trimmed on save; an empty result means no note." with "Input stops at the Mac's `notes_max_chars` and is trimmed on save; an empty result means no note. At the limit, `Notes can hold up to <n> characters.` appears 8pt below in `bodySmall` `text2`."

@@ -33,11 +33,11 @@ struct GoopTrendScreen: View {
                         .goop(.body).foregroundStyle(Goop.Color.bodyText).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 24).padding(.horizontal, 18)
                     if stats.available != 0 || stats.omittedOpenDay {
                         if typical != nil { GoopTypicalKey(trend: true).frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 22).padding(.horizontal, 18).padding(.bottom, 6) }
-                        GoopTrendChart(rows: rows, metric: metric, window: window, typical: typical, dimmed: model.valuesOpacity < 1, comparison: comparisonConstants).padding(.horizontal, 10).padding(.top, typical == nil ? 22 : 0)
+                        GoopTrendChart(rows: rows, metric: metric, window: window, typical: typical, dimmed: model.valuesOpacity < 1, comparison: comparisonConstants, defaultDate: model.defaultDate).padding(.horizontal, 10).padding(.top, typical == nil ? 22 : 0)
                     } else { GoopPlaceholder(text: "No data in this range").frame(height: 294) }
                 } else if failed {
                     VStack(spacing: 18) {
-                        Text("Needs a connection to your Mac").goop(.bodyMid).foregroundStyle(Goop.Color.caution).frame(maxWidth: .infinity, minHeight: 120)
+                        Text("Needs a connection to \(model.hostName.phrase)").goop(.bodyMid).foregroundStyle(Goop.Color.caution).frame(maxWidth: .infinity, minHeight: 120)
                         GoopButton(title: "TRY AGAIN") { retry += 1 }
                     }.padding(18).frame(minHeight: 294)
                 } else { GoopLoading().frame(height: 294) }
@@ -64,14 +64,29 @@ struct GoopTrendScreen: View {
         guard window.end == model.defaultDate, let vitals = model.cached?.snapshot.day.vitals, let vital = metric.vital(in: vitals), let low = vital.rangeLow, let high = vital.rangeHigh, low <= high else { return nil }
         return low...high
     }
-    private func summary(mean: Double?, comparison: GoopComparisonReference) -> some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
-        return layout {
-            GoopAverage(metric: metric, mean: mean, comparison: comparison, range: window.range, dimmed: model.valuesOpacity < 1).frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 20) {
-                GoopRangeSelector(range: $window.range)
-                GoopRangeNavigation(window: window, oldestDate: model.oldestDate, defaultDate: model.defaultDate, previous: { window = window.prior }, next: { window = window.next(defaultDate: model.defaultDate) })
+    /// AVERAGE beside the range controls when both fit; stacked, controls below, when they don't (trends-year-spec.md §3.1).
+    @ViewBuilder private func summary(mean: Double?, comparison: GoopComparisonReference) -> some View {
+        let average = GoopAverage(metric: metric, mean: mean, comparison: comparison, range: window.range, dimmed: model.valuesOpacity < 1)
+        let stacked = VStack(alignment: .leading, spacing: 18) {
+            average.frame(maxWidth: .infinity, alignment: .leading)
+            rangeControls
+        }
+        if typeSize.isAccessibilitySize {
+            stacked
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 10) {
+                    average.fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity, alignment: .leading)
+                    rangeControls
+                }
+                stacked
             }
+        }
+    }
+    private var rangeControls: some View {
+        VStack(alignment: .trailing, spacing: 20) {
+            GoopRangeSelector(range: $window.range)
+            GoopRangeNavigation(window: window, oldestDate: model.oldestDate, defaultDate: model.defaultDate, previous: { window = window.prior }, next: { window = window.next(defaultDate: model.defaultDate) })
         }
     }
     @MainActor private func load() async {
@@ -79,7 +94,7 @@ struct GoopTrendScreen: View {
         guard let store = model.trendStore else { failed = true; return }
         let requested = window, key = metric
         do {
-            let current = try await store.rows(from: requested.start, to: requested.end)
+            let current = try await store.rows(from: requested.start, to: requested.end, oldest: model.oldestDate)
             try Task.checkCancellation()
             rows = current
         } catch {
@@ -87,7 +102,7 @@ struct GoopTrendScreen: View {
             failed = true
             return
         }
-        guard let previous = try? await store.rows(from: requested.prior.start, to: requested.prior.end), !Task.isCancelled else { return }
+        guard let previous = try? await store.rows(from: requested.prior.start, to: requested.prior.end, oldest: model.oldestDate), !Task.isCancelled else { return }
         prior = requested.prior.summary(rows: previous, metric: key, comparison: comparisonConstants).mean
     }
 }

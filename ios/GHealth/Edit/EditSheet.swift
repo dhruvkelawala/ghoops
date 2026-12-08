@@ -48,11 +48,11 @@ struct EditSheet: View {
                     #endif
                 }
                 .onChange(of: scenePhase) { _, phase in if phase == .active && loadFailed { Task { await load() } } }
-                .goopDestructiveAlert("Delete this activity?", isPresented: $deleting, verb: "Delete", message: "This removes \(name) from ghoops on your phone and your Mac." + (workout.kind == "recorded" ? " Google Health keeps the band's record." : "")) { mutate(.delete) }
+                .goopDestructiveAlert("Delete this activity?", isPresented: $deleting, verb: "Delete", message: "This removes \(name) from ghoops on your phone and \(model.hostName.phrase)." + (workout.kind == "recorded" ? " Google Health keeps the band's record." : "")) { mutate(.delete) }
                 .alert("Restore the band's version?", isPresented: $restoring) {
                     Button("Cancel", role: .cancel) {}
                     Button("Restore") { mutate(.restore) }
-                } message: { Text("This removes your edits and notes for \(name) from ghoops on your Mac. Anything merged into it comes back.") }
+                } message: { Text("This removes your edits and notes for \(name) from ghoops on \(model.hostName.phrase). Anything merged into it comes back.") }
         }
     }
     private var commit: GoopCommit {
@@ -76,7 +76,7 @@ struct EditSheet: View {
             GoopFootnote(text: "Editing changes this activity, not your Day Strain.").padding(.top, 8)
             Group {
                 if let draft { GoopWindowChart(heartRate: draft.heartRate, window: draft.window, bounds: draft.bounds, originalWindows: originalWindows, bandStrips: draft.bandStrips, pauses: workout.pauses) { self.draft?.window = $0 } }
-                else if loadFailed { GoopPlaceholder(text: "Needs a connection to your Mac").frame(height: 230) }
+                else if loadFailed { GoopPlaceholder(text: "Needs a connection to \(model.hostName.phrase)").frame(height: 230) }
                 else { GoopLoading().frame(height: 230) }
             }.padding(.top, 22)
             if workout.kind == "recorded", let original = workout.original { GoopBandLegend(times: "\(GoopFormat.time(original.start)) to \(GoopFormat.time(original.end))").padding(.top, 14) }
@@ -91,7 +91,7 @@ struct EditSheet: View {
             }.padding(.top, 24)
             GoopSectionLabel(title: "NOTES").padding(.top, 24).padding(.bottom, 6)
             GoopNotesField(text: Binding(get: { draft?.notes ?? workout.notes ?? "" }, set: { draft?.notes = $0 }), limit: draft?.limits?.notesMaxChars)
-            Text(workout.kind == "recorded" ? "Edits stay on your Mac. Google Health keeps the band's record." : workout.kind == "goop" ? "Edits stay on your Mac." : "Saving adds this to ghoops on your Mac. Google Health is not changed.")
+            Text(workout.kind == "recorded" ? "Edits stay on \(model.hostName.phrase). Google Health keeps the band's record." : workout.kind == "goop" ? "Edits stay on \(model.hostName.phrase)." : "Saving adds this to ghoops on \(model.hostName.phrase). Google Health is not changed.")
                 .goop(.bodySmall).foregroundStyle(Goop.Color.text2).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 24)
             if workout.kind == "recorded" && workout.edit != nil { GoopButton(title: "RESTORE BAND'S VERSION", identifier: "edit-restore") { restoring = true }.accessibilityLabel("Restore band's version").padding(.top, 12) }
             if workout.kind != "detected" { GoopButton(title: "DELETE ACTIVITY", role: .destructive, identifier: "edit-delete") { deleting = true }.accessibilityLabel("Delete activity").id("edit-delete") }
@@ -161,7 +161,7 @@ struct EditSheet: View {
             if model.editFixture == "sport" { selection = draft?.sport; sportStep = true }
             if model.editFixture == "merge" { mergeCandidate = draft?.next }
             #endif
-        } catch { loadError = ErrorCopy.message(error, context: .readHeartRate) }
+        } catch { loadError = ErrorCopy.message(error, context: .readHeartRate, host: model.hostName) }
     }
     private enum Mutation { case save, merge, delete, restore }
     private func mutate(_ action: Mutation) {
@@ -187,7 +187,7 @@ struct EditSheet: View {
                     model.returnHomeAfterDelete()
                     model.showActivityUndo(ActivityUndo(name: workout.displayName ?? "Activity", change: change))
                 } else { onSaved(change.kind == .name ? change.patch.upsert.first?.id ?? workout.id : workout.id) }
-            } catch { self.saveError = ErrorCopy.message(error, context: action == .delete ? .deleteActivity : .saveActivity, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable) }
+            } catch { self.saveError = ErrorCopy.message(error, context: action == .delete ? .deleteActivity : .saveActivity, protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable, host: model.hostName) }
         }
     }
 }

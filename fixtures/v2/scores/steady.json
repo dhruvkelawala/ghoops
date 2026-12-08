@@ -21,6 +21,12 @@
       "expected": {"mean": 15, "available_days": 7, "steady": 0.2, "scale": "linear"}
     },
     {
+      "name": "resting_heart_rate_sd_floor",
+      "metric": "resting_hr_bpm",
+      "values": [55, 55, 55, 55, 55, 55, 55],
+      "expected": {"mean": 55, "available_days": 7, "steady": 1, "scale": "linear"}
+    },
+    {
       "name": "too_few_positive_values",
       "metric": "hrv_rmssd_ms",
       "values": [40, 40, 40, 50, 50, 50, 0.04],

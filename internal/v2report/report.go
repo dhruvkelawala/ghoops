@@ -181,12 +181,16 @@ func (b *Builder) rangeDates(params url.Values, days int) (string, string, error
 	end := b.engine.DefaultDate()
 	return b.engine.Date(end).AddDate(0, 0, 1-days).Format("2006-01-02"), end, nil
 }
-func (b *Builder) envelope(kind string) Envelope {
-	e := CommandEnvelope(kind, b.engine.Now)
+func (b *Builder) ReportingTimezone() string {
+	return b.engine.State.ReportingTimezone()
+}
+
+func (b *Builder) envelope(kind, date string) Envelope {
+	e := CommandEnvelope(kind, b.engine.Now, b.ReportingTimezone())
 	e.ScoreVersion = score.Version
-	if kind != "brief" && kind != "week" {
+	if kind != "brief" && kind != "week" && kind != "profile" && kind != "journal" {
 		e.Config = &b.engine.Config.Score
-		c := score.ConstantsFor(b.engine.Config.TrimpProfile)
+		c := b.engine.Constants(date)
 		e.Constants = &c
 	}
 	e.Synthetic = b.engine.State.Synthetic
@@ -201,6 +205,8 @@ func (b *Builder) envelope(kind string) Envelope {
 func (b *Builder) Day(date string) Day {
 	out := b.dayValues(date)
 	e := b.engine
+	out.Envelope, out.Freshness = b.envelope("day", date), e.Freshness()
+	out.VO2 = e.VO2(date, out.Strain)
 	out.StrainTarget = score.StrainTargetFor(out.Recovery, out.Strain, e.Config.StrainIntent, e.Load(date))
 	b.addWorkoutComparisons(out.Workouts)
 	out.Comparison = b.comparison(date)
@@ -213,19 +219,18 @@ func (b *Builder) dayValues(date string) Day {
 	workouts := e.Workouts(date, false)
 	recovery, strain := b.recovery(date), e.Strain(date)
 	return Day{
-		Envelope: b.envelope("day"), Freshness: e.Freshness(),
 		Date: date, Current: cycle.Status == "open", Cycle: cycle,
 		Recovery: recovery, Strain: strain,
 		Sleep: e.Sleep(date), SleepPlan: e.SleepPlan(date), Vitals: vitals, Activity: e.Activity(date),
 		Workouts: workouts, Strength: b.strength(date, workouts),
-		VO2: e.VO2(date), Flags: e.Flags(date, vitals),
+		Flags: e.Flags(date, vitals),
 	}
 }
 func (b *Builder) Sleep(date string) Sleep {
-	return Sleep{Envelope: b.envelope("sleep"), Freshness: b.engine.Freshness(), Date: date, SleepDetail: b.engine.SleepDetail(date)}
+	return Sleep{Envelope: b.envelope("sleep", date), Freshness: b.engine.Freshness(), Date: date, SleepDetail: b.engine.SleepDetail(date)}
 }
 func (b *Builder) Workouts(from, to string) Workouts {
-	out := Workouts{Envelope: b.envelope("workouts"), Freshness: b.engine.Freshness(), From: from, To: to, Workouts: []score.Workout{}}
+	out := Workouts{Envelope: b.envelope("workouts", to), Freshness: b.engine.Freshness(), From: from, To: to, Workouts: []score.Workout{}}
 	for day := b.engine.Date(from); day.Format("2006-01-02") <= to; day = day.AddDate(0, 0, 1) {
 		out.Workouts = append(out.Workouts, b.engine.Workouts(day.Format("2006-01-02"), true)...)
 	}
@@ -234,9 +239,13 @@ func (b *Builder) Workouts(from, to string) Workouts {
 	return out
 }
 func (b *Builder) Days(from, to string) Days {
-	out := Days{Envelope: b.envelope("days"), Freshness: b.engine.Freshness(), From: from, To: to, Days: []DayRow{}, Summary: map[string]Summary{}}
+	out := Days{Envelope: b.envelope("days", to), Freshness: b.engine.Freshness(), From: from, To: to, Days: []DayRow{}, Summary: map[string]Summary{}}
 	for day := b.engine.Date(from); day.Format("2006-01-02") <= to; day = day.AddDate(0, 0, 1) {
-		out.Days = append(out.Days, b.row(day.Format("2006-01-02")))
+		d := b.dayValues(day.Format("2006-01-02"))
+		row := b.rowOf(d)
+		vo2 := b.engine.VO2(d.Date, d.Strain)
+		row.VO2Max, row.VO2MaxSource = vo2.Value, vo2.Source
+		out.Days = append(out.Days, row)
 	}
 	for _, key := range []string{"recovery", "strain", "sleep_performance", "asleep_minutes", "hrv_rmssd_ms", "non_rem_hr_bpm", "steps"} {
 		summary := Summary{}
@@ -294,7 +303,8 @@ func (b *Builder) Status() Status {
 	e := b.engine
 	date := e.DefaultDate()
 	recovery := b.recovery(date)
-	out := Status{Envelope: b.envelope("status"), Freshness: e.Freshness(), Date: date, Auth: b.options.Auth, Device: e.Device(), ProviderTimezone: e.ProviderTimezone(), Server: b.options.Server, EditLimits: activities.ReportedLimits(), User: map[string]UserResource{}, Store: StoreStatus{HRDays: len(e.State.HRMinutes)}, Calibration: Calibration{Status: "ready", Calibration: recovery.Calibration}, Collector: Collector{Installed: b.options.ScheduleInstalled, Interval: 30, Success: e.Freshness().Collected, Streams: []StreamStatus{}}}
+	out := Status{Envelope: b.envelope("status", date), Freshness: e.Freshness(), Date: date, Auth: b.options.Auth, Device: e.Device(), ProviderTimezone: e.ProviderTimezone(), Server: b.options.Server, EditLimits: activities.ReportedLimits(), User: map[string]UserResource{}, Store: StoreStatus{HRDays: len(e.State.HRMinutes)}, Calibration: Calibration{Status: "ready", Calibration: recovery.Calibration}, Collector: Collector{Installed: b.options.ScheduleInstalled, Interval: 30, Success: e.Freshness().Collected, Streams: []StreamStatus{}}}
+	out.Profile = ptr(b.profile(date))
 	if recovery.Calibrating {
 		out.Calibration.Status = "calibrating"
 	}
@@ -361,7 +371,7 @@ func (b *Builder) Status() Status {
 func (b *Builder) Snapshot() Snapshot {
 	date := b.engine.DefaultDate()
 	from := b.engine.Date(date)
-	return Snapshot{Envelope: b.envelope("snapshot"), Freshness: b.engine.Freshness(), Date: date, Status: b.Status(), Day: b.Day(date), Sleep: b.Sleep(date), Days: b.Days(from.AddDate(0, 0, -29).Format("2006-01-02"), date), Workouts: b.Workouts(from.AddDate(0, 0, -13).Format("2006-01-02"), date), Journal: b.Journal(JournalDefaultDays)}
+	return Snapshot{Envelope: b.envelope("snapshot", date), Freshness: b.engine.Freshness(), Date: date, Status: b.Status(), Day: b.Day(date), Sleep: b.Sleep(date), Days: b.Days(from.AddDate(0, 0, -29).Format("2006-01-02"), date), Workouts: b.Workouts(from.AddDate(0, 0, -13).Format("2006-01-02"), date), Journal: b.Journal(JournalDefaultDays)}
 }
 func ptr[T any](v T) *T { return &v }
 func text(s string) *string {

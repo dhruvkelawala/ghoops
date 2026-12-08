@@ -9,6 +9,7 @@ struct PairingSheet: View {
     @State private var cameraFailed = false
     @State private var replace = false
     @FocusState private var pasting: Bool
+    private var pendingHost: HostName { HostName.pairing(flow.pendingName) }
 
     var body: some View {
         switch flow.step {
@@ -38,15 +39,16 @@ struct PairingSheet: View {
                 ProgressView().padding(.top, 14)
             }
         case .waiting(let digits):
-            GoopTaskSheet(title: "CONFIRM ON MAC", closeIdentifier: "pairing-close") {
+            GoopTaskSheet(title: "CONFIRM PAIRING", closeIdentifier: "pairing-close") {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(PairingCopy.compareCode).goop(.bodyMid)
+                    Text(PairingCopy.compareCode(host: pendingHost)).goop(.bodyMid)
                     Text(digits).goop(.valueAverage).accessibilityIdentifier("pairing-verification-code")
                         .frame(maxWidth: .infinity, minHeight: 86)
                         .background(Goop.Color.controlFill, in: RoundedRectangle(cornerRadius: Goop.Metric.radiusLegend))
                     HStack(spacing: 10) {
                         ProgressView().tint(Goop.Color.textSoft)
-                        Text("Waiting for your Mac").goop(.bodySmall).foregroundStyle(Goop.Color.textSoft)
+                        Text("Waiting for \(pendingHost.phrase)").goop(.bodySmall).foregroundStyle(Goop.Color.textSoft)
+                            .lineLimit(2).truncationMode(.tail).accessibilityLabel("Waiting for \(pendingHost.phrase)")
                     }.frame(maxWidth: .infinity)
                     caption(PairingCopy.verificationHint)
                 }.padding(.top, 14)
@@ -54,9 +56,9 @@ struct PairingSheet: View {
         case .done:
             EmptyView()
         case .failed(let error, let verifying):
-            GoopTaskSheet(title: verifying ? "CONFIRM ON MAC" : "CHECK ADDRESS", closeIdentifier: "pairing-close") {
+            GoopTaskSheet(title: verifying ? "CONFIRM PAIRING" : "CHECK ADDRESS", closeIdentifier: "pairing-close") {
                 if (error as? PairingError)?.endsEnrolment != true,
-                   let message = ErrorCopy.message(error, context: .pair) {
+                   let message = ErrorCopy.message(error, context: .pair, host: pendingHost) {
                     PairingIssue(message: message).padding(.top, 14)
                 }
             }
@@ -66,7 +68,7 @@ struct PairingSheet: View {
     private func checkAddress(_ code: PairingCode) -> some View {
         let current = model.pairedMac.flatMap { URL(string: $0.url) }
         let differentURL = current.map { $0 != code.origin } ?? false
-        let commit = GoopCommit(title: "PAIR WITH THIS MAC", symbol: "checkmark", identifier: "pairing-confirm", enabled: !model.pairingInProgress) {
+        let commit = GoopCommit(title: "PAIR WITH THIS ADDRESS", symbol: "checkmark", identifier: "pairing-confirm", enabled: !model.pairingInProgress) {
             if differentURL { replace = true }
             else { model.confirmEnrolment(flow) }
         }
@@ -77,12 +79,12 @@ struct PairingSheet: View {
                 if differentURL, let current, let host = current.host {
                     addressRows("PAIRED NOW", host: host, port: current.port ?? 443)
                 }
-                addressRows("MAC IN THE CODE", host: code.host, port: code.port)
+                addressRows("ADDRESS IN THE CODE", host: code.host, port: code.port)
                 caption(PairingCopy.addressHint)
             }.padding(.top, 14)
         }.goopDestructiveAlert(
             "Replace the current pairing?", isPresented: $replace, verb: "Replace pairing",
-            message: model.pairingSwitchMessage("This iPhone switches to \(address). Nothing is deleted on your Mac.", replacing: code.origin)
+            message: model.pairingSwitchMessage("This iPhone switches to \(address). Nothing is deleted on \(model.hostName.phrase).", replacing: code.origin)
         ) { model.confirmEnrolment(flow) }
     }
 
@@ -92,7 +94,7 @@ struct PairingSheet: View {
             issue = nil
             return true
         } catch {
-            issue = ErrorCopy.message(error, context: .pair)
+            issue = ErrorCopy.message(error, context: .pair, host: pendingHost)
             return false
         }
     }
@@ -116,7 +118,7 @@ struct PairingCodeField: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text("OR PASTE THE CODE FROM YOUR MAC").goop(.labelCard).foregroundStyle(Goop.Color.iconMuted)
+            Text("OR PASTE THE PAIRING CODE").goop(.labelCard).foregroundStyle(Goop.Color.iconMuted)
                 .multilineTextAlignment(.center)
             TextField("", text: $text, prompt: Text("GHOOPS1 …").foregroundStyle(Goop.Color.text3))
                 .goop(.bodyMid).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.asciiCapable)

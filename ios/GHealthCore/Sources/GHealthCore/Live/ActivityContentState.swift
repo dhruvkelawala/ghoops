@@ -14,6 +14,11 @@ public struct ActivityContentState: Codable, Hashable, Sendable {
     public var targetHigh: Double?
     public var targetWithin: Bool?
     public var endedAt: Date?
+    public var hostName: String?
+    /// The last 16 minutes of heart rate, oldest first, one mean bpm per 20-s bin; nil where no reading arrived.
+    public var hrTrail: [Int?]?
+    /// Each bin's zone (0–5) from the host's score_constants; nil without them or without a reading.
+    public var hrTrailZones: [Int?]?
 
     public func readout(isStale: Bool) -> LiveReadout {
         LiveReadout(bpm: bpm, zone: zone, hr: ActivityHRState(rawValue: hrState) ?? .none, isStale: isStale, ended: endedAt != nil)
@@ -21,9 +26,10 @@ public struct ActivityContentState: Codable, Hashable, Sendable {
 
     public var endedNote: String? {
         guard endedAt != nil else { return nil }
+        let host = HostName(hostName).phrase
         return strainEstimate == nil
-            ? "Saved on your phone. Strain needs your Mac."
-            : "Saved on your phone. Final Strain comes from your Mac."
+            ? "Saved on your phone. Strain needs \(host)."
+            : "Saved on your phone. Band Strain comes from \(host)."
     }
 
     public init(session: ActivitySession, estimate: LiveEstimate?, now: Date) {
@@ -35,6 +41,11 @@ public struct ActivityContentState: Codable, Hashable, Sendable {
         pausedTotal = session.pausedTotal(at: isPaused ? session.pauses.last!.start : (session.end ?? now))
         hrState = session.hrState(at: now).rawValue
         elapsed = session.state == .running ? nil : session.elapsed(at: now)
+        if session.state != .ended {
+            let trail = HRTrail.bins(samples: session.samples, now: now, isActive: session.isActive)
+            hrTrail = trail
+            hrTrailZones = HRTrail.zones(trail, inputs: estimate?.zoneInputs)
+        }
         if let target = session.target {
             dayStrain = target.projected(liveTrimp: estimate?.trimp, scale: estimate?.scale)
             targetLow = target.low
