@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -138,14 +137,10 @@ func TestLoginLoopbackStatePKCEAndIdentity(t *testing.T) {
 	v := &testutil.Vault{}
 	dir := testutil.Dir(t)
 	m := auth.New(v, dir)
-	l, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.CallbackURL = "http://" + l.Addr().String() + "/oauth/callback"
-	_ = l.Close()
+	m.CallbackURL = "http://127.0.0.1:0/oauth/callback"
 	urls := make(chan string, 1)
 	var challenge string
+	var callbackURL string
 	var exchanges atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -154,7 +149,7 @@ func TestLoginLoopbackStatePKCEAndIdentity(t *testing.T) {
 			_ = r.ParseForm()
 			verifier := r.Form.Get("code_verifier")
 			hash := sha256.Sum256([]byte(verifier))
-			if len(verifier) < 43 || base64.RawURLEncoding.EncodeToString(hash[:]) != challenge || r.Form.Get("code") != "synthetic-code" {
+			if len(verifier) < 43 || base64.RawURLEncoding.EncodeToString(hash[:]) != challenge || r.Form.Get("code") != "synthetic-code" || r.Form.Get("redirect_uri") != callbackURL {
 				t.Error("PKCE exchange mismatch")
 			}
 			fmtJSON(w, map[string]any{"access_token": "synthetic-access", "refresh_token": "synthetic-refresh", "token_type": "Bearer", "expires_in": 3600, "scope": strings.Join(auth.Scopes, " ")})
@@ -188,21 +183,28 @@ func TestLoginLoopbackStatePKCEAndIdentity(t *testing.T) {
 	u, _ := url.Parse(authorizationURL)
 	q := u.Query()
 	challenge = q.Get("code_challenge")
-	if q.Get("access_type") != "offline" || q.Get("code_challenge_method") != "S256" || q.Get("scope") != strings.Join(auth.Scopes, " ") || len(q.Get("state")) < 43 || q.Get("redirect_uri") != m.CallbackURL {
+	callbackURL = q.Get("redirect_uri")
+	callback, err := url.Parse(callbackURL)
+	if err != nil || callback.Scheme != "http" || callback.Hostname() != "127.0.0.1" || callback.Port() == "" || callback.Port() == "0" || callback.Path != "/oauth/callback" {
+		t.Fatal("unsafe callback redirect_uri", callbackURL)
+	}
+	if q.Get("access_type") != "offline" || q.Get("code_challenge_method") != "S256" || q.Get("scope") != strings.Join(auth.Scopes, " ") || len(q.Get("state")) < 43 {
 		t.Fatal("unsafe authorization parameters", q)
 	}
-	bad, err := http.Get(m.CallbackURL + "?state=wrong&code=synthetic-code")
+	bad, err := http.Get(callbackURL + "?state=wrong&code=synthetic-code")
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, _ = io.Copy(io.Discard, bad.Body)
 	bad.Body.Close()
 	if bad.StatusCode != 400 || exchanges.Load() != 0 {
 		t.Fatal("invalid state accepted")
 	}
-	good, err := http.Get(m.CallbackURL + "?" + url.Values{"state": {q.Get("state")}, "code": {"synthetic-code"}}.Encode())
+	good, err := http.Get(callbackURL + "?" + url.Values{"state": {q.Get("state")}, "code": {"synthetic-code"}}.Encode())
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, _ = io.Copy(io.Discard, good.Body)
 	good.Body.Close()
 	if err := <-done; err != nil {
 		t.Fatal(err)

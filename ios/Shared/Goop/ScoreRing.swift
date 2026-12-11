@@ -11,11 +11,11 @@ enum GoopScore: String, CaseIterable {
         case .recovery: Goop.recoveryColor(band)
         }
     }
-    func label(value: Double?, band: Band3? = nil, strainBand: StrainBand? = nil, inProgress: Bool = false) -> String {
+    func label(value: Double?, band: Band3? = nil, strainBand: StrainBand? = nil, inProgress: Bool = false, note: String? = nil) -> String {
         guard let value else { return "\(rawValue), no data" }
         let amount = self == .strain ? "\(GoopFormat.number(value, decimals: 1)) of 21" : "\(GoopFormat.number(value)) percent" // goop-lint: allow enginenumber: schema: Strain is 0 to 21, contract §5.4
         let band = self == .recovery ? band?.rawValue : self == .strain ? strainBand?.rawValue.replacingOccurrences(of: "_", with: " ") : nil
-        return ([rawValue, amount] + [band, inProgress && self == .strain ? "so far" : nil].compactMap { $0 }).joined(separator: ", ")
+        return ([rawValue, amount] + [band, note, inProgress && self == .strain ? "so far" : nil].compactMap { $0 }).joined(separator: ", ")
     }
 }
 

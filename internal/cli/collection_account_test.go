@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -102,14 +101,14 @@ func TestV2OnlyProfileKeepsOwnerThroughLogoutAndLogin(t *testing.T) {
 	if code, _, stderr := run(t, []string{"--state-dir", dir, "day", "--date", "2026-03-10"}, opts); code != 0 || stderr != "" {
 		t.Fatal("offline read after logout failed", code, stderr)
 	}
-	if code, stderr := completeSyntheticLogin(t, manager, args, opts); code != 1 || !strings.Contains(stderr, "another account already owns this profile; use a separate --state-dir") {
+	if code, stderr := completeSyntheticLogin(t, args, opts); code != 1 || !strings.Contains(stderr, "another account already owns this profile; use a separate --state-dir") {
 		t.Fatal("v2-only profile did not refuse a different account", code, stderr)
 	}
 	if _, err := vault.Get(sessionItem); err != secure.ErrNotFound {
 		t.Fatal("the refused login wrote credentials", err)
 	}
 	another.Store(false)
-	if code, stderr := completeSyntheticLogin(t, manager, args, opts); code != 0 || stderr != "" {
+	if code, stderr := completeSyntheticLogin(t, args, opts); code != 0 || stderr != "" {
 		t.Fatal("login refused the original account", code, stderr)
 	}
 	if account, err := manager.Account(t.Context()); err != nil || account != syntheticOwner {
@@ -241,14 +240,7 @@ func syntheticCollection(t *testing.T, dir string, vault secure.Vault, now time.
 
 func syntheticLoginArgs(t *testing.T, manager *auth.Manager) []string {
 	t.Helper()
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	manager.CallbackURL = "http://" + listener.Addr().String() + "/oauth/callback"
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
+	manager.CallbackURL = "http://127.0.0.1:0/oauth/callback"
 	clientFile := filepath.Join(manager.Dir, "synthetic-client.json")
 	client := fmt.Sprintf(`{"web":{"client_id":"synthetic-client","client_secret":"synthetic-secret","redirect_uris":[%q]}}`, manager.CallbackURL)
 	if err := os.WriteFile(clientFile, []byte(client), 0600); err != nil {
@@ -266,7 +258,7 @@ func (w consentWriter) Write(data []byte) (int, error) {
 	return len(data), nil
 }
 
-func completeSyntheticLogin(t *testing.T, manager *auth.Manager, args []string, options cli.Options) (int, string) {
+func completeSyntheticLogin(t *testing.T, args []string, options cli.Options) (int, string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -286,8 +278,9 @@ func completeSyntheticLogin(t *testing.T, manager *auth.Manager, args []string, 
 	if err != nil {
 		t.Fatal("invalid synthetic consent URL")
 	}
+	callbackURL := consentURL.Query().Get("redirect_uri")
 	query := url.Values{"state": {consentURL.Query().Get("state")}, "code": {"synthetic-code"}}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, manager.CallbackURL+"?"+query.Encode(), nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, callbackURL+"?"+query.Encode(), nil)
 	if err != nil {
 		t.Fatal("invalid synthetic callback")
 	}

@@ -40,7 +40,7 @@ In the Google Health app on your phone, sign in with the Google account you adde
 
 ## Sign in and check access
 
-Install the Mac CLI before running these commands. [Build and install ghoops](../README.md#build-and-install)
+Install the Mac CLI before running these commands. [Build and install ghoops](install.md#build-and-install)
 
 ```sh
 ghoops auth login --client-file "$HOME/.config/ghealth/client.json"
@@ -50,7 +50,7 @@ ghoops probe --v2
 
 Sign in on the Mac with the linked account and approve all seven read permissions. In Testing, Google may warn that the app is unverified. Check that the prompt names the app you just created. [Google's Testing mode](https://support.google.com/cloud/answer/15549945)
 
-`auth status` checks your saved sign-in locally. `probe --v2` contacts Google Health and reports statuses and record counts. Once the probe can reach your streams, continue with background collection. [Background collection](../README.md#background-collection)
+`auth status` checks your saved sign-in locally. `probe --v2` contacts Google Health and reports statuses and record counts. Once the probe can reach your streams, continue with background collection. [Background collection](install.md#background-collection)
 
 ## FAQ
 

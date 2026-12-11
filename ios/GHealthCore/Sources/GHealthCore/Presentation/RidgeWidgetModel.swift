@@ -171,16 +171,19 @@ public struct RidgeWidgetModel: Sendable, Equatable {
     public static func placeholder(now: Date) -> RidgeWidgetModel { RidgeWidgetModel(placeholderAt: now) }
 
     private static func line(_ score: Score, day: Day?, suffix: String) -> ScoreLine {
-        let (value, band, caption): (Double?, Band3?, String?) = switch score {
-        case .sleep: (day?.sleep.performance.value.map(Double.init), nil, nil)
-        case .recovery: (day?.recovery.value.map(Double.init), day?.recovery.band, day?.recovery.calibrating == true ? "Calibrating" : nil)
-        case .strain: (day?.strain.value, nil, day?.strain.confidence == .low ? "Low data" : nil)
+        let (value, band, qualifier, spokenNote): (Double?, Band3?, String?, String?) = switch score {
+        case .sleep: (day?.sleep.performance.value.map(Double.init), nil, nil, nil)
+        case .recovery:
+            (day?.recovery.value.map(Double.init), day?.recovery.band,
+             day?.recovery.value != nil && day?.recovery.calibrating == true ? "Calibrating" : nil,
+             day.flatMap { DialCaption.recoverySpoken($0.recovery) })
+        case .strain:
+            (day?.strain.value, nil, nil, day.flatMap { DialCaption.strainSpoken($0.strain) })
         }
         let number = GoopFormat.number(value, decimals: score == .strain ? 1 : 0)
         let text = value == nil ? "—" : number + (score.percent ? "%" : "")
         let fraction = value.map { min(max($0 / maximum(score), 0), 1) }
-        let qualifier = value == nil ? nil : caption
-        let spokenQualifier = qualifier.map { ", \($0.lowercased())" } ?? ""
+        let spokenQualifier = spokenNote.map { ", \($0)" } ?? ""
         let soFar = value != nil && score == .strain && day?.strain.status == .inProgress ? ", so far" : ""
         return ScoreLine(score: score, value: value, text: text, number: value == nil ? "—" : number, fraction: fraction, band: band,
                          qualifier: qualifier, spokenReading: "\(score.title), \(text)\(spokenQualifier)\(soFar)", spokenSuffix: suffix)

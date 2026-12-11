@@ -307,6 +307,8 @@ func (m *Manager) Login(ctx context.Context, client ClientSpec, expectedAccount 
 		return errors.New("cannot bind loopback callback; port may already be in use")
 	}
 	defer listener.Close()
+	callback.Host = listener.Addr().String()
+	redirectURI := callback.String()
 	type callbackResult struct {
 		code   string
 		denied bool
@@ -330,6 +332,7 @@ func (m *Manager) Login(ctx context.Context, client ClientSpec, expectedAccount 
 		_, _ = io.WriteString(w, "Authorization received. Return to your terminal.")
 	})
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 5 * time.Second, MaxHeaderBytes: 8192, ErrorLog: log.New(io.Discard, "", 0)}
+	server.SetKeepAlivesEnabled(false)
 	serverErr := make(chan error, 1)
 	go func() { serverErr <- server.Serve(listener) }()
 	defer func() {
@@ -343,7 +346,7 @@ func (m *Manager) Login(ctx context.Context, client ClientSpec, expectedAccount 
 	if err != nil {
 		return errors.New("invalid authorization endpoint")
 	}
-	u.RawQuery = url.Values{"client_id": {client.ID}, "redirect_uri": {m.CallbackURL}, "response_type": {"code"}, "access_type": {"offline"}, "scope": {strings.Join(Scopes, " ")}, "prompt": {"consent"}, "state": {state}, "code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])}, "code_challenge_method": {"S256"}}.Encode()
+	u.RawQuery = url.Values{"client_id": {client.ID}, "redirect_uri": {redirectURI}, "response_type": {"code"}, "access_type": {"offline"}, "scope": {strings.Join(Scopes, " ")}, "prompt": {"consent"}, "state": {state}, "code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])}, "code_challenge_method": {"S256"}}.Encode()
 	if _, err := fmt.Fprintln(output, u.String()); err != nil {
 		return errors.New("cannot display authorization URL")
 	}
@@ -361,7 +364,7 @@ func (m *Manager) Login(ctx context.Context, client ClientSpec, expectedAccount 
 		if r.denied {
 			return errors.New("authorization denied")
 		}
-		s, err := m.exchange(ctx, client, url.Values{"grant_type": {"authorization_code"}, "code": {r.code}, "redirect_uri": {m.CallbackURL}, "code_verifier": {verifier}})
+		s, err := m.exchange(ctx, client, url.Values{"grant_type": {"authorization_code"}, "code": {r.code}, "redirect_uri": {redirectURI}, "code_verifier": {verifier}})
 		if err != nil {
 			return err
 		}

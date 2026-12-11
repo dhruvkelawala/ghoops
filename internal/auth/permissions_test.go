@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -155,39 +154,39 @@ func TestStatusReportsRequestedPermissions(t *testing.T) {
 	}
 }
 
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func loginWithConsent(t *testing.T, scope *string, refresh string, identityStatus int, expected string) (*auth.Manager, *testutil.Vault, string, error) {
 	t.Helper()
 	v := &testutil.Vault{}
 	dir := testutil.Dir(t)
 	m := auth.New(v, dir)
-	listener, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.CallbackURL = "http://" + listener.Addr().String() + "/oauth/callback"
-	_ = listener.Close()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	m.CallbackURL = "http://127.0.0.1:0/oauth/callback"
+	m.HTTP = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		rec := httptest.NewRecorder()
 		switch r.URL.Path {
 		case "/token":
 			response := map[string]any{"access_token": "synthetic-consent-access", "refresh_token": refresh, "token_type": "Bearer", "expires_in": 3600}
 			if scope != nil {
 				response["scope"] = *scope
 			}
-			fmtJSON(w, response)
+			fmtJSON(rec, response)
 		case "/identity":
 			if r.Header.Get("Authorization") != "Bearer synthetic-consent-access" {
 				t.Error("identity used wrong token")
 			}
-			w.WriteHeader(identityStatus)
-			fmtJSON(w, map[string]string{"healthUserId": "synthetic-user"})
+			rec.WriteHeader(identityStatus)
+			fmtJSON(rec, map[string]string{"healthUserId": "synthetic-user"})
 		default:
 			t.Error("unexpected OAuth route")
-			w.WriteHeader(http.StatusNotFound)
+			rec.WriteHeader(http.StatusNotFound)
 		}
-	}))
-	t.Cleanup(server.Close)
-	m.TokenURL = server.URL + "/token"
-	m.IdentityURL = server.URL + "/identity"
+		return rec.Result(), nil
+	})}
+	m.TokenURL = "https://oauth.invalid/token"
+	m.IdentityURL = "https://oauth.invalid/identity"
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	urls := make(chan string, 1)
@@ -210,10 +209,16 @@ func loginWithConsent(t *testing.T, scope *string, refresh string, identityStatu
 	if u.Query().Get("scope") != strings.Join(auth.Scopes, " ") {
 		t.Fatal("requested scopes changed")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.CallbackURL+"?"+url.Values{"state": {u.Query().Get("state")}, "code": {"synthetic-code"}}.Encode(), nil)
+	callbackURL := u.Query().Get("redirect_uri")
+	callback, err := url.Parse(callbackURL)
+	if err != nil || callback.Scheme != "http" || callback.Hostname() != "127.0.0.1" || callback.Port() == "" || callback.Port() == "0" || callback.Path != "/oauth/callback" {
+		t.Fatalf("unexpected loopback callback redirect_uri: %q", callbackURL)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, callbackURL+"?"+url.Values{"state": {u.Query().Get("state")}, "code": {"synthetic-code"}}.Encode(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Close = true
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

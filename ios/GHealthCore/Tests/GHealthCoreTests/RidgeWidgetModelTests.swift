@@ -58,13 +58,13 @@ import Testing
         #expect(model.line(.sleep).text == "93%" && model.line(.strain).text == "12.8")
     }
 
-    @Test func calibratingRecoveryAndLowConfidenceStrainQualifyTheirValues() throws {
+    @Test func calibratingShowsVisuallyWhilePartialDataStaysInVoiceOver() throws {
         let model = try fresh {
             $0.day.recovery.value = 80
             $0.day.recovery.calibrating = true
             $0.day.strain.confidence = .low
         }
-        #expect(model.scores.map(\.qualifier) == [nil, "Calibrating", "Low data"])
+        #expect(model.scores.map(\.qualifier) == [nil, "Calibrating", nil])
         #expect(model.line(.recovery).spoken == "Recovery, 80%, calibrating")
         #expect(model.line(.strain).spoken == "Strain, 12.8, low data, so far")
         let closed = try fresh {
@@ -72,8 +72,17 @@ import Testing
             $0.day.strain.status = .ok
             $0.day.strain.value = 0.2
         }
-        #expect(closed.line(.strain).qualifier == "Low data")
+        #expect(closed.line(.strain).qualifier == nil)
         #expect(closed.line(.strain).spoken == "Strain, 0.2, low data")
+        let partial = try fresh {
+            $0.day.recovery.components?.optionalMissing = ["skin_temperature"]
+            $0.day.strain.confidence = .medium
+            $0.day.strain.hrCoverage = 0.72
+        }
+        #expect(partial.scores.allSatisfy { $0.qualifier == nil })
+        #expect(partial.line(.recovery).spoken == "Recovery, 73%, no skin temp")
+        #expect(partial.line(.strain).spoken == "Strain, 12.8, based on 72%, so far")
+        #expect(partial.inlineSpoken == "Sleep, 93%. Recovery, 73%, no skin temp. Strain, 12.8, based on 72%, so far")
         let missing = try fresh {
             $0.day.strain.confidence = .low
             $0.day.strain.value = nil

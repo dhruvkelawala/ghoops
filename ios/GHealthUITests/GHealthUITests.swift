@@ -967,7 +967,9 @@ final class GHealthUITests: XCTestCase {
                 XCTAssertEqual(app.buttons["recovery-link"].label, "Recovery, no data")
                 XCTAssertTrue(app.staticTexts["Waiting for last night's sleep"].firstMatch.exists)
                 XCTAssertFalse(app.buttons["sleep-activity-link"].exists)
-            case "calibrating": XCTAssertTrue(app.staticTexts["Calibrating"].exists)
+            case "calibrating":
+                XCTAssertTrue(app.staticTexts["Calibrating"].exists)
+                XCTAssertEqual(app.buttons["recovery-link"].label, "Recovery, 80 percent, high, calibrating")
             case "new_user": XCTAssertTrue(app.staticTexts["Calibrating: 3 of 7 nights"].exists)
             case "offline": XCTAssertTrue(app.staticTexts["Offline. Showing your saved data."].exists)
             default: break
@@ -1792,7 +1794,9 @@ final class GHealthUITests: XCTestCase {
         let app = XCUIApplication()
         for (set, score, small, spoken) in [
             ("calibrating", "recovery", "widget-ridge-small", "Recovery, 80%, calibrating"),
-            ("strain_sparse", "strain", "widget-ridge-small-strain", "Strain, 0.2, low data")
+            ("strain_sparse", "strain", "widget-ridge-small-strain", "Strain, 0.2, low data"),
+            ("honest_dials", "recovery", "widget-ridge-small", "Recovery, 73%, no skin temp"),
+            ("honest_dials", "strain", "widget-ridge-small-strain", "Strain, 12.8, based on 72%, so far")
         ] {
             app.launchArguments = ["-GHealthWidgetPreview", set]
             app.launch()
@@ -2432,6 +2436,8 @@ final class GHealthUITests: XCTestCase {
         app.launchArguments = ["-GHealthFixture", "strain_sparse"]
         app.launch()
         XCTAssertTrue(app.buttons["strain-link"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.staticTexts["Low data"].exists)
+        XCTAssertEqual(app.buttons["strain-link"].label, "Strain, 0.2 of 21, light, low data")
         app.buttons["strain-link"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["strain-screen"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Strain, 0.2 of 21")).firstMatch.exists)
@@ -2787,8 +2793,10 @@ final class GHealthUITests: XCTestCase {
         app.launchArguments = ["-GHealthFixture", "honest_dials"]
         app.launch()
         XCTAssertTrue(app.buttons["strain-link"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["No skin temp"].exists)
-        XCTAssertTrue(app.staticTexts["Based on 72%"].exists)
+        XCTAssertFalse(app.staticTexts["No skin temp"].exists)
+        XCTAssertFalse(app.staticTexts["Based on 72%"].exists)
+        XCTAssertEqual(app.buttons["recovery-link"].label, "Recovery, 73 percent, high, no skin temp")
+        XCTAssertEqual(app.buttons["strain-link"].label, "Strain, 12.8 of 21, moderate, based on 72%, so far")
         capture("honest-home-dials", app: app)
         app.terminate()
 

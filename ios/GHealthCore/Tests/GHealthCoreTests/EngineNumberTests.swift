@@ -245,7 +245,8 @@ private func engineScales(_ constants: ScoreConstants?) -> [LevelScale] {
     day.strain.hrCoverage = 0.43
     day.strain.coverageUntil = day.freshness.deviceLastSyncAt?.addingTimeInterval(-7 * 60)
     let target = try #require(SessionTarget.make(day: day, sessionStart: day.generatedAt))
-    #expect(DialCaption.strain(day.strain) == "Based on 43%")
+    #expect(DialCaption.strain(day.strain) == nil)
+    #expect(DialCaption.strainSpoken(day.strain) == "based on 43%")
     let note = ReportingZone(day.timezone).withValue { target.syncNote(sessionStart: day.generatedAt) }
     #expect(note == "From your band's last sync at 14:01")
     #expect(EngineText.settledNote(liveStrain: 2.57, hasBandStrain: true) == "Strain from your band's data. Live estimate was 2.6.")

@@ -964,6 +964,8 @@ Two roles have separate treatments. Above rows and controls, `GoopSectionLabel` 
 ### Signature: ScoreRing and the notched card
 `ScoreRing` is a butt-capped stroke on a `ringTrack` track. It animates in over 0.6s ease-out only when Reduce Motion is off, and the fixture and widget variants skip the animation. Detail dials put the gh○●ps wordmark (`wordmarkDial`, size 24) above the score. The notched contributor card sits 26pt under the detail dial with its notch pointing up at the dial, and is the visual link between a score and its causes.
 
+**The Clean Glance Rule.** Home and the widgets show a score, or a dash with its reason. Notes about how complete the data was live one tap away on the details screen and in VoiceOver. The only caption under a scored dial is `Calibrating`.
+
 ## Do's and Don'ts
 
 ### Do:

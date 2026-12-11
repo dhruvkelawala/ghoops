@@ -16,15 +16,16 @@ struct GoopHomeDials: View {
         HStack(alignment: .top, spacing: 0) {
             dial(.sleep, value: sleep?.value.map(Double.init), caption: sleep.flatMap(DialCaption.sleep))
             Spacer(minLength: 0)
-            dial(.recovery, value: recovery?.value.map(Double.init), caption: recovery.flatMap(DialCaption.recovery))
+            dial(.recovery, value: recovery?.value.map(Double.init), caption: recovery.flatMap(DialCaption.recovery), spoken: recovery.flatMap(DialCaption.recoverySpoken))
             Spacer(minLength: 0)
-            dial(.strain, value: strain?.value, caption: strain.flatMap(DialCaption.strain))
+            dial(.strain, value: strain?.value, caption: strain.flatMap(DialCaption.strain), spoken: strain.flatMap(DialCaption.strainSpoken))
         }.padding(.horizontal, GoopHomeDialLayout.endInset)
     }
-    private func dial(_ score: GoopScore, value: Double?, caption: String?) -> some View {
+    private func dial(_ score: GoopScore, value: Double?, caption: String?, spoken: String? = nil) -> some View {
         let pending = pending.contains(score.rawValue.lowercased())
         let value = pending ? nil : value
         let caption = updating.contains(score.rawValue.lowercased()) ? "UPDATING" : pending ? nil : caption
+        let note = value == nil ? nil : spoken
         return Button { action(score) } label: {
             VStack(spacing: 0) {
                 face(score, value: value)
@@ -41,8 +42,8 @@ struct GoopHomeDials: View {
             }.frame(width: ScoreRing.Variant.home.diameter)
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier("\(score.rawValue.lowercased())-link")
-            .accessibilityLabel(score.label(value: value, band: day?.recovery.band, strainBand: day?.strain.band, inProgress: day?.strain.status == .inProgress))
-            .accessibilityHint(caption ?? "")
+            .accessibilityLabel(score.label(value: value, band: day?.recovery.band, strainBand: day?.strain.band, inProgress: day?.strain.status == .inProgress, note: note))
+            .accessibilityHint(value == nil ? (caption ?? "") : "")
     }
 
     @ViewBuilder private func face(_ score: GoopScore, value: Double?) -> some View {
