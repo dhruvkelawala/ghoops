@@ -68,6 +68,11 @@
       "direction": null,
       "days_7": 1,
       "days_30": 1
+    },
+    "resting_hr_bpm": {
+      "direction": "near",
+      "days_7": 7,
+      "days_30": 30
     }
   },
   "vitals_adverse": [],
@@ -99,6 +104,9 @@
       "detected_efforts": 0,
       "by_sport": []
     }
+  },
+  "sleep_timing": {
+    "nights": 6
   },
   "note": "ghoops estimates from documented formulas; not medical advice. Strain uses Banister's published heart-rate formula on a scale ghoops set from public examples; it is not WHOOP's Strain."
 }

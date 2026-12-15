@@ -81,7 +81,7 @@ Version 2 (JSON, local reads never collect implicitly):
   timezone set <Area/City>    Choose the reporting zone before collecting data
   status                      Read auth, collector, device and calibration status
   snapshot                    Read status, day, sleep, trends and workouts
-  brief [--date D] [--include-values] [--part morning|evening|week]
+  brief [--date D] [--include-values] [--part morning|evening|week] [--format json|text] [--no-note]
                                Read a compact agent summary
   config show | set KEY VALUE | unset KEY
                                Read or change score configuration

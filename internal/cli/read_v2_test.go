@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/dhruvkelawala/ghoops/internal/health"
+	"github.com/dhruvkelawala/ghoops/internal/store2"
 	"github.com/dhruvkelawala/ghoops/internal/testutil"
 	"github.com/dhruvkelawala/ghoops/internal/v2report"
 )
@@ -80,6 +81,93 @@ func TestBriefPartCLI(t *testing.T) {
 				t.Fatalf("invalid part %q: %d %s", part, code, stderr.String())
 			}
 		}
+	}
+}
+
+func TestBriefFormatCLI(t *testing.T) {
+	t.Setenv("HOME", testutil.Dir(t))
+	dir := testutil.Dir(t)
+	vault := &testutil.Vault{}
+	raw, err := os.ReadFile("../../fixtures/v2/inputs/store_full.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state store2.State2
+	if err := json.Unmarshal(raw, &state); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 3, 10, 14, 30, 0, 0, time.UTC)
+	if err := (store2.Store{Dir: dir, Vault: vault}).Save(state, now); err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{Vault: vault, Now: func() time.Time { return now }}
+	run := func(args ...string) (int, string, string) {
+		var out, stderr bytes.Buffer
+		code := Run(context.Background(), append([]string{"--state-dir", dir}, args...), nil, &out, &stderr, opts)
+		return code, out.String(), stderr.String()
+	}
+
+	for _, tc := range []struct {
+		args   []string
+		golden string
+	}{
+		{[]string{"brief", "--format", "text", "--date", "2026-03-10"}, "../../fixtures/v2/brief_full_text.txt"},
+		{[]string{"brief", "--format", "text", "--no-note", "--date", "2026-03-10"}, "../../fixtures/v2/brief_full_text_no_note.txt"},
+		{[]string{"brief", "--format", "text", "--part", "morning", "--date", "2026-03-10"}, "../../fixtures/v2/brief_full_text.txt"},
+		{[]string{"brief", "--format", "text", "--part", "evening", "--date", "2026-03-10"}, "../../fixtures/v2/brief_full_evening_text.txt"},
+		{[]string{"brief", "--format", "text", "--part", "evening", "--no-note", "--date", "2026-03-10"}, "../../fixtures/v2/brief_full_evening_text_no_note.txt"},
+		{[]string{"brief", "--format", "text", "--part", "week", "--date", "2026-03-08"}, "../../fixtures/v2/brief_week_text.txt"},
+	} {
+		code, out, stderr := run(tc.args...)
+		if code != 0 || stderr != "" {
+			t.Fatalf("%v: exit %d stderr=%q", tc.args, code, stderr)
+		}
+		want, err := os.ReadFile(tc.golden)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out != string(want) {
+			t.Fatalf("%v mismatch:\ngot:\n%s\nwant:\n%s", tc.args, out, string(want))
+		}
+	}
+
+	// Default and explicit --format json remain schema-3 JSON.
+	for _, args := range [][]string{
+		{"brief", "--format", "json", "--date", "2026-03-10"},
+		{"brief", "--json", "--format", "json", "--date", "2026-03-10"},
+	} {
+		code, out, stderr := run(args...)
+		var body struct {
+			Version int    `json:"schema_version"`
+			Kind    string `json:"kind"`
+		}
+		if code != 0 || stderr != "" || json.Unmarshal([]byte(out), &body) != nil || body.Version != 3 || body.Kind != "brief" {
+			t.Fatalf("%v: exit %d out=%q stderr=%q", args, code, out, stderr)
+		}
+	}
+
+	// Usage errors.
+	for _, tc := range []struct {
+		name string
+		args []string
+		word string
+	}{
+		{"json_with_text_after", []string{"brief", "--json", "--format", "text"}, "format"},
+		{"json_with_text_before", []string{"--json", "brief", "--format", "text"}, "format"},
+		{"no_note_with_default_json", []string{"brief", "--no-note"}, "no-note"},
+		{"no_note_with_explicit_json", []string{"brief", "--format", "json", "--no-note"}, "no-note"},
+		{"no_note_with_json_flag", []string{"brief", "--json", "--no-note"}, "no-note"},
+		{"unknown_format", []string{"brief", "--format", "yaml"}, "format"},
+		{"empty_format", []string{"brief", "--format", ""}, "format"},
+		{"invalid_part_with_text", []string{"brief", "--format", "text", "--part", "noon"}, "part"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, out, stderr := run(tc.args...)
+			var body v2report.ErrorBody
+			if code != 2 || out != "" || json.Unmarshal([]byte(stderr), &body) != nil || body.Error.Code != "invalid_request" || !strings.Contains(body.Error.Message, tc.word) {
+				t.Fatalf("%v: exit %d out=%q stderr=%q", tc.args, code, out, stderr)
+			}
+		})
 	}
 }
 

@@ -65,4 +65,14 @@ with tempfile.TemporaryDirectory(prefix="ghealth-smoke-") as state:
         if command == "status":
             host_name = body["server"]["host_name"]
             assert host_name is None or (isinstance(host_name, str) and 1 <= len(host_name) <= 40)
+    brief_text = run("brief", "--format", "text").stdout
+    assert brief_text.startswith("Recovery ") and brief_text.endswith("Not synced yet.\n")
+    brief_no_note = run("brief", "--format", "text", "--no-note").stdout
+    assert brief_no_note.endswith("Note: Not synced yet.\n")
+    brief_week_text = run("brief", "--part", "week", "--format", "text").stdout
+    assert "Tomorrow: " in brief_week_text and brief_week_text.endswith("Not synced yet.\n")
+    brief_err = run("brief", "--json", "--format", "text", code=2)
+    assert brief_err.stdout == "" and json.loads(brief_err.stderr)["error"]["code"] == "invalid_request"
+    brief_no_note_err = run("brief", "--no-note", code=2)
+    assert brief_no_note_err.stdout == "" and json.loads(brief_no_note_err.stderr)["error"]["code"] == "invalid_request"
 print(f"Black-box smoke passed: {checks} assertions through CLI invocations; no live data.")

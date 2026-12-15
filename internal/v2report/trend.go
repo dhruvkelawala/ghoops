@@ -24,16 +24,17 @@ type BriefTrendValues struct {
 	Mean30 *float64 `json:"mean_30"`
 }
 type BriefTrends struct {
-	Recovery BriefTrend `json:"recovery"`
-	HRV      BriefTrend `json:"hrv_rmssd_ms"`
-	NonREMHR BriefTrend `json:"non_rem_hr_bpm"`
-	Sleep    BriefTrend `json:"sleep_performance"`
-	Asleep   BriefTrend `json:"asleep_minutes"`
-	Strain   BriefTrend `json:"strain"`
+	Recovery  BriefTrend `json:"recovery"`
+	HRV       BriefTrend `json:"hrv_rmssd_ms"`
+	NonREMHR  BriefTrend `json:"non_rem_hr_bpm"`
+	Sleep     BriefTrend `json:"sleep_performance"`
+	Asleep    BriefTrend `json:"asleep_minutes"`
+	Strain    BriefTrend `json:"strain"`
+	RestingHR BriefTrend `json:"resting_hr_bpm"`
 }
 
 func briefTrends(rows []DayRow, values bool) BriefTrends {
-	metrics := [6][]*float64{}
+	metrics := [7][]*float64{}
 	for _, row := range rows {
 		var asleep *float64
 		if row.Asleep != nil {
@@ -43,7 +44,7 @@ func briefTrends(rows []DayRow, values bool) BriefTrends {
 		if row.CycleStatus != "closed" {
 			strain = nil
 		}
-		for i, value := range []*float64{row.Recovery, row.HRV, floatValue(row.NonREMHR), row.Performance, asleep, strain} {
+		for i, value := range []*float64{row.Recovery, row.HRV, floatValue(row.NonREMHR), row.Performance, asleep, strain, row.RHR} {
 			metrics[i] = append(metrics[i], value)
 		}
 	}
@@ -51,6 +52,7 @@ func briefTrends(rows []DayRow, values bool) BriefTrends {
 		Recovery: briefTrend(metrics[0], values), HRV: briefTrend(metrics[1], values),
 		NonREMHR: briefTrend(metrics[2], values), Sleep: briefTrend(metrics[3], values),
 		Asleep: briefTrend(metrics[4], values), Strain: briefTrend(metrics[5], values),
+		RestingHR: briefTrend(metrics[6], values),
 	}
 }
 

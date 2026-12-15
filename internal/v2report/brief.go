@@ -1,6 +1,24 @@
 package v2report
 
-import "time"
+import (
+	"fmt"
+	"math"
+	"time"
+)
+
+const (
+	SleepTimingNights    = 7
+	SleepTimingMinNights = 3
+)
+
+type BriefSleepTiming struct {
+	Nights int `json:"nights"`
+	*BriefSleepTimingValues
+}
+type BriefSleepTimingValues struct {
+	MeanBedtime   *string `json:"mean_bedtime"`
+	SpreadMinutes *int    `json:"spread_minutes"`
+}
 
 type BriefTarget struct {
 	Status   string  `json:"status"`
@@ -104,7 +122,53 @@ func (b *Builder) Brief(date string, values bool, part string) Brief {
 	}
 	if part == "week" {
 		out.Week = briefWeek(b.Week(date), values)
+		starts := make([]time.Time, 0, SleepTimingNights)
+		for at := end.AddDate(0, 0, 1-SleepTimingNights); !at.After(end); at = at.AddDate(0, 0, 1) {
+			if start := b.engine.MainSleepStart(at.Format(dateLayout)); start != nil {
+				starts = append(starts, *start)
+			}
+		}
+		out.SleepTiming = briefSleepTiming(starts, values)
 	}
+	return out
+}
+
+func briefSleepTiming(starts []time.Time, values bool) *BriefSleepTiming {
+	out := &BriefSleepTiming{Nights: len(starts)}
+	if !values {
+		return out
+	}
+	out.BriefSleepTimingValues = &BriefSleepTimingValues{}
+	if len(starts) < SleepTimingMinNights {
+		return out
+	}
+	const dayMinutes = 24 * 60
+	var sumCos, sumSin float64
+	for _, t := range starts {
+		mins := float64(t.Hour()*60+t.Minute()) + float64(t.Second())/60 + float64(t.Nanosecond())/6e10
+		angle := 2 * math.Pi * mins / dayMinutes
+		sumCos += math.Cos(angle)
+		sumSin += math.Sin(angle)
+	}
+	n := float64(len(starts))
+	c, s := sumCos/n, sumSin/n
+	r := math.Hypot(c, s)
+	if r <= 1e-12 {
+		return out
+	}
+	if r > 1 {
+		r = 1
+	}
+	meanAngle := math.Atan2(s, c)
+	if meanAngle < 0 {
+		meanAngle += 2 * math.Pi
+	}
+	meanMin := int(math.Round(meanAngle/(2*math.Pi)*dayMinutes)) % dayMinutes
+	meanStr := fmt.Sprintf("%02d:%02d", meanMin/60, meanMin%60)
+	spreadRad := math.Sqrt(-2 * math.Log(r))
+	spreadMin := int(math.Round(spreadRad * dayMinutes / (2 * math.Pi)))
+	out.MeanBedtime = &meanStr
+	out.SpreadMinutes = &spreadMin
 	return out
 }
 

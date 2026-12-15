@@ -50,6 +50,16 @@ func ComputeSleepNeed(in SleepNeedInput) (SleepNeed, Rating) {
 	return n, rating
 }
 
+// MainSleepStart returns the main sleep's start time in the reporting time zone, or nil when absent.
+func (e *Engine) MainSleepStart(date string) *time.Time {
+	s := e.sleep(date)
+	if s == nil {
+		return nil
+	}
+	t := e.calendar.Local(s.Interval.Start)
+	return &t
+}
+
 func (e *Engine) Sleep(date string) SleepSummary {
 	main := e.sleep(date)
 	values := sleepWindow(main)

@@ -57,6 +57,11 @@ The Go builder must reproduce these from the input store with the stated command
 | `status_new_user.json` | `store_new_user` | `status` | `auth.missing_scopes`: profile, settings, irn, location; `partial_permissions` true |
 | `brief_full.json` | `store_full` | `brief --date 2026-03-10` | status only |
 | `brief_full_values.json` | `store_full` | `brief --date 2026-03-10 --include-values` | |
+| `brief_full_text.txt` | `store_full` | `brief --date 2026-03-10 --format text` | morning plain-text brief (4 lines, max 118 chars) |
+| `brief_full_text_no_note.txt` | `store_full` | `brief --date 2026-03-10 --format text --no-note` | morning plain-text brief with `--no-note` (4 lines, synthetic warning only) |
+| `brief_full_evening_text.txt` | `store_full` | `brief --date 2026-03-10 --part evening --format text` | evening plain-text brief (5 lines, max 118 chars) |
+| `brief_full_evening_text_no_note.txt` | `store_full` | `brief --date 2026-03-10 --part evening --format text --no-note` | evening plain-text brief with `--no-note` (5 lines, synthetic warning only) |
+| `brief_week_text.txt` | `store_full` | `brief --date 2026-03-08 --part week --format text` | week plain-text brief (6 lines, max 118 chars) |
 | `week_full.json` | `store_full` | `week --date 2026-03-08` | Mon 2 to Sun 8 Mar, complete. The missing night of 5 Mar leaves sleep at 4 of 5 with 1 missing: `no_data`. Zones exist only on 8 Mar: activity `no_data` with 6 days missing. No strength: `not_met`. |
 | `week_current.json` | `store_full` | `week` | Mon 9 to Tue 10 Mar, `complete: false`. Activity `met` at 173 zone minutes; sleep and strength `open`. Kickboxing, Walking and one detected effort. |
 | `brief_week.json` | `store_full` | `brief --date 2026-03-08 --part week` | status only: the week's dates, target statuses and workout counts; no `metrics` and no target counts |

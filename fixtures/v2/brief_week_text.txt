@@ -1,0 +1,6 @@
+Sleep 7-day: 7 h 12 min asleep · bed 23:16 avg, spread 12 min
+Recovery 58.5% (30-day 62.2%, near) · HRV 51.1 ms (30-day 52.1, near) · Non-REM HR 54.3 bpm (30-day 54.3, near)
+Training this week: 0 sessions + 0 detected · zone 4–5 0 min (last week —) · strain avg 0.0
+Activity this week: steps — · resting HR 56.0 bpm (30-day 56.1, near)
+Tomorrow: hold — recovery high, hard minutes level on last week.
+Note: Synthetic data. ghoops estimates, not medical advice. Strain uses Banister's formula, not WHOOP's. Synced 14:16.

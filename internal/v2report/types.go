@@ -229,23 +229,24 @@ type BriefWorkoutValues struct {
 }
 type Brief struct {
 	Envelope
-	Disclosure string         `json:"disclosure"`
-	Part       string         `json:"part"`
-	Date       string         `json:"date"`
-	Freshness  BriefFreshness `json:"freshness"`
-	Recovery   BriefRecovery  `json:"recovery"`
-	Strain     BriefStrain    `json:"strain"`
-	Target     BriefTarget    `json:"strain_target"`
-	Sleep      BriefSleep     `json:"sleep"`
-	Plan       *BriefPlan     `json:"sleep_plan"`
-	Trend      BriefTrends    `json:"trend"`
-	Adverse    []string       `json:"vitals_adverse"`
-	HRVTrend   BriefHRVTrend  `json:"hrv_trend"`
-	Workouts   []BriefWorkout `json:"workouts"`
-	Flags      []string       `json:"health_flags"`
-	Week       *BriefWeek     `json:"week,omitempty"`
-	Review     *BriefReview   `json:"review,omitempty"`
-	Note       string         `json:"note"`
+	Disclosure  string            `json:"disclosure"`
+	Part        string            `json:"part"`
+	Date        string            `json:"date"`
+	Freshness   BriefFreshness    `json:"freshness"`
+	Recovery    BriefRecovery     `json:"recovery"`
+	Strain      BriefStrain       `json:"strain"`
+	Target      BriefTarget       `json:"strain_target"`
+	Sleep       BriefSleep        `json:"sleep"`
+	Plan        *BriefPlan        `json:"sleep_plan"`
+	Trend       BriefTrends       `json:"trend"`
+	Adverse     []string          `json:"vitals_adverse"`
+	HRVTrend    BriefHRVTrend     `json:"hrv_trend"`
+	Workouts    []BriefWorkout    `json:"workouts"`
+	Flags       []string          `json:"health_flags"`
+	Week        *BriefWeek        `json:"week,omitempty"`
+	SleepTiming *BriefSleepTiming `json:"sleep_timing,omitempty"`
+	Review      *BriefReview      `json:"review,omitempty"`
+	Note        string            `json:"note"`
 }
 type Config struct {
 	Envelope

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -22,12 +23,47 @@ func (a *app) readV2(ctx context.Context, kind string, args []string) error {
 	if err != nil {
 		return err
 	}
+	format := "json"
+	noNote := false
+	if kind == "brief" {
+		if values, ok := params["format"]; ok {
+			format = values[0]
+			params.Del("format")
+		}
+		if values, ok := params["no-note"]; ok {
+			noNote = values[0] == "true"
+			params.Del("no-note")
+		}
+		switch format {
+		case "json":
+			if noNote {
+				e := v2report.NewError("invalid_request")
+				e.Message = "--no-note requires --format text"
+				return e
+			}
+		case "text":
+			if a.json {
+				e := v2report.NewError("invalid_request")
+				e.Message = "format text cannot be combined with --json"
+				return e
+			}
+			params.Set("include_values", "true")
+		default:
+			e := v2report.NewError("invalid_request")
+			e.Message = "format must be json or text"
+			return e
+		}
+	}
 	builder, err := a.builder(ctx, kind == "journal" || kind == "snapshot")
 	if err != nil {
 		return err
 	}
 	body, err := builder.Build(kind, params)
 	if err != nil {
+		return err
+	}
+	if kind == "brief" && format == "text" {
+		_, err = io.WriteString(a.out, v2report.FormatBriefTextWithOptions(body.(v2report.Brief), v2report.BriefTextOptions{NoNote: noNote}))
 		return err
 	}
 	return a.emit(body)
@@ -79,6 +115,8 @@ func readParameters(kind string, args []string) (url.Values, error) {
 		f.String("date", "", "")
 		f.Bool("include-values", false, "")
 		f.String("part", "morning", "")
+		f.String("format", "json", "")
+		f.Bool("no-note", false, "")
 	case "days", "workouts":
 		addRange(f, 30)
 	case "journal":

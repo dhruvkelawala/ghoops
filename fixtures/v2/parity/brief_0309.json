@@ -68,6 +68,11 @@
       "direction": null,
       "days_7": 2,
       "days_30": 2
+    },
+    "resting_hr_bpm": {
+      "direction": "near",
+      "days_7": 7,
+      "days_30": 30
     }
   },
   "vitals_adverse": [],

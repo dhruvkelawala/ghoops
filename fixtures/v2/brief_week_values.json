@@ -88,6 +88,13 @@
       "days_30": 1,
       "mean_7": null,
       "mean_30": null
+    },
+    "resting_hr_bpm": {
+      "direction": "near",
+      "days_7": 7,
+      "days_30": 30,
+      "mean_7": 56,
+      "mean_30": 56.1
     }
   },
   "vitals_adverse": [],
@@ -212,6 +219,11 @@
         "usual": null
       }
     }
+  },
+  "sleep_timing": {
+    "nights": 6,
+    "mean_bedtime": "23:16",
+    "spread_minutes": 12
   },
   "note": "ghoops estimates from documented formulas; not medical advice. Strain uses Banister's published heart-rate formula on a scale ghoops set from public examples; it is not WHOOP's Strain."
 }

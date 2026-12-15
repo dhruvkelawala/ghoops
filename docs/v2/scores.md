@@ -967,7 +967,7 @@ The steady band is `ComparisonSteadySD` (0.5) times the sample SD of the values 
 
 Display constants: `TrendShortDays = 7`, `TrendLongDays = 30`, `TrendShortMinDays = 4`, `TrendLongMinDays = 7`, and `ComparisonSteadySD = 0.5`.
 
-For brief date D and each metric key in this order: `recovery`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `sleep_performance`, `asleep_minutes`, `strain`:
+For brief date D and each metric key in this order: `recovery`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `sleep_performance`, `asleep_minutes`, `strain`, `resting_hr_bpm`:
 
 ```
 rows_30 = days rows D−29 … D; rows_7 = days rows D−6 … D
@@ -991,7 +991,7 @@ Means are reported at 1 dp. Vectors (`fixtures/v2/scores/trend.json`, input `val
 | `three_recent` | 23 × 60, then 60, null, 60, null, 60, null, null | 3, 26 | null, null | null |
 | `open_strain` | strain: 29 closed rows of 10.0, then an open row of 15.0 | 6, 29 | 10.0, 10.0 | near (the open row is skipped) |
 
-`brief_full_values.json` (D = 2026-03-10) reports `hrv_rmssd_ms` near, 6 and 28 days (53.1, 52.3), `non_rem_hr_bpm` near, 6 and 28 (54.3, 54.3), and `asleep_minutes` near, 6 and 28 (431.7, 432.2). `strain` is null with 2 of the required days in each window. The open cycle is skipped.
+`brief_full_values.json` (D = 2026-03-10) reports `hrv_rmssd_ms` near, 6 and 28 days (53.1, 52.3), `non_rem_hr_bpm` near, 6 and 28 (54.3, 54.3), `asleep_minutes` near, 6 and 28 (431.7, 432.2), and `resting_hr_bpm` near, 7 and 30 (56.0, 56.1). For `resting_hr_bpm` (as for `non_rem_hr_bpm`), the adverse direction is `above`. `strain` is null with 2 of the required days in each window. The open cycle is skipped.
 
 ## 11c. Journal impact (display only)
 

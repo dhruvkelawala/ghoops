@@ -64,7 +64,7 @@ V2 read commands print one JSON object followed by `\n` to stdout and make no Go
 | `ghoops week` | `[--date D]` (default: the default date); the Monday-to-Sunday week containing D | `week` (§5.16) | none |
 | `ghoops status` | none | `status` (§5.11) | none (reads the store, local auth state and the LaunchAgent plist files) |
 | `ghoops snapshot` | none | `snapshot` (§5.12) | none |
-| `ghoops brief` | `[--date D] [--include-values] [--part morning\|evening\|week]` | `brief` (§5.13) | none |
+| `ghoops brief` | `[--date D] [--include-values] [--part morning\|evening\|week] [--format json\|text]` | `brief` (§5.13) | none |
 | `ghoops serve` | `[--port P]` (default 8787; 1024 to 65535) | HTTP server (§7) | listens on 127.0.0.1 only |
 | `ghoops pair` | `[--url URL] [--png PATH]` | Interactive terminal flow (§8.3), exit 2 with `--json` | Checks Tailscale locally. The iPhone contacts the Mac after the address check. |
 | `ghoops pair devices` | `[--json]` | `pair_devices` in JSON mode | none |
@@ -606,12 +606,13 @@ Fixtures: `brief_full.json` (default), `brief_full_values.json` (`--include-valu
 | `strain_target` | `{status, reason, intent, position}` | `low`, `high` |
 | `sleep` | `{status, reason, band}` (performance) | `performance`, `asleep_minutes`, `need_minutes` |
 | `sleep_plan` | object or null: `{status, reason, wake_source}` | `need_minutes`, `bedtime` (100% goal, or null) |
-| `trend` | six ordered keys, each `{direction, days_7, days_30}` (scores.md §11b) | `mean_7`, `mean_30` per key |
+| `trend` | seven ordered keys, each `{direction, days_7, days_30}` (scores.md §11b) | `mean_7`, `mean_30` per key |
 | `vitals_adverse` | string[] | May include `resting_hr` when it is above its range. |
 | `hrv_trend` | `{position, nights, baseline_values}` (scores.md §5.3). Added on 2026-11-22. | `value`, `range_low`, `range_high` |
 | `workouts` | `[{kind, category, exercise_type, suggested_exercise_type: string?}]` | `elapsed_minutes`, `strain` per workout |
 | `health_flags` | string[] (codes only) | |
 | `week` | week only: `{from, to, days_counted, complete, targets: {sleep, activity, strength: {status}}, workouts: {total, detected_efforts, by_sport: [{exercise_type, count}]}}` for the week containing `date` (§5.16) | `metrics` as §5.16; each target's settings, counts and missing counts as §5.16 |
+| `sleep_timing` | week only: `{nights: int}` over the last 7 nights ending on `date`. Added on 2026-12-15. | `mean_bedtime: "HH:MM"?` (circular mean in `timezone`), `spread_minutes: int?` (circular SD in minutes, rounded); both null with fewer than 3 nights |
 | `review` | evening only: `{workouts: int, detected_efforts: int, new_flags: string[]}` | `zones_1_3_minutes: int?`, `zones_4_5_minutes: int?` |
 | `note` | `"ghealth estimates from documented formulas; not medical advice."` | |
 
@@ -619,11 +620,13 @@ Hidden and absorbed entries are excluded from `workouts` in both disclosure mode
 
 In `status_only` mode the value keys are absent, not null. No timestamps of workouts or sleep, no device names, no raw records.
 
-`review.workouts` counts recorded and goop entries on D; `detected_efforts` counts detected entries. `new_flags` lists D’s health-flag codes absent on D−1, in health-flag table order. Zone sums come from D’s strain. Morning and week omit `review` entirely; morning and evening omit `week`. `bedtime` is a value key and is absent in status-only mode.
+`review.workouts` counts recorded and goop entries on D; `detected_efforts` counts detected entries. `new_flags` lists D’s health-flag codes absent on D−1, in health-flag table order. Zone sums come from D’s strain. Morning and week omit `review` entirely; morning and evening omit `week` and `sleep_timing`. `bedtime`, `mean_bedtime` and `spread_minutes` are value keys and are absent in status-only mode.
 
-The six trend keys are `recovery`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `sleep_performance`, `asleep_minutes`, `strain`, in that order.
+The seven trend keys are `recovery`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `sleep_performance`, `asleep_minutes`, `strain`, `resting_hr_bpm`, in that order.
 
 `hrv_trend` and `trend.hrv_rmssd_ms` differ. The first compares a 7-day ln mean with a range built before the week (scores.md §5.3). The second compares two arithmetic means (scores.md §11b).
+
+`sleep_timing` is built over the last 7 nights ending on `date` from each night's main sleep start in the reporting time zone. `mean_bedtime` uses the circular mean so bedtimes on either side of midnight average correctly; `spread_minutes` is the circular standard deviation in minutes, rounded. Both are null with fewer than 3 nights.
 
 ```json
 "part": "morning",
@@ -635,8 +638,57 @@ The six trend keys are `recovery`, `hrv_rmssd_ms`, `non_rem_hr_bpm`, `sleep_perf
   "non_rem_hr_bpm":    { "direction": "near", "days_7": 6, "days_30": 28 },
   "sleep_performance": { "direction": "<golden>", "days_7": "<golden>", "days_30": "<golden>" },
   "asleep_minutes":    { "direction": "near", "days_7": 6, "days_30": 28 },
-  "strain":            { "direction": null, "days_7": 2, "days_30": 2 } },
+  "strain":            { "direction": null, "days_7": 2, "days_30": 2 },
+  "resting_hr_bpm":    { "direction": "near", "days_7": 7, "days_30": 30 } },
 "workouts": [ { "kind": "recorded", "category": "combat", "exercise_type": "KICKBOXING", "suggested_exercise_type": null } ]
+```
+
+#### Text format
+
+`ghoops brief --format text [--part morning|evening|week] [--date D] [--no-note]` renders the values-mode `brief` body as a compact plain-UTF-8 summary (at most 5 lines for `morning` and `evening`, at most 6 lines for `week`), with no Markdown and no emoji. `--format` defaults to `json` (unchanged). Text always implies `--include-values` and carries no journal data. Combining `--json` with `--format text`, passing `--no-note` with JSON format, or passing an unknown format returns usage exit 2 (`invalid_request`).
+
+`--no-note` drops the `Note:` line when the data is fresh and real. When any of these hold, `Note:` still prints with only the applicable parts: `Synthetic data.` when `synthetic_fixture` is true, `Not synced yet.` when `collected_at` is null, or `Stale, last sync <HH:MM>.` (with date when not today) when either stale flag is set. The JSON `note` is unchanged.
+
+Each line starts with a fixed label so an assistant can match lines by prefix. Lines whose values are absent are omitted as follows:
+
+| Part | Line order and fixed labels | Omitted when |
+| --- | --- | --- |
+| `morning` | `Recovery`, `Target strain today`, `Tip:`, `Note:` | `Target strain today` when target bounds are null; `Tip:` when fresh, `vitals_adverse` is empty and Recovery has no band; `Note:` with `--no-note` on fresh real data |
+| `evening` | `Recovery`, `Workouts:`, `Bed by`, `Tip:`, `Note:` | `Workouts:` when both recorded (including goop) and detected counts are 0; `Bed by` when `sleep_plan.bedtime` is null; `Note:` with `--no-note` on fresh real data |
+| `week` | `Sleep 7-day:`, `Recovery`, `Training this week:`, `Activity this week:`, `Tomorrow:`, `Note:` | Any data line whose values are all missing; `Tomorrow:` always prints; `Note:` with `--no-note` on fresh real data |
+
+When `synthetic_fixture` is `true`, `Note:` begins with `Synthetic data.` so synthetic output cannot pass for real data.
+
+Versioning rule: the fixed labels and line order are the stable contract. Changing a label or line order requires a new format name (`text2`); adding a label does not.
+
+Evening fixture output (`fixtures/v2/brief_full_evening_text.txt`):
+
+```text
+Recovery 77% (high) · Strain 13.0 so far, below today's target 13.7–16.7
+Workouts: 1 recorded (Kickboxing 60 min, strain 12.8) · 0 detected
+Bed by 22:24 for 100% sleep (need 8 h 4 min)
+Tip: Some overnight vitals were outside your usual range; take it easy tonight.
+Note: Synthetic data. ghoops estimates, not medical advice. Strain uses Banister's formula, not WHOOP's. Synced 14:16.
+```
+
+Morning fixture output (`fixtures/v2/brief_full_text.txt`):
+
+```text
+Recovery 77% (high) · Sleep 94% (6 h 55 min asleep)
+Target strain today 13.7–16.7 (maintain)
+Tip: Some overnight vitals were outside your usual range; take it easy today.
+Note: Synthetic data. ghoops estimates, not medical advice. Strain uses Banister's formula, not WHOOP's. Synced 14:16.
+```
+
+Week fixture output (`fixtures/v2/brief_week_text.txt`):
+
+```text
+Sleep 7-day: 7 h 12 min asleep · bed 23:16 avg, spread 12 min
+Recovery 58.5% (30-day 62.2%, near) · HRV 51.1 ms (30-day 52.1, near) · Non-REM HR 54.3 bpm (30-day 54.3, near)
+Training this week: 0 sessions + 0 detected · zone 4–5 0 min (last week —) · strain avg 0.0
+Activity this week: steps — · resting HR 56.0 bpm (30-day 56.1, near)
+Tomorrow: hold — recovery high, hard minutes level on last week.
+Note: Synthetic data. ghoops estimates, not medical advice. Strain uses Banister's formula, not WHOOP's. Synced 14:16.
 ```
 
 ### 5.14 Command outputs
@@ -972,7 +1024,7 @@ The default origin is `https://` plus `Self.DNSName` from `tailscale status --js
 
 An assistant that runs `ghealth sync --days 7` then `summary --days 2 | morning_summary.py --include-values` keeps working. With v2 installed, it can instead run `~/.local/bin/ghealth brief --json` (status only) or `brief --json --include-values`, which needs no network (the LaunchAgent keeps the store fresh) and takes well under a second. Values mode includes recovery, strain and sleep performance.
 
-An assistant may also use `brief --part evening` for an evening review (parity1-spec.md §12). Assistant setups live outside this repo.
+An assistant may also use `brief --part evening` for an evening review (parity1-spec.md §12) or `brief --part week` for a weekly view. Assistants that post summaries to chat should prefer `--format text` (`brief --format text`, `brief --format text --part evening`, or `brief --format text --part week`, optionally with `--no-note`), which renders the finished lines directly from the values-mode brief body. Assistant setups live outside this repo.
 
 Agent rules (put these in any skill that reads v2):
 

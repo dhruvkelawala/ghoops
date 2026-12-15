@@ -6,7 +6,7 @@
 
 Local-first Recovery, Strain and Sleep scores for Fitbit and Pixel Watch, encrypted on your Mac and shown on iPhone over Tailscale.
 
-*Early release. Only the author runs ghoops so far. Scores are personal estimates from [documented formulas](docs/v2/scores.md), not medical advice.*
+*A personal project, shared as is. Issues are read, but support isn't promised. Scores are personal estimates from [documented formulas](docs/v2/scores.md), not medical advice.*
 
 ## Screenshots
 

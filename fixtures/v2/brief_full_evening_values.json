@@ -94,6 +94,13 @@
       "days_30": 2,
       "mean_7": null,
       "mean_30": null
+    },
+    "resting_hr_bpm": {
+      "direction": "near",
+      "days_7": 7,
+      "days_30": 30,
+      "mean_7": 56,
+      "mean_30": 56.1
     }
   },
   "vitals_adverse": [

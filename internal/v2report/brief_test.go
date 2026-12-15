@@ -112,7 +112,7 @@ func TestBriefDisclosurePartAndReview(t *testing.T) {
 				at = next
 			}
 			at = -1
-			for _, key := range []string{"recovery", "hrv_rmssd_ms", "non_rem_hr_bpm", "sleep_performance", "asleep_minutes", "strain"} {
+			for _, key := range []string{"recovery", "hrv_rmssd_ms", "non_rem_hr_bpm", "sleep_performance", "asleep_minutes", "strain", "resting_hr_bpm"} {
 				next := strings.Index(string(raw)[strings.Index(string(raw), `"trend":`):], `"`+key+`":`)
 				if next <= at {
 					t.Fatalf("trend order at %s: %s", key, raw)
@@ -186,11 +186,20 @@ func TestBriefWeekPartHidesValuesWithoutTheFlag(t *testing.T) {
 		if brief := body.(v2report.Brief); brief.Review != nil || brief.Week.Targets.Sleep.Status != "no_data" {
 			t.Fatalf("week part: review %v, sleep %s", brief.Review, brief.Week.Targets.Sleep.Status)
 		}
+		timingRaw, _ := json.Marshal(body.(v2report.Brief).SleepTiming)
+		for _, key := range []string{`"mean_bedtime"`, `"spread_minutes"`} {
+			if strings.Contains(string(timingRaw), key) != include {
+				t.Errorf("include_values=%v: %s present=%v in %s", include, key, !include, timingRaw)
+			}
+		}
+		if body.(v2report.Brief).SleepTiming == nil || body.(v2report.Brief).SleepTiming.Nights != 6 {
+			t.Fatalf("sleep_timing = %+v, want 6 nights", body.(v2report.Brief).SleepTiming)
+		}
 	}
 	for _, part := range []string{"morning", "evening"} {
 		body, err := b.Build("brief", url.Values{"date": {"2026-03-10"}, "part": {part}})
-		if err != nil || body.(v2report.Brief).Week != nil {
-			t.Fatalf("%s brief carries a week: %v", part, err)
+		if err != nil || body.(v2report.Brief).Week != nil || body.(v2report.Brief).SleepTiming != nil {
+			t.Fatalf("%s brief carries a week or sleep_timing: %v", part, err)
 		}
 	}
 }
